@@ -1,0 +1,140 @@
+'use strict';
+/* Scene init, the WE property listener, and the main loop.
+ * Sim time is T (advances only in step); real time is RT(). */
+
+let T = 0, paused = false, _raf = 0, _last = 0, _due = 0;
+const RT = () => performance.now() / 1000;
+
+const PAL = makePalette();
+let SKYB = skyBodies(12);
+const CAM = { x: 0, y: 0 };
+/* Placeholder for js/world.js: every music-driven value has a non-zero idle floor, so the
+ * scene is alive in silence. Replaced wholesale in the audio phase. */
+const WORLD = { swell: 0.5, rodLife: 0.3, sparkle: 0.2 };
+
+/* ---------------------------------------------------------------- properties */
+
+/* WE sends only the keys that changed, so every read is guarded. */
+function applyUserProperties(p) {
+  if (!p) return;
+  const num = (k, f = 1) => p[k] !== undefined ? (p[k].value !== undefined ? p[k].value : p[k]) * f : undefined;
+  const set = (cfgKey, key, f = 1) => { const v = num(key, f); if (v !== undefined) CFG[cfgKey] = v; };
+
+  set('fixedHour', 'fixedhour');
+  set('cycleMinutes', 'cycleminutes');
+  set('audioSensitivity', 'audiosensitivity', 0.01);
+  set('audioReactivity', 'audioreactivity', 0.01);
+  set('biteFrequency', 'bitefrequency');
+  set('fireflies', 'fireflies', 0.01);
+  set('clouds', 'clouds', 0.01);
+  set('parallax', 'parallax', 0.01);
+  set('fpsLimit', 'fpslimit');
+
+  const str = k => p[k] !== undefined ? String(p[k].value !== undefined ? p[k].value : p[k]) : undefined;
+  const bool = k => p[k] !== undefined ? !!(p[k].value !== undefined ? p[k].value : p[k]) : undefined;
+  const tm = str('timemode'); if (tm !== undefined) CFG.timeMode = tm;
+  const ph = str('pixelheight'); if (ph !== undefined) CFG.pixelHeight = parseInt(ph, 10) || 270;
+  for (const [c, k] of [['bite', 'bite'], ['showCatchLog', 'showcatchlog'], ['saveCatch', 'savecatch'],
+                        ['birds', 'birds'], ['reflections', 'reflections']]) {
+    const v = bool(k); if (v !== undefined) CFG[c] = v;
+  }
+  const sc = str('schemecolor');
+  if (sc !== undefined) CFG.scheme = sc.split(' ').map(Number);
+  if (RENDER.renderer) RENDER.resize();
+}
+
+window.wallpaperPropertyListener = {
+  applyUserProperties,
+  setPaused: v => { paused = !!v; },
+};
+
+/* ---------------------------------------------------------------- init */
+
+function init() {
+  const canvas = document.getElementById('c');
+  RENDER.init(canvas);
+  SKY.init(RENDER.bgScene);
+  WATER.init(RENDER.fgScene, RENDER.rtBG.texture);
+
+  const resize = () => { RENDER.resize(); LAYERS.layout(); FISHER.layout(); };
+  addEventListener('resize', resize);
+  addEventListener('orientationchange', () => setTimeout(resize, 250));
+
+  // the splash covers the texture load; progress is the real count, not a timer
+  FISHER.load();
+  LAYERS.load(p => splash(p * 0.9), () => {
+    LAYERS.build(RENDER.bgScene, RENDER.fgScene);
+    FISHER.build(RENDER.fgScene);
+    step(0);
+    RENDER.draw();
+    splash(1);
+    startLoop();
+    window.__ready = true;     // tools/shot.py waits on this instead of a timer
+  });
+}
+
+let _splashGone = false;
+function splash(p) {
+  const bar = document.getElementById('splashbar');
+  if (bar) bar.style.width = Math.round(clamp(p, 0, 1) * 100) + '%';
+  if (p >= 1 && !_splashGone) {
+    _splashGone = true;
+    const el = document.getElementById('splash');
+    if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }
+  }
+}
+
+/* ---------------------------------------------------------------- loop */
+
+function step(dt) {
+  T += dt;
+  const hour = sceneHour(RT());
+  dayPalette(hour, PAL);
+  SKYB = skyBodies(hour);
+  SKY.update(PAL, SKYB, RENDER.W / RENDER.H);
+  // a slow drift so the parallax has something to work with even with no input
+  CAM.x = Math.sin(T * 0.07) * 9 * CFG.parallax;
+  CAM.y = Math.sin(T * 0.045 + 1.3) * 3 * CFG.parallax;
+  LAYERS.update(CAM.x, CAM.y, PAL);
+  WATER.update(T, PAL, SKYB, WORLD.swell);
+  FISHER.update(T, PAL, WORLD.swell);
+  RENDER.setGrade(PAL, clamp(SKYB.night, 0, 1));
+}
+
+/* One rAF chain only — stacking loops was a real bug in music-engine. */
+function startLoop() {
+  if (_raf) return;
+  _last = RT(); _due = 0;
+  _raf = requestAnimationFrame(frame);
+}
+
+function frame() {
+  _raf = requestAnimationFrame(frame);
+  const now = RT();
+  let dt = now - _last; _last = now;
+  if (dt > 0.25) dt = 0.25;              // a WE pause or a sleeping monitor must not integrate at once
+
+  _due -= dt;
+  if (_due > 0) return;
+  _due += 1 / Math.max(10, CFG.fpsLimit);
+
+  if (!paused) {
+    for (let left = dt; left > 0; left -= 0.05) step(Math.min(0.05, left));
+  }
+  RENDER.draw();
+}
+
+/* URL params mirror the WE properties, for browser testing: ?hour=22&pixelheight=180 */
+(function fromUrl() {
+  const q = new URLSearchParams(location.search);
+  if (!q.toString()) return;
+  const p = {};
+  for (const [k, v] of q) p[k.toLowerCase()] = { value: isNaN(+v) ? v : +v };
+  if (p.hour) { p.timemode = { value: 'fixed' }; p.fixedhour = p.hour; }
+  window.__urlProps = p;
+})();
+
+addEventListener('DOMContentLoaded', () => {
+  if (window.__urlProps) applyUserProperties(window.__urlProps);
+  init();
+});

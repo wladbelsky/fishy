@@ -1,0 +1,26 @@
+/* The canvas is sized by CSS only; main.js measures documentElement.clientWidth/Height.
+   Sizing a canvas in px from innerWidth bit the music-engine on mobile rotation — don't. */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1130; }
+canvas#c { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+#splash {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+  background: #0b1130; color: #cfe0ee; z-index: 10;
+  font: 600 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: .22em; transition: opacity .45s ease;
+}
+#splash.gone { opacity: 0; pointer-events: none; }
+#splash .t { font-size: 26px; letter-spacing: .4em; color: #e8f0f8; }
+#splash .s { opacity: .6; font-size: 11px; }
+#splash .bar { width: 180px; height: 4px; background: #1b2444; overflow: hidden; }
+#splash .bar i { display: block; height: 100%; width: 0; background: #7fb2d8; transition: width .25s ease; }
+
+#gear {
+  position: fixed; right: 14px; bottom: 14px; z-index: 11;
+  width: 34px; height: 34px; border: 0; border-radius: 6px; cursor: pointer;
+  background: rgba(12, 18, 40, .62); color: #cfe0ee; font-size: 17px; line-height: 34px;
+  opacity: .32; transition: opacity .18s ease;
+}
+#gear:hover { opacity: 1; }

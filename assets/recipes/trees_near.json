@@ -1,0 +1,28 @@
+{
+  "id": "trees_near",
+  "prompt": "no humans, simple background, white background, solid background, tree, pine tree, two tall conifers side by side, thick trunk, layered branches, full body, from side, centered, pixel art, flat colors, limited palette, dark green, desaturated",
+  "negative": "sky, clouds, sun, scenery, landscape, mountain, hills, water, lake, grass, ground, horizon, gradient, shadow, people, animal, creature, text, watermark, blurry, photorealistic, 3d render, frame, border",
+  "lora": {
+    "pixel-art-style-illustrious-by-skormino": 0.8
+  },
+  "width": 768,
+  "height": 1024,
+  "steps": 26,
+  "cfg": 5.0,
+  "sampler": "Euler a",
+  "scheduler": "normal",
+  "seeds": [
+    801,
+    802,
+    803,
+    804
+  ],
+  "pixel": {
+    "height": 250,
+    "colors": 16,
+    "alpha": "key",
+    "tol": 105
+  },
+  "out": "assets/layers/trees_near.png",
+  "picked": 801
+}

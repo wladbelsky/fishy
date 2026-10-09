@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fishy</title>
+<link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="splash">
+  <div class="t">FISHY</div>
+  <div class="s">CASTING OFF…</div>
+  <div class="bar"><i id="splashbar"></i></div>
+</div>
+
+<button id="gear" title="Settings" hidden>&#9881;</button>
+
+<script src="js/three.min.js"></script>
+<script src="js/core.js?v=9"></script>
+<script src="js/render.js?v=9"></script>
+<script src="js/sky.js?v=9"></script>
+<script src="js/layers.js?v=9"></script>
+<script src="js/water.js?v=9"></script>
+<script src="js/fisher.js?v=9"></script>
+<script src="js/main.js?v=9"></script>
+<script src="js/properties.js?v=9"></script>
+<script src="js/settings.js?v=9"></script>
+<script>
+  // Registered at the end of <body>, as the Wallpaper Engine docs recommend.
+  if (window.wallpaperRegisterAudioListener && window.onAudio) {
+    window.wallpaperRegisterAudioListener(window.onAudio);
+  }
+</script>
+</body>
+</html>

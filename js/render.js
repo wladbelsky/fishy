@@ -1,0 +1,150 @@
+'use strict';
+/* The render pipeline. Everything is drawn at CFG.pixelHeight rows into a render target and
+ * blitted to the canvas with NEAREST, so the pixel grid is uniform no matter what is in the
+ * scene. See CLAUDE.md "Art direction" — this is the whole reason the wallpaper reads as pixel art.
+ *
+ *   pass A  bgScene (sky, bodies, clouds, hills, forest)      -> rtBG
+ *   pass B  fgScene (rtBG blit, water, boat, props, particles)-> rtMain
+ *   pass C  rtMain -> canvas, with the time-of-day grade
+ *
+ * The water shader samples rtBG to reflect what is behind it, which is why the background is
+ * rendered separately rather than all in one pass.
+ *
+ * World units are render-target pixels: the ortho camera spans exactly W x H, origin at the
+ * centre. So "move this layer 3 pixels" is `x += 3`, and snapping is Math.round. */
+
+const RENDER = {
+  W: 480, H: 270, scale: 1,
+  renderer: null, camera: null, bgScene: null, fgScene: null,
+  rtBG: null, rtMain: null,
+  _blitScene: null, _blitCam: null, _grade: null, _bgPlane: null,
+};
+
+/* A render target that must never smooth: NEAREST both ways, no mips. */
+function _makeRT(w, h) {
+  return new THREE.WebGLRenderTarget(w, h, {
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+    format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
+    depthBuffer: true, stencilBuffer: false, generateMipmaps: false,
+  });
+}
+
+/* Fullscreen quad in clip space, used for both the rtBG blit and the final grade. */
+function _fullscreenQuad(material) {
+  const g = new THREE.PlaneGeometry(2, 2);
+  const m = new THREE.Mesh(g, material);
+  m.frustumCulled = false;
+  return m;
+}
+
+const GRADE_FRAG = `
+precision mediump float;
+uniform sampler2D tDiffuse;
+uniform vec3 uLift;      // additive, pushes shadows towards the night/haze colour
+uniform vec3 uGain;      // multiplicative, the overall light colour
+uniform float uSat;      // 0 = grey, 1 = as rendered
+varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(tDiffuse, vUv);
+  vec3 col = c.rgb * uGain + uLift;
+  float l = dot(col, vec3(0.299, 0.587, 0.114));
+  col = mix(vec3(l), col, uSat);
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
+}`;
+
+const BLIT_FRAG = `
+precision mediump float;
+uniform sampler2D tDiffuse;
+varying vec2 vUv;
+void main() { gl_FragColor = texture2D(tDiffuse, vUv); }`;
+
+const QUAD_VERT = `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+RENDER.init = function (canvas) {
+  this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
+  this.renderer.setPixelRatio(1);           // we do our own scaling; devicePixelRatio would blur it
+  this.renderer.autoClear = false;
+
+  this.bgScene = new THREE.Scene();
+  this.fgScene = new THREE.Scene();
+  this.camera = new THREE.OrthographicCamera(-240, 240, 135, -135, -1000, 1000);
+
+  this.rtBG = _makeRT(2, 2);
+  this.rtMain = _makeRT(2, 2);
+
+  // the background, blitted into the foreground pass as its backdrop (z far back)
+  this._bgPlane = _fullscreenQuad(new THREE.ShaderMaterial({
+    vertexShader: QUAD_VERT, fragmentShader: BLIT_FRAG,
+    uniforms: { tDiffuse: { value: this.rtBG.texture } }, depthWrite: false, depthTest: false,
+  }));
+  this._bgPlane.renderOrder = -1000;
+  this.fgScene.add(this._bgPlane);
+
+  this._grade = new THREE.ShaderMaterial({
+    vertexShader: QUAD_VERT, fragmentShader: GRADE_FRAG,
+    uniforms: {
+      tDiffuse: { value: this.rtMain.texture },
+      uLift: { value: new THREE.Vector3(0, 0, 0) },
+      uGain: { value: new THREE.Vector3(1, 1, 1) },
+      uSat: { value: 1 },
+    }, depthWrite: false, depthTest: false,
+  });
+  this._blitScene = new THREE.Scene();
+  this._blitScene.add(_fullscreenQuad(this._grade));
+  this._blitCam = new THREE.Camera();
+
+  this.resize();
+  return this;
+};
+
+/* Internal size follows the window's aspect at a fixed height, so ultrawide gets *more scene*
+ * rather than a stretched 16:9 one. */
+RENDER.resize = function () {
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const H = Math.max(90, Math.round(CFG.pixelHeight));
+  const W = Math.max(120, Math.round(H * (vw / vh) / 2) * 2);   // even, so half-pixel offsets stay exact
+  this.renderer.setSize(vw, vh, false);
+  this.scale = vh / H;
+  if (W === this.W && H === this.H && this.rtBG.width === W) return;
+  this.W = W; this.H = H;
+  this.rtBG.setSize(W, H);
+  this.rtMain.setSize(W, H);
+  const c = this.camera;
+  c.left = -W / 2; c.right = W / 2; c.top = H / 2; c.bottom = -H / 2;
+  c.updateProjectionMatrix();
+};
+
+/* Time-of-day grade for pass C. Kept gentle: the palettes already carry most of the mood. */
+RENDER.setGrade = function (pal, nightness) {
+  const g = this._grade.uniforms;
+  g.uGain.value.setScalar(lerp(1.0, 0.86, nightness));
+  g.uLift.value.set(pal.fog.r, pal.fog.g, pal.fog.b).multiplyScalar(0.05 * nightness);
+  g.uSat.value = lerp(1.0, 0.78, nightness);   // night reads desaturated, like real low light
+};
+
+RENDER.draw = function () {
+  const r = this.renderer;
+  r.setRenderTarget(this.rtBG);
+  r.clear(true, true, false);
+  r.render(this.bgScene, this.camera);
+
+  r.setRenderTarget(this.rtMain);
+  r.clear(true, true, false);
+  r.render(this.fgScene, this.camera);
+
+  r.setRenderTarget(null);
+  r.clear(true, true, false);
+  r.render(this._blitScene, this._blitCam);
+};
+
+/* Layer helper: an unlit textured plane in pixel units, never filtered, never mipmapped. */
+RENDER.sprite = function (tex, w, h) {
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+  m.material.userData.shared = false;
+  return m;
+};

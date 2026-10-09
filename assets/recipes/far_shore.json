@@ -1,0 +1,34 @@
+{
+  "id": "far_shore",
+  "prompt": "pixel art landscape, the far shore of a calm lake seen from the water, a long dense band of distant pine and spruce forest with low hills rising gently behind it, flat overcast white sky with no clouds and no sun, soft daylight, desaturated green and grey, flat colors, limited palette, wide landscape view, horizon in the middle",
+  "negative": "snow, snowy peak, single mountain, close-up, single tree, foreground branches, boat, people, character, animals, clouds, sun, moon, stars, gradient sky, sunset, text, watermark, blurry, photorealistic, 3d render, vignette, frame, border",
+  "lora": {
+    "pixel-art-style-illustrious-by-skormino": 0.8
+  },
+  "width": 1024,
+  "height": 576,
+  "steps": 26,
+  "cfg": 5.0,
+  "sampler": "Euler a",
+  "scheduler": "normal",
+  "seeds": [
+    301,
+    303,
+    304,
+    601,
+    602,
+    603
+  ],
+  "pixel": {
+    "height": 150,
+    "colors": 20,
+    "alpha": "skyline",
+    "tol": 40,
+    "keep": [
+      0.0,
+      0.66
+    ]
+  },
+  "out": "assets/layers/far_shore.png",
+  "picked": 602
+}

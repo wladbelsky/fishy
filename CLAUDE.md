@@ -1,0 +1,136 @@
+# CLAUDE.md — Fishy Wallpaper (web wallpaper for Wallpaper Engine)
+
+Context for Claude Code when working on this project.
+
+## About the user and communication
+- The owner is Vlad. **Reply in Russian.** `README.md`, the WE property labels in `project.json`,
+  the browser settings drawer and all code comments are in **English**.
+- The user gives visual feedback in iterations. After every visual change, render it and *look* at the
+  result (see "Testing") before reporting back.
+- Machine-local facts (what is installed, service addresses, measured timings) live in **`CLAUDE_ENV.md`**,
+  which is git-ignored. Read it at the start of a session; it is the source of truth for *how* to run
+  things here. This file is the source of truth for *what* the project is.
+
+## What it is
+A pixel-art fishing scene at a lake, rendered with three.js for Wallpaper Engine (CEF/Chromium);
+also previewable in a normal browser and published on the web.
+
+A fisherman with a rod sits in a small boat in the middle of the scene. The environment is built from
+parallax layers (sky, far hills, forest, near reeds, water, foreground); water, particles, light and small
+props animate procedurally.
+
+Two inputs drive everything:
+- **Time of day** from the system clock. The scene crossfades continuously through the day — light,
+  sky, palette, sun/moon position, fireflies at night. No hard scene switches, everything interpolates.
+- **Music** via the WE audio listener. The band split drives different parts of the world:
+  | Band | Drives |
+  |---|---|
+  | bass | waves, water ripples, boat rocking, large slow motion |
+  | mid | rod, line, float, fish movement |
+  | high | fireflies, small particles, glints, sparkles |
+  | beat / sharp peaks | water splashes, short light changes, discrete events |
+  | overall loudness | global animation intensity |
+
+  A **bite** mechanic sits on top: certain combinations of musical peaks make the float twitch, then
+  dip under the water.
+
+**The guiding rule: this is not an audio visualiser.** Music must quietly animate a world that already
+looks right in silence. If an effect reads as "a bar reacting to sound", it is wrong — scale the
+*liveliness* of something that already moves on its own, don't drive it from zero.
+
+## Stack & layout
+- Plain JS, **no build step, no npm, no ES modules**. `'use strict'` classic scripts sharing global scope.
+  three.js **r149** is vendored as `js/three.min.js` (UMD — WE and `file://` dislike ES modules; newer
+  three has no UMD build). Never edit it.
+- Art is **generated locally with Stable Diffusion** (see `CLAUDE_ENV.md` for the endpoint) and committed
+  as finished sprite sheets / layer PNGs under `assets/`. The wallpaper itself never calls SD —
+  generation is an offline authoring step run through `tools/sdgen.py`.
+- Layers are composited in three.js as textured planes at different depths (2.5D), not as a flat 2D canvas:
+  parallax, lights and the water shader need real depth.
+
+### Planned file layout
+> Status: scaffolding. Files are added as they are written; keep this table in sync.
+
+| File | Contents | Status |
+|---|---|---|
+| `index.html` | script load order, canvas, settings drawer markup, WE audio listener at end of body | todo |
+| `js/three.min.js` | vendored three.js r149 UMD | **done** |
+| `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `pick`), `CFG` defaults, day-cycle palette & sun/moon position | todo |
+| `js/audio.js` | `AudioAnalyzer` — 128-band WE spectrum → `bass/mid/high`, loudness, beats, BPM, `silentTime`; `DemoSource` + `WebAudioSource` for the browser | todo |
+| `js/water.js` | water plane shader: ripples, reflections, foam, splash ring events | todo |
+| `js/layers.js` | parallax layer rig: loads `assets/` planes, depth sort, per-layer sway/tint by time of day | todo |
+| `js/fisher.js` | boat + fisherman + rod + line + float; rocking, cast/idle poses, the **bite** state machine | todo |
+| `js/fx.js` | pooled particles: fireflies, splashes, ripple rings, glints, dust motes | todo |
+| `js/main.js` | scene init, WE property listener, audio wiring, `onBeat`, main loop | todo |
+| `js/properties.js` | **generated** from `project.json` — do not edit by hand | todo |
+| `js/settings.js` | browser-only settings drawer (returns early inside WE) | todo |
+| `project.json` | WE manifest + user properties | todo |
+| `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | todo |
+| `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | todo |
+| `assets/recipes/*.json` | the prompts/settings each committed asset was generated from (reproducibility) | todo |
+
+## Rules / conventions
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in
+  `index.html` — WE's CEF caches aggressively.
+- **New WE property**: add it to `project.json`, read it in `applyUserProperties` (`main.js`) into `CFG`,
+  then run `python tools/gen_properties.py`. Property `order` groups it in the browser drawer.
+- **Settings are reachable outside WE.** The wallpaper is also published on the web, so every WE property
+  is mirrored in a settings drawer behind a single ⚙ button, stored in `localStorage`, and overridable by
+  URL params. Inside WE the drawer returns early and the button is hidden — WE has its own property UI.
+- **No scrolling UI.** WE passes clicks and mouse movement to the wallpaper but **not the wheel**.
+  Long content gets paged click targets, never a scroll container.
+- Match the existing style of the sibling projects (`carrier-wallpaper`, `music-engine`): dense one-liners,
+  short comments, `const` scratch vectors at module level, IIFEs exporting to `window`.
+- Sim time advances only in `step(dt)`; real time is read separately (audio arming, beat gaps).
+
+## Art direction
+- **Pixel art + 2.5D.** Everything must survive being snapped to a pixel grid: no soft gradients that
+  turn to mush, no 1px detail that aliases when the camera moves.
+- Camera motion and parallax must move layers in **whole texture pixels** where possible, otherwise the
+  pixel grid shimmers. Textures are `NearestFilter`, no mipmaps for sprite layers.
+- One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
+  texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
+- SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target
+  pixel resolution, snap to the grid, quantise to the layer palette, then export at 1:1.
+
+## Asset generation (`tools/sdgen.py`)
+The checkpoint is a **Danbooru-tagged anime SDXL** (Illustrious). That decides how prompts must be
+written, and getting it wrong looks like a model problem when it is not:
+
+- **Write tags, not prose.** `no humans, simple background, white background, full body, from side,
+  centered` isolates a subject perfectly. The same request as an English sentence ("isolated on a
+  plain flat white background, nothing else") is ignored — the model paints a full scene, and then
+  no amount of alpha work can save it. Prose cost several wasted batches before this was found.
+- **The model always composes a scene.** Asking for "a dense wall of trees filling the frame" gives
+  a close-up of three trees; a distant treeline only comes out right when the prompt gives a depth
+  cue the model understands (across a lake, far shore). Work with that: generate the scene it wants
+  and cut the band out, rather than fighting for an isolated element.
+- `no humans` does not stop it putting a *creature* in a boat — negative-prompt the animals too.
+- **Cutting alpha** (SD cannot output transparency), by `pixel.alpha` in the recipe:
+  - `skyline` — scenery bands. Walks each column down from the top against a sky estimate that
+    follows the gradient. A flood fill is wrong here: SD skies always carry a vertical gradient, so
+    a fill either stops at the first band or leaks into pale foliage.
+  - `key` — isolated subjects. Global colour key against the border median, so backdrop *between*
+    fins, branches and oars is cut too, which neither a flood fill nor the skyline walk can reach.
+  - Both bleed subject colour outwards before the downscale, or the box filter drags backdrop into
+    the edge pixels.
+- Keep assets **palette-neutral**: prompting a flat overcast sky yields desaturated greys and greens
+  that the day cycle can tint. Never bake a time of day into a layer.
+- Every committed asset keeps its recipe in `assets/recipes/`, including the LoRA and its weight.
+
+## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
+- Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;
+  anything removed for good must be disposed.
+- Spawn rates use time accumulators, never per-frame counts (they must not scale with FPS).
+- Shared scratch vectors must not be passed into a function that also writes them.
+- The main loop keeps cadence with an FPS limit; simulation runs in capped sub-steps so a stall
+  (WE pause, monitor sleep) does not integrate a huge `dt`.
+
+## Testing
+See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
+available; local GL is software-only). Baseline expectations:
+- Browser preview: serve the folder and open it; URL params select hour / zoom / demo audio.
+- Verify in the console — all globals are reachable: set the sim paused and drive it with `step(dt)`
+  plus an explicit render, check `renderer.info.render.calls` and `renderer.info.memory.geometries`
+  (must plateau during long runs).
+- WE itself: "Open from File" → `project.json`.
