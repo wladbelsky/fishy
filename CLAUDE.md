@@ -63,10 +63,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/fisher.js` | boat + figure + flipped reflections, procedural line and float | **done** |
 | `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
 | `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
-| `js/settings.js` | browser-only settings drawer (returns early inside WE) | stub |
+| `js/settings.js` | browser-only drawer built from `WE_PROPERTIES`, + preview audio sources | **done** |
 | `project.json` | WE manifest + 17 user properties | **done** |
-| `js/audio.js` | `AudioAnalyzer` — copied from music-engine; `DemoSource` + `WebAudioSource` | todo |
-| `js/world.js` | audio → named world params with non-zero idle floors (stubbed in `main.js` as `WORLD`) | todo |
+| `js/audio.js` | `AudioAnalyzer` — copied verbatim from music-engine; `DemoSource` + `WebAudioSource` | **done** |
+| `js/world.js` | audio → `swell`/`rodLife`/`sparkle`/`energy` with non-zero idle floors, tagged beats | **done** |
 | `js/fx.js` | pooled particles: fireflies, splashes, ripple rings, glints | todo |
 | `js/catch.js` | ~50 fish species, bite state machine, catch log persistence | todo |
 | `js/ui.js` | catch-log panel (works inside WE too, unlike `settings.js`) | todo |
@@ -92,6 +92,20 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 - Match the existing style of the sibling projects (`carrier-wallpaper`, `music-engine`): dense one-liners,
   short comments, `const` scratch vectors at module level, IIFEs exporting to `window`.
 - Sim time advances only in `step(dt)`; real time is read separately (audio arming, beat gaps).
+
+## Audio
+- `js/audio.js` is a **verbatim copy** of music-engine's `js/core/audio.js`. The WE spectrum format
+  is the same and that file carries hard-won fixes (notably the clamps in `_estimateTempo`, without
+  which a bad refinement gave a negative BPM and an endless octave-folding loop that hung the page
+  inside WE). Fix bugs in both copies; do not diverge it here.
+- `js/world.js` is the only place audio becomes scene behaviour. Every parameter is
+  `floor + (1 - floor) * music`, with deliberately high floors — in silence the lake still swells
+  and the float still plays. Attack is fast and release slow, because water and foliage have mass
+  and a quick release reads as flicker.
+- Beats are tagged with the band that carried them, so the scene can answer in kind: bass splashes
+  out on the open water, mid splashes by the float (rod and splash read as one event), highs drive
+  sparkle and never a splash.
+- **Nothing is driven from zero.** If an effect reads as "a bar reacting to sound", it is wrong.
 
 ## Art direction
 - **Pixel art + 2.5D.** Everything must survive being snapped to a pixel grid: no soft gradients that

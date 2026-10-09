@@ -8,9 +8,11 @@ const RT = () => performance.now() / 1000;
 const PAL = makePalette();
 let SKYB = skyBodies(12);
 const CAM = { x: 0, y: 0 };
-/* Placeholder for js/world.js: every music-driven value has a non-zero idle floor, so the
- * scene is alive in silence. Replaced wholesale in the audio phase. */
-const WORLD = { swell: 0.5, rodLife: 0.3, sparkle: 0.2 };
+const AUD = new AudioAnalyzer();
+let AUDIO_SRC = null;
+
+/* WE hands us 128 floats ~30x a second. Registered at the end of <body>, per the WE docs. */
+window.onAudio = arr => AUD.push(arr, RT());
 
 /* ---------------------------------------------------------------- properties */
 
@@ -75,6 +77,11 @@ function init() {
   };
   FISHER.load(ready);
   LAYERS.load(p => splash(p * 0.85), ready);
+
+  if (!window.wallpaperRegisterAudioListener) {
+    // no WE: feed the analyzer a synthetic track so the preview is not silent
+    AUDIO_SRC = new DemoSource(arr => window.onAudio(arr));
+  }
 }
 
 let _splashGone = false;
@@ -90,8 +97,25 @@ function splash(p) {
 
 /* ---------------------------------------------------------------- loop */
 
+/* Discrete peaks break the surface. Bass lands out on the open water, mid lands near the float
+ * (so the rod and the splash read as the same event); highs drive sparkle, not splashes. */
+function answerBeats() {
+  for (const b of WORLD.takeBeats()) {
+    if (b.band === 'high' || b.strength < 0.15) continue;
+    if (b.band === 'mid' && FISHER.floatPos) {
+      WATER.splash(FISHER.floatPos.x + rand(-6, 6), FISHER.floatPos.y - 2, b.strength * 0.8);
+    } else {
+      const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
+      WATER.splash(rand(-W * 0.45, W * 0.45), rand(-H * 0.46, horizonY - 6), b.strength);
+    }
+  }
+}
+
 function step(dt) {
   T += dt;
+  AUD.gain = clamp(CFG.audioSensitivity, 0.2, 3);
+  AUD.tick(RT());
+  WORLD.update(dt, AUD);
   const hour = sceneHour(RT());
   dayPalette(hour, PAL);
   SKYB = skyBodies(hour);
@@ -100,8 +124,9 @@ function step(dt) {
   CAM.x = Math.sin(T * 0.07) * 9 * CFG.parallax;
   CAM.y = Math.sin(T * 0.045 + 1.3) * 3 * CFG.parallax;
   LAYERS.update(CAM.x, CAM.y, PAL);
-  WATER.update(T, PAL, SKYB, WORLD.swell);
-  FISHER.update(T, PAL, WORLD.swell);
+  WATER.update(T, dt, PAL, SKYB, WORLD.swell);
+  FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife);
+  answerBeats();
   RENDER.setGrade(PAL, clamp(SKYB.night, 0, 1));
 }
 

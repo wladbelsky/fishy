@@ -16,7 +16,9 @@ uniform sampler2D uBG;
 uniform vec2 uTexel;          // 1 / render target size, for snapping
 uniform vec3 uWater, uDeep, uGlintCol;
 uniform vec2 uGlint;          // the lit body's uv; glitter rides a column under it
-uniform float uHorizon, uTime, uSwell, uGlintK, uReflect, uNight;
+uniform float uHorizon, uTime, uSwell, uGlintK, uReflect, uNight, uAspect;
+/* splash rings: xy = centre in uv, z = age in seconds (negative = slot unused), w = strength */
+uniform vec4 uRings[RING_N];
 varying vec2 vUv;
 
 void main() {
@@ -56,14 +58,30 @@ void main() {
                   + floor(uTime * 7.0)) * 0.37) * 43758.5453));
   col += uGlintCol * gx * sparkle * uGlintK * (0.25 + 0.75 * near);
 
+  // splash rings from musical peaks. Squashed into ellipses, because a circle on a surface seen
+  // at this angle would read as a sphere hanging in the air.
+  for (int i = 0; i < RING_N; i++) {
+    float age = uRings[i].z;
+    if (age < 0.0) continue;
+    vec2 dv = (vUv - uRings[i].xy) * vec2(uAspect, 2.6);
+    float rr = length(dv);
+    float rad = 0.02 + age * 0.19;
+    float band = exp(-pow((rr - rad) * 26.0, 2.0));
+    col += mix(uGlintCol, vec3(1.0), 0.4) * band * exp(-age * 2.1) * uRings[i].w * 0.42;
+  }
+
   float shore = 1.0 - smoothstep(0.0, 0.035, below);
   col = mix(col, mix(col, uGlintCol, 0.25) * 1.12, shore * 0.5);
 
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/* A fixed pool: rings are overwritten oldest-first, so a dense track cannot grow the uniform
+ * array or the per-fragment loop. */
+const RING_N = 4;
+
 const WATER = {
-  mesh: null, uni: null,
+  mesh: null, uni: null, _ring: 0,
 
   init(fgScene, bgTexture) {
     this.uni = {
@@ -73,10 +91,13 @@ const WATER = {
       uGlintCol: { value: new THREE.Color() }, uGlint: { value: new THREE.Vector2(0.5, 0.5) },
       uHorizon: { value: HORIZON_UV }, uTime: { value: 0 }, uSwell: { value: 1 },
       uGlintK: { value: 0.5 }, uReflect: { value: 1 }, uNight: { value: 0 },
+      uAspect: { value: 16 / 9 },
+      uRings: { value: Array.from({ length: RING_N }, () => new THREE.Vector4(0, 0, -1, 0)) },
     };
     const m = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: WATER_FRAG, uniforms: this.uni, depthWrite: false, depthTest: false,
+      fragmentShader: '#define RING_N ' + RING_N + '\n' + WATER_FRAG,
+      uniforms: this.uni, depthWrite: false, depthTest: false,
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
     this.mesh.frustumCulled = false;
@@ -85,10 +106,19 @@ const WATER = {
     return this;
   },
 
-  /* swell: 0.35..1 from the music later; for now the idle floor keeps the lake alive. */
-  update(t, pal, sk, swell) {
+  /* A peak broke the surface somewhere. x/y are in render-target pixels. */
+  splash(x, y, strength) {
+    const r = this.uni.uRings.value[this._ring];
+    this._ring = (this._ring + 1) % RING_N;
+    r.set(0.5 + x / RENDER.W, 0.5 + y / RENDER.H, 0, clamp(strength, 0, 1));
+  },
+
+  /* swell: never below WORLD.FLOOR.swell, so the lake is alive in silence. */
+  update(t, dt, pal, sk, swell) {
     const u = this.uni;
     u.uTime.value = t;
+    u.uAspect.value = RENDER.W / RENDER.H;
+    for (const r of u.uRings.value) if (r.z >= 0) { r.z += dt; if (r.z > 3.2) r.z = -1; }
     u.uSwell.value = swell;
     u.uTexel.value.set(1 / RENDER.W, 1 / RENDER.H);
     u.uWater.value.copy(pal.water).lerp(pal.skyHor, 0.22);

@@ -24,3 +24,36 @@ canvas#c { display: block; width: 100%; height: 100%; image-rendering: pixelated
   opacity: .32; transition: opacity .18s ease;
 }
 #gear:hover { opacity: 1; }
+
+/* Browser-only settings drawer (js/settings.js). Hidden inside Wallpaper Engine. */
+#drawer {
+  position: fixed; right: 14px; bottom: 56px; z-index: 12;
+  width: 330px; max-height: 76vh; overflow-y: auto;
+  background: rgba(10, 16, 34, .93); color: #cfe0ee; border-radius: 8px;
+  padding: 10px 12px 12px; backdrop-filter: blur(6px);
+  font: 500 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, .5);
+}
+#drawer .hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  letter-spacing: .18em; font-size: 10px; opacity: .55;
+  margin: 10px 0 6px; padding-bottom: 4px; border-bottom: 1px solid rgba(207, 224, 238, .14);
+}
+#drawer .hdr:first-child { margin-top: 0; }
+#drawer .hdr button { background: none; border: 0; color: inherit; font-size: 15px; cursor: pointer; opacity: .7; }
+#drawer .row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+#drawer .row > span { flex: 1; opacity: .85; }
+#drawer .row b { min-width: 30px; text-align: right; opacity: .6; font-weight: 500; }
+#drawer input[type=range] { width: 108px; accent-color: #7fb2d8; }
+#drawer input[type=checkbox] { accent-color: #7fb2d8; }
+#drawer select, #drawer input[type=text] {
+  background: rgba(207, 224, 238, .09); color: inherit; border: 0; border-radius: 4px;
+  padding: 3px 5px; font: inherit; max-width: 160px;
+}
+#drawer .row.audio { gap: 6px; }
+#drawer .row.audio button {
+  flex: 1; background: rgba(207, 224, 238, .09); color: inherit; border: 0; border-radius: 4px;
+  padding: 5px 4px; font: inherit; font-size: 11px; cursor: pointer;
+}
+#drawer .row.audio button.on { background: #2d5f85; color: #eaf4ff; }
+#drawer .note { margin-top: 10px; font-size: 10px; opacity: .4; line-height: 1.5; }

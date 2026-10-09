@@ -140,7 +140,7 @@ const FISHER = {
   },
 
   /* tipLocal / floatLocal are in the group's pixel space, so they rock with the boat. */
-  _updateTackle(t, pal, swell) {
+  _updateTackle(t, pal, swell, rodLife) {
     if (!this.line) return;
     const b = this.parts[0].mesh, f = this.parts[1].mesh;
     const bh = b.scale.y, bw = b.scale.x, fw = f.scale.x, fh = f.scale.y;
@@ -148,12 +148,14 @@ const FISHER = {
     const tip = { x: f.position.x + fw * ROD_TIP.x, y: f.position.y + fh * ROD_TIP.y };
     // the float rides the swell out in front of the boat, sitting on the waterline (the hull's keel)
     const bob = Math.sin(t * 1.9) * 0.6 + Math.sin(t * 2.7 + 0.8) * 0.3;
-    const fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell;
+    const play = Math.sin(t * 5.3) * 0.35 + Math.sin(t * 8.1 + 2.0) * 0.2;   // the float's own fidget
+    const fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell + play * rodLife;
     this.float.scale.set(2, 3, 1);
     this.float.position.set(Math.round(fx), Math.round(fy), 0);
+    this.floatPos = { x: this.group.position.x + fx, y: this.group.position.y + fy };
 
     const pos = this.lineGeo.attributes.position, n = pos.count - 1;
-    const sag = 2.0 + 1.6 * swell;
+    const sag = 2.0 + 1.6 * swell - 0.9 * rodLife;   // a lively line pulls taut
     for (let i = 0; i <= n; i++) {
       const u = i / n;
       pos.setXYZ(i, lerp(tip.x, fx, u), lerp(tip.y, fy, u) - Math.sin(u * Math.PI) * sag, 0);
@@ -165,12 +167,12 @@ const FISHER = {
   },
 
   /* swell drives how hard it rocks; in silence the idle floor still moves it. */
-  update(t, pal, swell) {
+  update(t, pal, swell, rodLife) {
     if (!this.ready) return;
     const roll = Math.sin(t * 0.62) * 0.9 + Math.sin(t * 1.07 + 1.1) * 0.5;
     this.group.position.set(this.baseX, Math.round(this.baseY + roll * 1.6 * swell), 0);
     this.group.rotation.z = roll * 0.016 * swell;
-    this._updateTackle(t, pal, swell);
+    this._updateTackle(t, pal, swell, rodLife === undefined ? 0.3 : rodLife);
     for (const p of this.parts) {
       p.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
       p.uni.uHaze.value.copy(pal.fog);
