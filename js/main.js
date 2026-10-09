@@ -60,17 +60,21 @@ function init() {
   addEventListener('resize', resize);
   addEventListener('orientationchange', () => setTimeout(resize, 250));
 
-  // the splash covers the texture load; progress is the real count, not a timer
-  FISHER.load();
-  LAYERS.load(p => splash(p * 0.9), () => {
+  // the splash covers both loaders; the scene is built only once *both* have finished, or the
+  // sprites silently miss their build and never appear
+  let waiting = 2;
+  const ready = () => {
+    if (--waiting) return;
     LAYERS.build(RENDER.bgScene, RENDER.fgScene);
     FISHER.build(RENDER.fgScene);
     step(0);
     RENDER.draw();
     splash(1);
     startLoop();
-    window.__ready = true;     // tools/shot.py waits on this instead of a timer
-  });
+    window.__ready = true;     // tools/snap.py and the harness wait on this, not on a timer
+  };
+  FISHER.load(ready);
+  LAYERS.load(p => splash(p * 0.85), ready);
 }
 
 let _splashGone = false;

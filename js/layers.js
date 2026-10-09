@@ -58,7 +58,7 @@ const LAYERS = {
     mgr.onLoad = () => onDone && onDone();
     mgr.onError = u => console.warn('layer failed to load:', u);
     const loader = new THREE.TextureLoader(mgr);
-    this.pending = LAYER_DEFS.map(def => ({ def, tex: loader.load(def.url) }));
+    this.pending = LAYER_DEFS.map(def => ({ def, tex: loader.load(asset(def.url)) }));
     return this;
   },
 

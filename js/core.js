@@ -14,6 +14,12 @@ const wrap01 = t => t - Math.floor(t);
 /* shortest-path interpolation on a 24 h clock */
 const lerpHour = (a, b, t) => { let d = b - a; if (d > 12) d -= 24; if (d < -12) d += 24; return wrap01((a + d * t) / 24) * 24; };
 
+/* Asset cache-buster. Textures need their own version: the ?v=N on the <script> tags does not
+ * cover them, and a stale PNG silently loads at its old size, which reads as a layout bug rather
+ * than a caching one. Bump this whenever a committed asset changes. */
+const ASSET_V = 2;
+const asset = path => path + '?v=' + ASSET_V;
+
 /* ---------------------------------------------------------------- config
  * Defaults mirror project.json. applyUserProperties() in main.js writes into this. */
 

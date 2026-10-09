@@ -23,7 +23,8 @@
     "height": 90,
     "colors": 16,
     "alpha": "key",
-    "tol": 105
+    "tol": 105,
+    "trim": true
   },
   "out": "assets/sprites/boat.png",
   "picked": 1006

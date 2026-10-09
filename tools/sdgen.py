@@ -164,13 +164,14 @@ def _seeds(mode, w, h):
                + [(1, y) for y in range(1, h, step)] + [(w - 2, y) for y in range(1, h, step)]
 
 
-def pixelate(img, target_h, colors=0, alpha_mode="none", tol=42, keep=None):
+def pixelate(img, target_h, colors=0, alpha_mode="none", tol=42, keep=None, trim=False):
     """Full-res SD output -> honest pixel art at `target_h` rows.
 
     alpha_mode: none | skyline (cut the sky off a scenery band) | key (isolate a subject)
                 | edges (flood from every edge)
                 | top (flood from the top edge, for a genuinely flat backdrop)
-    keep: [top, bottom] fractions of the source to keep, e.g. drop the water under a treeline."""
+    keep: [top, bottom] fractions of the source to keep, e.g. drop the water under a treeline.
+    trim: crop to the alpha bounding box (sprites; never bands, whose width must stay framed)."""
     cut = alpha_mode in ("top", "edges", "skyline", "key")
     if alpha_mode == "key":
         img = _key_alpha(img, thresh=tol)
@@ -190,7 +191,13 @@ def pixelate(img, target_h, colors=0, alpha_mode="none", tol=42, keep=None):
         rgb = Image.fromarray(arr[..., :3], "RGB")
         q = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         arr[..., :3] = np.asarray(q.convert("RGB"))
-    return Image.fromarray(arr, "RGBA")
+    out = Image.fromarray(arr, "RGBA")
+    if trim and cut:
+        # crop away the transparent padding, so a sprite's size and anchor mean something
+        bbox = out.getbbox()
+        if bbox:
+            out = out.crop(bbox)
+    return out
 
 
 # ---------------------------------------------------------------- recipes
@@ -215,7 +222,7 @@ def variants(r):
     for seed in r.get("seeds", DEFAULTS["seeds"]):
         raw, cached = txt2img(payload(r, seed))
         out.append((seed, raw, pixelate(raw, px.get("height", 180), px.get("colors", 0),
-                                        px.get("alpha", "none"), px.get("tol", 42), px.get("keep"))))
+                                        px.get("alpha", "none"), px.get("tol", 42), px.get("keep"), px.get("trim"))))
     return out
 
 
@@ -284,7 +291,7 @@ def cmd_pick(args):
     px = r.get("pixel", {})
     raw, _ = txt2img(payload(r, args.seed))
     img = pixelate(raw, px.get("height", 180), px.get("colors", 0),
-                   px.get("alpha", "none"), px.get("tol", 42), px.get("keep"))
+                   px.get("alpha", "none"), px.get("tol", 42), px.get("keep"), px.get("trim"))
     out = ROOT / r["out"]
     out.parent.mkdir(parents=True, exist_ok=True)
     img.save(out)

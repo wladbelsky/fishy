@@ -53,25 +53,35 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 
 | File | Contents | Status |
 |---|---|---|
-| `index.html` | script load order, canvas, settings drawer markup, WE audio listener at end of body | todo |
+| `index.html` | script load order, canvas, splash, settings button, WE audio listener at end of body | **done** |
 | `js/three.min.js` | vendored three.js r149 UMD | **done** |
-| `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `pick`), `CFG` defaults, day-cycle palette & sun/moon position | todo |
-| `js/audio.js` | `AudioAnalyzer` — 128-band WE spectrum → `bass/mid/high`, loudness, beats, BPM, `silentTime`; `DemoSource` + `WebAudioSource` for the browser | todo |
-| `js/water.js` | water plane shader: ripples, reflections, foam, splash ring events | todo |
-| `js/layers.js` | parallax layer rig: loads `assets/` planes, depth sort, per-layer sway/tint by time of day | todo |
-| `js/fisher.js` | boat + fisherman + rod + line + float; rocking, cast/idle poses, the **bite** state machine | todo |
-| `js/fx.js` | pooled particles: fireflies, splashes, ripple rings, glints, dust motes | todo |
-| `js/main.js` | scene init, WE property listener, audio wiring, `onBeat`, main loop | todo |
-| `js/properties.js` | **generated** from `project.json` — do not edit by hand | todo |
-| `js/settings.js` | browser-only settings drawer (returns early inside WE) | todo |
-| `project.json` | WE manifest + user properties | todo |
-| `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | todo |
-| `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | todo |
-| `assets/recipes/*.json` | the prompts/settings each committed asset was generated from (reproducibility) | todo |
+| `js/core.js` | utils, `ASSET_V` cache-buster, `CFG` defaults, day-cycle palettes, `skyBodies()` | **done** |
+| `js/render.js` | three-pass pipeline, ortho camera in RT pixel units, grade blit, `RENDER.resize()` | **done** |
+| `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
+| `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
+| `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline | **done** |
+| `js/fisher.js` | boat + figure + flipped reflections, procedural line and float | **done** |
+| `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
+| `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
+| `js/settings.js` | browser-only settings drawer (returns early inside WE) | stub |
+| `project.json` | WE manifest + 17 user properties | **done** |
+| `js/audio.js` | `AudioAnalyzer` — copied from music-engine; `DemoSource` + `WebAudioSource` | todo |
+| `js/world.js` | audio → named world params with non-zero idle floors (stubbed in `main.js` as `WORLD`) | todo |
+| `js/fx.js` | pooled particles: fireflies, splashes, ripple rings, glints | todo |
+| `js/catch.js` | ~50 fish species, bite state machine, catch log persistence | todo |
+| `js/ui.js` | catch-log panel (works inside WE too, unlike `settings.js`) | todo |
+| `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | **done** |
+| `tools/snap.py` | receiver so the page can hand a rendered frame back to disk | **done** |
+| `tools/shot.py` | Playwright-in-Docker capture; unused — the in-app browser works, keep as a fallback | **done** |
+| `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | **done** |
+| `assets/recipes/*.json` | the prompt/LoRA/seed each committed asset came from (reproducibility) | **done** |
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in
   `index.html` — WE's CEF caches aggressively.
+- **After changing a committed asset, bump `ASSET_V` in `js/core.js`.** The `?v=N` on the script tags
+  does not cover textures: every texture URL goes through `asset()`. A stale PNG loads silently at
+  its *old* size, which looks like a layout bug and wastes time being debugged as one.
 - **New WE property**: add it to `project.json`, read it in `applyUserProperties` (`main.js`) into `CFG`,
   then run `python tools/gen_properties.py`. Property `order` groups it in the browser drawer.
 - **Settings are reachable outside WE.** The wallpaper is also published on the web, so every WE property
