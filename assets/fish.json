@@ -19,7 +19,8 @@
    ],
    "night": 0.0,
    "subject": "a european perch, dark vertical bars on a green flank, orange lower fins",
-   "seed": 2004
+   "seed": 2004,
+   "face": "right"
   },
   {
    "id": "roach",
@@ -31,7 +32,8 @@
    ],
    "night": 0.0,
    "subject": "a roach fish, silver scales, red fins",
-   "seed": 2004
+   "seed": 2004,
+   "face": "right"
   },
   {
    "id": "crucian",
@@ -43,7 +45,8 @@
    ],
    "night": 0.1,
    "subject": "a crucian carp, deep rounded golden body",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "bleak",
@@ -55,7 +58,8 @@
    ],
    "night": -0.2,
    "subject": "a bleak, small slender silver fish",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "gudgeon",
@@ -67,7 +71,8 @@
    ],
    "night": 0.1,
    "subject": "a gudgeon, small bottom fish with barbels, mottled brown",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "ruffe",
@@ -79,7 +84,8 @@
    ],
    "night": 0.2,
    "subject": "a ruffe, small spiny olive fish with dark speckles",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "rudd",
@@ -91,7 +97,8 @@
    ],
    "night": 0.0,
    "subject": "a rudd, brassy scales, bright red fins",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "minnow",
@@ -103,7 +110,8 @@
    ],
    "night": -0.2,
    "subject": "a tiny minnow, slender olive fish",
-   "seed": 2001
+   "seed": 2001,
+   "face": "right"
   },
   {
    "id": "dace",
@@ -115,7 +123,8 @@
    ],
    "night": -0.1,
    "subject": "a dace, slim silver river fish",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "bream",
@@ -127,7 +136,8 @@
    ],
    "night": 0.1,
    "subject": "a common bream, tall flat bronze body",
-   "seed": 2002
+   "seed": 2002,
+   "face": "right"
   },
   {
    "id": "tench",
@@ -139,7 +149,8 @@
    ],
    "night": 0.3,
    "subject": "a tench, thick dark olive body, tiny red eye",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "chub",
@@ -151,7 +162,8 @@
    ],
    "night": 0.0,
    "subject": "a chub, thick silver body, blunt head",
-   "seed": 2004
+   "seed": 2004,
+   "face": "right"
   },
   {
    "id": "pike",
@@ -164,7 +176,8 @@
    "night": 0.0,
    "subject": "a northern pike, long olive green torpedo shaped body, rows of pale yellow spots, dorsal fin set far back near the tail",
    "neg": "lizard, crocodile, alligator, reptile, salamander, gar, swordfish",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "zander",
@@ -176,7 +189,8 @@
    ],
    "night": 0.4,
    "subject": "a zander, pale striped predator with spiny dorsal fin and glassy eye",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "catfish",
@@ -188,7 +202,8 @@
    ],
    "night": 0.6,
    "subject": "a wels catfish, huge dark flattened head, long barbels",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "carp",
@@ -200,7 +215,8 @@
    ],
    "night": 0.1,
    "subject": "a common carp, large golden scales, two pairs of barbels",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "asp",
@@ -212,7 +228,8 @@
    ],
    "night": -0.1,
    "subject": "an asp, torpedo shaped silver predator",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "ide",
@@ -224,7 +241,8 @@
    ],
    "night": 0.0,
    "subject": "an ide, stocky silver fish with reddish fins",
-   "seed": 2002
+   "seed": 2002,
+   "face": "left"
   },
   {
    "id": "barbel",
@@ -236,7 +254,8 @@
    ],
    "night": 0.2,
    "subject": "a barbel, bronze streamlined fish with four barbels",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "grayling",
@@ -248,7 +267,8 @@
    ],
    "night": -0.2,
    "subject": "a grayling, tall sail-like dorsal fin, violet sheen",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "burbot",
@@ -260,7 +280,8 @@
    ],
    "night": 0.9,
    "subject": "a burbot, mottled eel-like cod with a single chin barbel",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "eel",
@@ -272,7 +293,8 @@
    ],
    "night": 0.9,
    "subject": "a european eel, long snake-like body, tiny fins",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "whitefish",
@@ -284,7 +306,8 @@
    ],
    "night": 0.3,
    "subject": "a whitefish, silvery slender salmonid",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "silvercarp",
@@ -296,7 +319,8 @@
    ],
    "night": 0.0,
    "subject": "a silver carp, large bright silver scales, upturned mouth",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "trout",
@@ -308,7 +332,8 @@
    ],
    "night": -0.1,
    "subject": "a brown trout, golden flanks with red and black spots",
-   "seed": 2004
+   "seed": 2004,
+   "face": "right"
   },
   {
    "id": "salmon",
@@ -320,7 +345,8 @@
    ],
    "night": 0.0,
    "subject": "an atlantic salmon, silver body, hooked jaw",
-   "seed": 2002
+   "seed": 2002,
+   "face": "left"
   },
   {
    "id": "sturgeon",
@@ -332,7 +358,8 @@
    ],
    "night": 0.3,
    "subject": "a sturgeon, armoured bony scutes, shark-like tail, long snout",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "sterlet",
@@ -344,7 +371,8 @@
    ],
    "night": 0.3,
    "subject": "a sterlet, small slender sturgeon with a narrow pointed snout",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "taimen",
@@ -356,7 +384,8 @@
    ],
    "night": 0.2,
    "subject": "a taimen, huge russet salmonid with a broad red tail",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "pikeperch",
@@ -368,7 +397,8 @@
    ],
    "night": 0.5,
    "subject": "an enormous zander, heavy striped body, glassy eye",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "lamprey",
@@ -380,7 +410,8 @@
    ],
    "night": 0.8,
    "subject": "a lamprey, eel-like with a round sucker mouth and gill holes",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "sunbleak",
@@ -392,7 +423,8 @@
    ],
    "night": 0.2,
    "subject": "a golden tench, glowing amber scales, tiny red eye",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "lantern",
@@ -404,7 +436,8 @@
    ],
    "night": 1.0,
    "subject": "a deep sea lanternfish, bioluminescent blue spots along its flank, huge eye",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "ghost",
@@ -416,7 +449,8 @@
    ],
    "night": 1.0,
    "subject": "a translucent ghostly fish, pale glowing outline, visible spine",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "crystal",
@@ -428,7 +462,8 @@
    ],
    "night": 0.4,
    "subject": "a fish made of clear faceted crystal, prismatic highlights",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "firecarp",
@@ -440,7 +475,8 @@
    ],
    "night": -0.3,
    "subject": "a koi carp with burning orange and red scales, ember glow",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "moonfish",
@@ -452,7 +488,8 @@
    ],
    "night": 1.0,
    "subject": "a round silver moonfish, pale glowing disc body, crescent markings",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "bonefish",
@@ -465,7 +502,8 @@
    "night": 0.9,
    "subject": "a fish skeleton, white fish bones, curved ribs along a straight spine, fish skull, bony tail fin, lying flat",
    "neg": "lizard, reptile, dinosaur, skeleton with legs, standing",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "dragonloach",
@@ -477,7 +515,8 @@
    ],
    "night": 0.5,
    "subject": "a tiny oriental dragon shaped like a loach, whiskers, scaled serpentine body",
-   "seed": 2005
+   "seed": 2005,
+   "face": "right"
   },
   {
    "id": "starry",
@@ -489,7 +528,8 @@
    ],
    "night": 1.0,
    "subject": "a fish whose body holds a starfield, deep blue with white stars",
-   "seed": 2001
+   "seed": 2001,
+   "face": "left"
   },
   {
    "id": "voidfish",
@@ -501,7 +541,8 @@
    ],
    "night": 1.0,
    "subject": "a fish-shaped silhouette of pure black with faint violet edge glow",
-   "seed": 2005
+   "seed": 2005,
+   "face": "left"
   },
   {
    "id": "goldfish",
@@ -513,7 +554,8 @@
    ],
    "night": 0.0,
    "subject": "a plump golden goldfish with flowing ornate fins, tiny crown",
-   "seed": 2005
+   "seed": 2005,
+   "face": "left"
   },
   {
    "id": "boot",

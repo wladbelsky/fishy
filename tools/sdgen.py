@@ -66,7 +66,23 @@ def payload(r, seed):
                 steps=r.get("steps", DEFAULTS["steps"]), cfg_scale=r.get("cfg", DEFAULTS["cfg"]),
                 sampler_name=r.get("sampler", DEFAULTS["sampler"]),
                 scheduler=r.get("scheduler", DEFAULTS["scheduler"]),
-                seed=seed, save_images=False)
+                seed=seed, save_images=False, **_controlnet(r))
+
+
+def _controlnet(r):
+    """Optional pose control: `"controlnet": {"image": "assets/poses/x.png", "model": "openpose_pre",
+    "weight": 1.0}` in a recipe. The image is a ready-made control map (module None), so it is drawn
+    exactly as intended rather than re-detected. It goes into the payload as base64, which also makes
+    it part of the cache key — editing the pose map regenerates."""
+    cn = r.get("controlnet")
+    if not cn:
+        return {}
+    img = base64.b64encode((ROOT / cn["image"]).read_bytes()).decode()
+    unit = {"enabled": True, "module": "None", "model": cn["model"], "weight": cn.get("weight", 1.0),
+            "image": img, "resize_mode": "Just Resize", "control_mode": cn.get("mode", "Balanced"),
+            "guidance_start": 0.0, "guidance_end": cn.get("end", 1.0), "pixel_perfect": False,
+            "processor_res": max(r.get("width", 1024), r.get("height", 1024))}
+    return {"alwayson_scripts": {"controlnet": {"args": [unit]}}}
 
 
 # ---------------------------------------------------------------- pixel pass

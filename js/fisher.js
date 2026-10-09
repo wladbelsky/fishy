@@ -1,11 +1,15 @@
 'use strict';
-/* The boat and (later) the fisherman riding on it.
+/* The boat, the fisherman in it, his rod, line and float, and whatever he lands.
  *
- * The character is assembled from parts and posed procedurally rather than played back as frames:
- * SD cannot hold one person's design steady across a sprite sheet, but it only has to draw them
- * once if the joints are animated here. The same rig carries a caught fish in the hand later.
+ * The man is four pose sprites from one pose-controlled generation (tools/poses.py,
+ * tools/fisherposes.py), so it is the same person in every pose, and each pose carries joint anchors
+ * (POSE_DATA). The feet are planted on the boat floor in every pose, so swapping poses reads as him
+ * getting up rather than the sprite jumping; the rod hangs from the fists and the catch from the
+ * raised fist. He is drawn *behind* the hull, which hides his legs below the gunwale — what you see
+ * of someone sitting or standing in a rowboat.
  *
- * Everything sits on the water surface, so the bob shares its phase with the water's swell. */
+ * The rod is a curve, not a sprite, so it can bend: barely at rest, twitching on a nibble, bowed and
+ * shaking while he fights a fish. Everything rides the water's swell, in phase with the lake. */
 
 /* A sprite's reflection in the lake. The water shader can only reflect what was drawn in pass A
  * (it samples rtBG), and the boat has to be drawn *over* the water, so its reflection is a flipped
@@ -15,21 +19,29 @@ const REFLECT_FRAG = `
 precision mediump float;
 uniform sampler2D map;
 uniform vec3 uTint, uWater;
-uniform float uTime, uAmp, uAlpha;
+uniform float uTime, uAmp, uAlpha, uCut;
 varying vec2 vUv;
 void main() {
+  if (vUv.y < uCut) discard;       // the submerged part has no reflection
   float wob = sin(vUv.y * 26.0 + uTime * 1.9) * 0.5 + sin(vUv.y * 11.0 - uTime * 1.3) * 0.5;
   vec2 uv = vec2(vUv.x + wob * uAmp, vUv.y);
   if (uv.x < 0.0 || uv.x > 1.0) discard;
   vec4 c = texture2D(map, uv);
   if (c.a < 0.5) discard;
   // fades out with distance from the waterline, and sinks towards the water colour
-  float f = uAlpha * (1.0 - smoothstep(0.0, 0.85, vUv.y));
+  float f = uAlpha * (1.0 - smoothstep(0.0, 0.85, (vUv.y - uCut) / max(1.0 - uCut, 0.01)));
   gl_FragColor = vec4(mix(c.rgb * uTint, uWater, 0.45), f);
 }`;
 
-/* Where the rod tip sits inside the fisher sprite, as a fraction of its box from the centre. */
-const ROD_TIP = { x: 0.44, y: 0.47 };
+/* Which pose the bite state calls for. The catch comes *out* of the water in `show`; `stow` is him
+ * bending to put it away. */
+const POSE_OF = { idle: 'sit', nibble: 'rise', hooked: 'fight', show: 'show', stow: 'rise' };
+const POSES_ALL = ['sit', 'rise', 'fight', 'show'];
+
+/* How the rod is held per pose: its angle above the horizon, and its rest bend. Raised while fighting. */
+const ROD = { sit: { ang: 38, bend: 0.08 }, rise: { ang: 46, bend: 0.12 }, fight: { ang: 64, bend: 0.55 } };
+
+const _p = new THREE.Vector2();   // scratch: a joint in group space
 
 const FISHER = {
   group: null, parts: null, tex: {}, ready: false,
@@ -37,11 +49,20 @@ const FISHER = {
   dist: 0.42,
   /* the boat's width as a fraction of the frame — the medium shot the scene is framed for */
   boatW: 0.26,
-  /* the figure's height in hull heights, and how far he sits down into the hull */
-  figH: 2.05, sitIn: 0.62,
+  /* Measured off boat.png (texture rows from the top, 25 tall): prow 0-7, gunwale 8-9, a gap into
+   * the hull 10-11, hull 12-20, and narrow stilts 21-24 that the generation added under it. With the
+   * waterline at the sprite's bottom the boat stood on those stilts above the lake and the man stood
+   * on top of it. Fractions are of the sprite height, from the bottom:
+   *   water  where the lake cuts the hull — everything below is submerged and not drawn
+   *   bench  where a seated man's hips rest, a little under the gunwale
+   *   keel   the floor he stands on — *below* the waterline, as a real boat's floor is. With his
+   *          feet at the waterline he seemed to stand on top of the gunwale. */
+  water: 0.32, bench: 0.56, keel: 0.20, standX: -0.10,
+  pose: 'sit', _poseT: 9,
 
   load(onDone) {
-    const srcs = { boat: 'assets/sprites/boat.png', fisher: 'assets/sprites/fisher_idle.png' };
+    const srcs = { boat: 'assets/sprites/boat.png' };
+    for (const n of POSES_ALL) srcs[n] = 'assets/sprites/fisher_' + n + '.png';
     const loader = new THREE.TextureLoader();
     let left = Object.keys(srcs).length;
     const done = () => { if (--left === 0 && onDone) onDone(); };
@@ -58,36 +79,38 @@ const FISHER = {
   },
 
   /* one sprite plus its flipped reflection, sharing a tint */
-  _part(key, order) {
+  _part(key, texKey, order, reflOrder) {
+    const tex = this.tex[texKey];
     const uni = {
-      map: { value: this.tex[key] }, uTint: { value: new THREE.Color(1, 1, 1) },
+      map: { value: tex }, uTint: { value: new THREE.Color(1, 1, 1) },
       uHaze: { value: new THREE.Color(1, 1, 1) }, uHazeK: { value: 0.04 }, uAlpha: { value: 1 },
-      uSat: { value: 0.9 },
+      uSat: { value: 0.9 }, uCut: { value: 0 },
     };
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,
       transparent: false, depthWrite: false, depthTest: false,
     }));
     const rUni = {
-      map: { value: this.tex[key] }, uTint: { value: new THREE.Color(1, 1, 1) },
+      map: { value: tex }, uTint: { value: new THREE.Color(1, 1, 1) },
       uWater: { value: new THREE.Color() }, uTime: { value: 0 },
-      uAmp: { value: 0.012 }, uAlpha: { value: 0.38 },
+      uAmp: { value: 0.012 }, uAlpha: { value: 0.38 }, uCut: { value: 0 },
     };
     const refl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: REFLECT_FRAG, uniforms: rUni,
       transparent: true, depthWrite: false, depthTest: false,
     }));
     mesh.frustumCulled = refl.frustumCulled = false;
-    mesh.renderOrder = order; refl.renderOrder = 35;
-    return { key, mesh, refl, uni, rUni, tex: this.tex[key] };
+    mesh.renderOrder = order; refl.renderOrder = reflOrder;
+    return { key, mesh, refl, uni, rUni };
   },
 
   build(fgScene) {
-    if (!this.tex.boat || !this.tex.fisher) return this;
+    if (!this.tex.boat || POSES_ALL.some(n => !this.tex[n]) || typeof POSE_DATA === 'undefined') return this;
     this.group = new THREE.Group();
-    this.parts = [this._part('boat', 40), this._part('fisher', 42)];
+    // the man is behind the hull (39 < 40) so the gunwale hides his legs; same for the reflections
+    this.parts = [this._part('boat', 'boat', 40, 35), this._part('fisher', 'sit', 39, 34)];
     for (const p of this.parts) { this.group.add(p.refl); this.group.add(p.mesh); }
-    this._buildTackle(fgScene);
+    this._buildTackle();
     fgScene.add(this.group);
     this.ready = true;
     this.layout();
@@ -97,31 +120,57 @@ const FISHER = {
   layout() {
     if (!this.ready) return;
     const W = RENDER.W, H = RENDER.H;
-    const boat = this.tex.boat.image, fish = this.tex.fisher.image;
-    const bw = Math.round(W * this.boatW), bh = Math.round(bw * boat.height / boat.width);
-    const fh = Math.round(bh * this.figH), fw = Math.round(fh * fish.width / fish.height);
-
-    // the figure sits down into the hull, a touch aft of centre
-    const place = {
-      boat:   { w: bw, h: bh, x: 0, y: 0 },
-      fisher: { w: fw, h: fh, x: -Math.round(bw * 0.08), y: Math.round(bh * (0.5 - this.sitIn) + fh / 2) },
-    };
-    for (const p of this.parts) {
-      const q = place[p.key];
-      p.mesh.scale.set(q.w, q.h, 1);
-      p.mesh.position.set(q.x, q.y, 0);
-      p.refl.scale.set(q.w, -q.h, 1);
-      // mirrored about the waterline, which is the hull's bottom edge
-      p.refl.position.set(q.x, -bh / 2 - (q.y + q.h / 2 - (-bh / 2)) + 1, 0);
-    }
+    const boat = this.tex.boat.image;
+    this.bw = Math.round(W * this.boatW);
+    this.bh = Math.round(this.bw * boat.height / boat.width);
+    // one texel-to-pixel scale for boat and man alike, so they stay in proportion at any width
+    this.k = this.bw / boat.width;
+    const b = this.parts[0];
+    b.mesh.scale.set(this.bw, this.bh, 1);
+    b.mesh.position.set(0, 0, 0);
+    this.waterY = Math.round(-this.bh / 2 + this.bh * this.water);
+    this.benchY = Math.round(-this.bh / 2 + this.bh * this.bench);
+    this.floorY = Math.round(-this.bh / 2 + this.bh * this.keel);
+    b.uni.uCut.value = b.rUni.uCut.value = this.water;
+    b.refl.scale.set(this.bw, -this.bh, 1);
+    b.refl.position.set(0, 2 * this.waterY, 0);         // mirrored about the waterline
+    this.footX = Math.round(this.bw * this.standX);
+    this._placePose(this.pose);
     const horizonY = (HORIZON_UV - 0.5) * H;
     this.baseY = horizonY - (horizonY + H / 2) * this.dist;
     this.baseX = Math.round(-W * 0.06);
   },
 
-  /* The line hangs from the rod tip to the float in a slack catenary, and the float rides the
-   * same swell as the water. Both are geometry, not sprites: at this scale they are one or two
-   * pixels wide, where a texture would only quantise worse. */
+  /* A pose anchor (texture pixels, from the top-left) -> group space, for the current pose. */
+  joint(name, out) {
+    const d = POSE_DATA.poses[this.pose], j = d[name], k = this.k;
+    return (out || _p).set(this._cx + (j[0] - d.w / 2) * k, this._cy + (d.h / 2 - j[1]) * k);
+  },
+
+  /* Seated, his hips are on the bench; otherwise his feet are on the floor. Horizontally the ankles
+   * always land on the same spot, so getting up reads as rising out of the seat, not sliding. Anything
+   * of him below the waterline is cut like the hull is. */
+  _placePose(name) {
+    const d = POSE_DATA.poses[name], k = this.k, f = this.parts[1];
+    const ax = (d.r_ank[0] + d.l_ank[0]) / 2, ay = (d.r_ank[1] + d.l_ank[1]) / 2;
+    const seated = name === 'sit';
+    const py = seated ? d.r_hip[1] : ay, ty = seated ? this.benchY : this.floorY;
+    this._cx = Math.round(this.footX - (ax - d.w / 2) * k);
+    this._cy = Math.round(ty - (d.h / 2 - py) * k);
+    const mw = Math.round(d.w * k), mh = Math.round(d.h * k);
+    f.mesh.scale.set(mw, mh, 1);
+    f.refl.scale.set(mw, -mh, 1);
+    f.uni.uCut.value = f.rUni.uCut.value = clamp((this.waterY - (this._cy - mh / 2)) / mh, 0, 1);
+    f.uni.map.value = f.rUni.map.value = this.tex[name];
+  },
+
+  _setPose(name) {
+    if (name === this.pose) return;
+    this.pose = name;
+    this._poseT = 0;
+    this._placePose(name);
+  },
+
   /* The caught fish is one mesh with a swapped map. Textures are cached by species id and never
    * disposed — fifty small sprites is a bounded set, and the wallpaper runs for days, so churning
    * GPU textures on every catch would be the worse trade. */
@@ -130,26 +179,28 @@ const FISHER = {
   showFish(sp) {
     if (!this.fish || !sp) return;
     const have = this._fishTex[sp.id];
-    if (have) { this.fishUni.map.value = have; this.fish.visible = true; return; }
+    if (have) { this.fishUni.map.value = have; return; }
     new THREE.TextureLoader().load(asset('assets/fish/' + sp.id + '.png'), tex => {
       tex.minFilter = tex.magFilter = THREE.NearestFilter;
       tex.generateMipmaps = false;
       tex.colorSpace = THREE.SRGBColorSpace;
       this._fishTex[sp.id] = tex;
-      if (CATCH.current && CATCH.current.sp.id === sp.id) {
-        this.fishUni.map.value = tex; this.fish.visible = true;
-      }
+      if (CATCH.current && CATCH.current.sp.id === sp.id) this.fishUni.map.value = tex;
     }, undefined, () => {});
   },
 
-  _buildTackle(fgScene) {
-    const seg = 14;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((seg + 1) * 3), 3));
-    this.lineGeo = g;
-    this.line = new THREE.Line(g, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.75 }));
-    this.line.frustumCulled = false;
-    this.line.renderOrder = 44;
+  /* Rod, line and float are geometry, not sprites: at this scale they are one or two pixels wide,
+   * where a texture would only quantise worse. */
+  _buildTackle() {
+    const line = n => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 3), 3));
+      const l = new THREE.Line(g, new THREE.LineBasicMaterial({ transparent: true }));
+      l.frustumCulled = false;
+      return l;
+    };
+    this.rod = line(14); this.rod.renderOrder = 43;
+    this.line = line(14); this.line.renderOrder = 44; this.line.material.opacity = 0.75;
 
     this.float = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
       new THREE.MeshBasicMaterial({ color: 0xd8503c, toneMapped: false }));
@@ -159,7 +210,7 @@ const FISHER = {
     this.fishUni = {
       map: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) },
       uHaze: { value: new THREE.Color(1, 1, 1) }, uHazeK: { value: 0 },
-      uAlpha: { value: 1 }, uSat: { value: 0.95 },
+      uAlpha: { value: 1 }, uSat: { value: 0.95 }, uCut: { value: 0 },
     };
     this.fish = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: this.fishUni,
@@ -169,79 +220,99 @@ const FISHER = {
     this.fish.renderOrder = 46;
     this.fish.visible = false;
 
-    this.group.add(this.line);
-    this.group.add(this.float);
-    this.group.add(this.fish);
+    for (const o of [this.rod, this.line, this.float, this.fish]) this.group.add(o);
+    this._tip = new THREE.Vector2();
   },
 
-  /* tipLocal / floatLocal are in the group's pixel space, so they rock with the boat. */
+  /* The rod as a quadratic curve from the butt (just behind the fists) to the tip. Bending pulls the
+   * tip down towards the line and a little back, the middle stays put, so the rod bows instead of
+   * pivoting; the tip is shortened as it drops so the rod keeps roughly its length. */
+  _updateRod(t, pal, rodLife) {
+    const R = ROD[this.pose];
+    this.rod.visible = !!R;
+    if (!R) return;
+    const a = this.joint('r_wri').clone(), b = this.joint('l_wri');
+    const gx = (a.x + b.x) / 2, gy = (a.y + b.y) / 2;
+    const L = POSE_DATA.poses.fight.h * this.k * 1.3;          // ~1.3x his height: a real rod
+    const th = R.ang * Math.PI / 180, dx = Math.cos(th), dy = Math.sin(th);
+
+    let bend = R.bend + 0.04 * Math.sin(t * 1.3) + 0.03 * rodLife * Math.sin(t * 5.1);
+    if (CATCH.state === 'nibble') bend += CATCH.floatDip() * 0.30;
+    if (CATCH.state === 'hooked') bend += 0.12 * Math.sin(t * 9.0) + 0.08 * Math.sin(t * 14.3);
+    bend = clamp(bend, 0, 0.95);
+
+    const bx = gx - dx * L * 0.18, by = gy - dy * L * 0.18;      // butt, tucked behind the grip
+    const cx = bx + dx * L * 0.55, cy = by + dy * L * 0.55;      // control point: the straight midpoint
+    const tx = bx + dx * L * (1 - 0.18 * bend), ty = by + dy * L - bend * L * 0.55;
+    const pos = this.rod.geometry.attributes.position, n = pos.count - 1;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, v = 1 - u;
+      pos.setXYZ(i, v * v * bx + 2 * v * u * cx + u * u * tx, v * v * by + 2 * v * u * cy + u * u * ty, 0);
+    }
+    pos.needsUpdate = true;
+    this.rod.geometry.computeBoundingSphere();
+    this.rod.material.color.setHex(0x3a2a1c).lerp(pal.amb, 0.25);
+    this._tip.set(tx, ty);
+  },
+
+  /* The line hangs from the rod tip to the float in a slack catenary; the float rides the same swell
+   * as the water. While the catch is held up the rod is down and the line and float are reeled in. */
   _updateTackle(t, pal, swell, rodLife) {
-    if (!this.line) return;
-    const b = this.parts[0].mesh, f = this.parts[1].mesh;
-    const bh = b.scale.y, bw = b.scale.x, fw = f.scale.x, fh = f.scale.y;
-    // the rod runs up and to the right in the sprite, so its tip is the sprite's top-right corner
-    const tip = { x: f.position.x + fw * ROD_TIP.x, y: f.position.y + fh * ROD_TIP.y };
-    // the float rides the swell out in front of the boat, sitting on the waterline (the hull's keel)
+    const holding = !this.rod.visible;
+    this.line.visible = this.float.visible = !holding;
+    if (holding) return;
+    const bw = this.bw, bh = this.bh;
     const bob = Math.sin(t * 1.9) * 0.6 + Math.sin(t * 2.7 + 0.8) * 0.3;
     const play = Math.sin(t * 5.3) * 0.35 + Math.sin(t * 8.1 + 2.0) * 0.2;   // the float's own fidget
     const dip = CATCH.floatDip();
-    let fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell + play * rodLife - dip * bh * 0.42;
-    // while the catch is held up, the line runs to it and the float is reeled in with it
-    const landed = this.fish && this.fish.visible;
-    if (landed) { fx = this.fish.position.x; fy = this.fish.position.y; }
-    this.float.visible = !landed;
+    const fx = bw * 0.82, fy = this.waterY + bob * 1.1 * swell + play * rodLife - dip * bh * 0.42;
     // under the surface it is a dimmer, shorter stub rather than gone, so the eye can follow it
     this.float.scale.set(2, dip > 0.6 ? 2 : 3, 1);
     this.float.position.set(Math.round(fx), Math.round(fy), 0);
     this.floatPos = { x: this.group.position.x + fx, y: this.group.position.y + fy };
 
-    const pos = this.lineGeo.attributes.position, n = pos.count - 1;
-    const sag = 2.0 + 1.6 * swell - 0.9 * rodLife;   // a lively line pulls taut
+    const tip = this._tip, pos = this.line.geometry.attributes.position, n = pos.count - 1;
+    // a lively line pulls taut, and a hooked fish pulls it straight
+    const sag = (2.0 + 1.6 * swell - 0.9 * rodLife) * (CATCH.state === 'hooked' ? 0.1 : 1);
     for (let i = 0; i <= n; i++) {
       const u = i / n;
       pos.setXYZ(i, lerp(tip.x, fx, u), lerp(tip.y, fy, u) - Math.sin(u * Math.PI) * sag, 0);
     }
     pos.needsUpdate = true;
-    this.lineGeo.computeBoundingSphere();
+    this.line.geometry.computeBoundingSphere();
     this.line.material.color.copy(pal.amb).lerp(WHITE, 0.15);
-    this.float.material.color.setHex(0xd8503c).lerp(pal.sun, 0.25)
-      .lerp(pal.water, dip * 0.55);
+    this.float.material.color.setHex(0xd8503c).lerp(pal.sun, 0.25).lerp(pal.water, dip * 0.55);
   },
 
-  /* The catch is raised over the fisherman during `show` and lowered into the chest during `stow`. */
-  _updateCatch(t, pal) {
-    if (!this.fish) return;
+  /* The catch hangs from the raised fist by its mouth, head up, swinging a little like a hung weight.
+   * Sprites face either way, so `face` from the species table decides which end is the head. On
+   * `stow` it goes down from the hand into the boat. */
+  _updateCatch(t) {
     const c = CATCH.current;
     // fetch the sprite while the fish is still being played (`hooked`, ~3 s), not when it surfaces
     if (c && !this._fishTex[c.sp.id] && this._loading !== c.sp.id) { this._loading = c.sp.id; this.showFish(c.sp); }
-    if (!c || (CATCH.state !== 'show' && CATCH.state !== 'stow')) { this.fish.visible = false; return; }
-    if (this.fishUni.map.value === null || this._shownId !== c.sp.id) {
-      this._shownId = c.sp.id;
-      this.fishUni.map.value = null;
-      this.fish.visible = false;
-      this.showFish(c.sp);
-    }
-    const tex = this.fishUni.map.value;
-    if (!tex || !tex.image) return;
+    const tex = c && this._fishTex[c.sp.id];
+    if (!c || !tex || (CATCH.state !== 'show' && CATCH.state !== 'stow')) { this.fish.visible = false; return; }
+    this.fishUni.map.value = tex;
 
-    const f = this.parts[1].mesh, fh = f.scale.y;
-    // bigger fish read bigger, but a 2 m catfish must not fill the frame
-    const k = clamp(0.30 + (c.size / 120) * 0.55, 0.30, 0.95);
-    const h = Math.max(4, Math.round(fh * k));
-    const w = Math.round(h * tex.image.width / tex.image.height);
-    this.fish.scale.set(w, h, 1);
+    // drawn bigger than life so a perch still reads, but a 2 m catfish must not tower over him
+    const man = POSE_DATA.poses.show.h * this.k;
+    const len = Math.round(man * clamp(0.22 + (c.size / 180) * 0.6, 0.22, 0.85));
+    const thick = Math.max(3, Math.round(len * tex.image.height / tex.image.width));
+    this.fish.scale.set(len, thick, 1);
 
-    let rise, alpha;
-    if (CATCH.state === 'show') {
-      const u = clamp(CATCH.t / 0.5, 0, 1);               // lifted out of the water
-      rise = lerp(-fh * 0.2, fh * 0.30, u) + Math.sin(t * 3.1) * 1.2;
-      alpha = 1;
-    } else {
-      const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);      // lowered away into the chest
-      rise = lerp(fh * 0.30, -fh * 0.1, u);
+    const fist = this.joint('r_wri').clone();
+    let drop = 0, alpha = 1;
+    if (CATCH.state === 'stow') {
+      const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);
+      drop = u * (fist.y - this.benchY);                     // lowered into the boat
       alpha = 1 - u * 0.9;
     }
-    this.fish.position.set(f.position.x + Math.round(f.scale.x * 0.5 + w * 0.5), Math.round(f.position.y + rise), 0);
+    const swing = Math.sin(t * 2.6) * 0.14 * (CATCH.state === 'show' ? 1 : 0.4);
+    const base = (c.sp.face === 'left' ? -1 : 1) * Math.PI / 2;    // head end up
+    this.fish.rotation.z = base + swing;
+    this.fish.position.set(Math.round(fist.x + Math.sin(swing) * len / 2),
+                           Math.round(fist.y - drop - Math.cos(swing) * len / 2), 0);
     this.fishUni.uAlpha.value = alpha;
     this.fishUni.uTint.value.copy(this.parts[0].uni.uTint.value);
     this.fish.visible = true;
@@ -250,11 +321,25 @@ const FISHER = {
   /* swell drives how hard it rocks; in silence the idle floor still moves it. */
   update(t, pal, swell, rodLife) {
     if (!this.ready) return;
+    if (rodLife === undefined) rodLife = 0.3;
+    const dt = this._lastT === undefined ? 0 : clamp(t - this._lastT, 0, 0.25);
+    this._lastT = t;
+    this._setPose(POSE_OF[CATCH.state] || 'sit');
+    this._poseT += dt;
+
     const roll = Math.sin(t * 0.62) * 0.9 + Math.sin(t * 1.07 + 1.1) * 0.5;
     this.group.position.set(this.baseX, Math.round(this.baseY + roll * 1.6 * swell), 0);
     this.group.rotation.z = roll * 0.016 * swell;
-    this._updateTackle(t, pal, swell, rodLife === undefined ? 0.3 : rodLife);
-    this._updateCatch(t, pal);
+
+    // the man: a one-pixel settle as a new pose lands, so the swap reads as weight shifting
+    const f = this.parts[1];
+    const settle = this._poseT < 0.25 ? Math.round(Math.sin(this._poseT / 0.25 * Math.PI)) : 0;
+    f.mesh.position.set(this._cx, this._cy + settle, 0);
+    f.refl.position.set(this._cx, 2 * this.waterY - this._cy - settle, 0);
+
+    this._updateRod(t, pal, rodLife);
+    this._updateTackle(t, pal, swell, rodLife);
+    this._updateCatch(t);
     for (const p of this.parts) {
       p.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
       p.uni.uHaze.value.copy(pal.fog);

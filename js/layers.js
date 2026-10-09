@@ -16,9 +16,10 @@ const LAYER_FRAG = `
 precision mediump float;
 uniform sampler2D map;
 uniform vec3 uTint, uHaze;
-uniform float uHazeK, uAlpha, uSat;
+uniform float uHazeK, uAlpha, uSat, uCut;
 varying vec2 vUv;
 void main() {
+  if (vUv.y < uCut) discard;       // below the waterline: a floating sprite sits *in* the lake
   vec4 c = texture2D(map, vUv);
   if (c.a < 0.5) discard;          // hard edges: pixel art has no partial coverage
   vec3 rgb = c.rgb;
@@ -87,7 +88,7 @@ const LAYERS = {
         uTint: { value: new THREE.Color(1, 1, 1) },
         uHaze: { value: new THREE.Color(1, 1, 1) },
         uHazeK: { value: 0 }, uAlpha: { value: 1 },
-        uSat: { value: def.sat === undefined ? 1 : def.sat },
+        uSat: { value: def.sat === undefined ? 1 : def.sat }, uCut: { value: 0 },
       };
       const mat = new THREE.ShaderMaterial({
         vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,

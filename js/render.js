@@ -103,6 +103,9 @@ RENDER.init = function (canvas) {
  * rather than a stretched 16:9 one. */
 RENDER.resize = function () {
   const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  // a zero-size window (minimised, a hidden tab, WE mid-switch) would make W = NaN, and every layout
+  // downstream would carry the NaN until the next resize. Keep the last good size instead.
+  if (!(vw > 0 && vh > 0)) return;
   const H = Math.max(90, Math.round(CFG.pixelHeight));
   const W = Math.max(120, Math.round(H * (vw / vh) / 2) * 2);   // even, so half-pixel offsets stay exact
   this.renderer.setSize(vw, vh, false);

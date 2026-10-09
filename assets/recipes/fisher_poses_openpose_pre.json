@@ -1,0 +1,33 @@
+{
+  "id": "fisher_poses_openpose_pre",
+  "prompt": "reference sheet, multiple views, same character, 1boy, solo, old fisherman, grey beard, human face, bucket hat, olive jacket, brown trousers, rubber boots, four poses side by side, one pose with a raised fist, facing right, from side, profile, full body, simple background, white background, pixel art, flat colors, limited palette, muted earth tones",
+  "negative": "text, english text, letters, title, label, logo, character name, bucket, cup, mug, bag, fishing rod, rod, pole, stick, fish, holding object, fish head, animal head, anthro, furry, mask, monster, water, boat, scenery, background detail, gradient, shadow, text, watermark, speech bubble, close-up, portrait, different characters, multiple boys, blurry, photorealistic, 3d render, frame, border, nsfw",
+  "lora": {
+    "pixel-art-style-illustrious-by-skormino": 0.8
+  },
+  "controlnet": {
+    "image": "assets/poses/fisher_sheet.png",
+    "model": "openpose_pre",
+    "weight": 1.0,
+    "mode": "ControlNet is more important"
+  },
+  "width": 1344,
+  "height": 768,
+  "steps": 28,
+  "cfg": 5.0,
+  "sampler": "Euler a",
+  "scheduler": "normal",
+  "seeds": [
+    1511,
+    1512,
+    1513,
+    1514
+  ],
+  "pixel": {
+    "height": 150,
+    "colors": 18,
+    "alpha": "key",
+    "tol": 105
+  },
+  "out": "assets/raw/fisher_poses_openpose_pre.png"
+}

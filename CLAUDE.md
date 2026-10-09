@@ -61,7 +61,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline | **done** |
-| `js/fisher.js` | boat + figure + flipped reflections, procedural line and float | **done** |
+| `js/fisher.js` | boat sitting in the water, the man in four poses by bite state, bending rod, line, float, the hung catch | **done** |
 | `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
 | `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
 | `js/settings.js` | browser-only drawer built from `WE_PROPERTIES`, + preview audio sources | **done** |
@@ -79,6 +79,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `assets/recipes/*.json` | the prompt/LoRA/seed each committed asset came from (reproducibility) | **done** |
 | `assets/fish.json` | **one source of truth** for species: `tools/genfish.py` generates sprites from `subject`, `js/catch.js` reads the rest | **done** |
 | `tools/genfish.py` | expands `assets/fish.json` into sprites through `sdgen` | **done** |
+| `tools/poses.py` | the fisherman's poses as hand-written OpenPose skeletons -> `assets/poses/fisher_sheet.png` | **done** |
+| `tools/fisherposes.py` | slices the pose-controlled sheet into `fisher_<pose>.png` + joint anchors `fisher_poses.json` | **done** |
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in
@@ -184,6 +186,29 @@ written, and getting it wrong looks like a model problem when it is not:
 - The caught sprite starts loading on `hooked` (~3 s before it surfaces), and is held out in front
   of the fisherman towards the water — overhead it covered his face, and a horseshoe up there read
   as a pair of horns.
+
+## The fisherman
+- **Four pose sprites from one generation**: `sit`, `rise` (the nibble), `fight` (hooked), `show`
+  (holding the catch). SD keeps one character consistent only *within* an image, so all poses are
+  generated side by side and sliced. Poses are pinned with **ControlNet OpenPose** (`openpose_pre`)
+  from skeletons written by hand in `tools/poses.py` — without it the model followed pose prompts
+  only loosely (the raised fist kept coming out as an arm at rest).
+- Because the skeletons are authored, the **joint positions are known**: `tools/fisherposes.py`
+  carries them through the same scale and crop as the pixels into `POSE_DATA`. The game plants the
+  feet (or, seated, the hips) and hangs the rod and the catch from the fists by anchor — nothing is
+  placed by eye. Moving a joint in `poses.py` means regenerating the sheet.
+- Pose prompts must leave the hands empty (`fishing rod, fish, holding object` negated): the rod is
+  drawn as a curve so it can bend, and the catch is a separate sprite that changes per species.
+- He is drawn **behind** the hull, and both are cut at the waterline (`uCut`). The boat sprite had
+  stilts under the hull; with the waterline at the sprite's bottom the boat stood on them above the
+  lake and he stood on top of it. The floor he stands on is *below* the waterline (`keel`), as in a
+  real boat — at the waterline he looked like he stood on the gunwale. The fractions are measured
+  off `boat.png`; a new boat sprite needs them measured again.
+- The catch hangs from the raised fist **by its head**, which needs `face` per species in
+  `fish.json` (which end is the head). It was guessed from the silhouette — the taller end is the
+  tail fin — and checked by eye; the guess missed 2 of 42.
+- A zero-size window makes `RENDER.W` NaN, which used to poison every layout until the next resize
+  (an old music-engine trap too). `RENDER.resize()` keeps the last good size instead.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;
