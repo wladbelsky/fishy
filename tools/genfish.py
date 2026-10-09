@@ -7,7 +7,8 @@ same framing, same light, same palette discipline. Only `subject` changes per sp
   tools/genfish.py            generate every species, N seeds each, contact sheets per tier
   tools/genfish.py perch pike just those
   tools/genfish.py --seeds 6  more variants to pick from
-  tools/genfish.py --pick perch:3    commit one variant as the sprite
+  tools/genfish.py --pick perch:2004,pike:2002   commit variants as the sprites; the seed is
+                                                 recorded in fish.json so the set regenerates exactly
 """
 import argparse, json, pathlib, sys
 
@@ -54,7 +55,7 @@ def recipe(sp, seeds):
     return {
         "id": sp["id"],
         "prompt": (JUNK_TEMPLATE if junk else TEMPLATE).format(subject=sp["subject"]),
-        "negative": JUNK_NEGATIVE if junk else NEGATIVE,
+        "negative": (JUNK_NEGATIVE if junk else NEGATIVE) + (", " + sp["neg"] if sp.get("neg") else ""),
         "lora": LORA,
         "width": 1024, "height": 768, "steps": 26, "cfg": 5.0,
         "sampler": "Euler a", "scheduler": "normal",
@@ -68,21 +69,24 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ids", nargs="*", help="species ids; default: all")
     ap.add_argument("--seeds", type=int, default=4)
-    ap.add_argument("--pick", help="id:seed — commit that variant")
+    ap.add_argument("--pick", help="id:seed[,id:seed...] — commit those variants")
     ap.add_argument("--sheets", action="store_true", help="also write a contact sheet per tier")
     a = ap.parse_args()
 
     by_id = {s["id"]: s for s in FISH["species"]}
     if a.pick:
-        sid, seed = a.pick.split(":")
-        sp = by_id[sid]
-        r = recipe(sp, [int(seed)])
-        raw, _ = sdgen.txt2img(sdgen.payload(r, int(seed)))
-        px = r["pixel"]
-        img = sdgen.pixelate(raw, px["height"], px["colors"], px["alpha"], px["tol"], None, px["trim"])
         OUT.mkdir(parents=True, exist_ok=True)
-        img.save(OUT / f"{sid}.png")
-        print(f"{sid} s={seed} -> assets/fish/{sid}.png ({img.width}x{img.height})")
+        for pair in a.pick.split(","):
+            sid, seed = pair.split(":")
+            sp, seed = by_id[sid], int(seed)
+            r = recipe(sp, [seed])
+            raw, _ = sdgen.txt2img(sdgen.payload(r, seed))
+            px = r["pixel"]
+            img = sdgen.pixelate(raw, px["height"], px["colors"], px["alpha"], px["tol"], None, px["trim"])
+            img.save(OUT / f"{sid}.png")
+            sp["seed"] = seed
+            print(f"{sid} s={seed} -> assets/fish/{sid}.png ({img.width}x{img.height})")
+        (ROOT / "assets/fish.json").write_text(json.dumps(FISH, indent=1, ensure_ascii=False) + "\n")
         return
 
     todo = [by_id[i] for i in a.ids] if a.ids else FISH["species"]

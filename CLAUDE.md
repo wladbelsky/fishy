@@ -160,6 +160,16 @@ written, and getting it wrong looks like a model problem when it is not:
   repeated, and the limb/bird families must be negated by name — without them a perch came back as a
   legged shark and a pike as a flightless bird (it read "duckbill snout" as a duck). Junk items use
   their own template, because the `fish` anchor fights them.
+- Each species records the `seed` it was picked from (`tools/genfish.py --pick id:seed,...`), and may
+  carry a `neg` appended to the shared negative — so the whole set regenerates exactly. The first
+  full run needed four redos: pike (legs, then a crocodile from "long flat jaws"), the bone fish
+  (lizard skeletons), the net (too faint to read) and the tyre — which came back as a yellow car
+  every time, then as snakes and mud, and was replaced by a horseshoe.
+- **Species ids are permanent once a build ships.** The tyre swap was only safe because no
+  collection existed yet; after that, rename `name`, never `id`.
+- The caught sprite starts loading on `hooked` (~3 s before it surfaces), and is held out in front
+  of the fisherman towards the water — overhead it covered his face, and a horseshoe up there read
+  as a pair of horns.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;

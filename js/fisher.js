@@ -185,7 +185,11 @@ const FISHER = {
     const bob = Math.sin(t * 1.9) * 0.6 + Math.sin(t * 2.7 + 0.8) * 0.3;
     const play = Math.sin(t * 5.3) * 0.35 + Math.sin(t * 8.1 + 2.0) * 0.2;   // the float's own fidget
     const dip = CATCH.floatDip();
-    const fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell + play * rodLife - dip * bh * 0.42;
+    let fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell + play * rodLife - dip * bh * 0.42;
+    // while the catch is held up, the line runs to it and the float is reeled in with it
+    const landed = this.fish && this.fish.visible;
+    if (landed) { fx = this.fish.position.x; fy = this.fish.position.y; }
+    this.float.visible = !landed;
     // under the surface it is a dimmer, shorter stub rather than gone, so the eye can follow it
     this.float.scale.set(2, dip > 0.6 ? 2 : 3, 1);
     this.float.position.set(Math.round(fx), Math.round(fy), 0);
@@ -208,6 +212,8 @@ const FISHER = {
   _updateCatch(t, pal) {
     if (!this.fish) return;
     const c = CATCH.current;
+    // fetch the sprite while the fish is still being played (`hooked`, ~3 s), not when it surfaces
+    if (c && !this._fishTex[c.sp.id] && this._loading !== c.sp.id) { this._loading = c.sp.id; this.showFish(c.sp); }
     if (!c || (CATCH.state !== 'show' && CATCH.state !== 'stow')) { this.fish.visible = false; return; }
     if (this.fishUni.map.value === null || this._shownId !== c.sp.id) {
       this._shownId = c.sp.id;
@@ -228,14 +234,14 @@ const FISHER = {
     let rise, alpha;
     if (CATCH.state === 'show') {
       const u = clamp(CATCH.t / 0.5, 0, 1);               // lifted out of the water
-      rise = lerp(-fh * 0.2, fh * 0.46, u) + Math.sin(t * 3.1) * 1.2;
+      rise = lerp(-fh * 0.2, fh * 0.30, u) + Math.sin(t * 3.1) * 1.2;
       alpha = 1;
     } else {
       const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);      // lowered away into the chest
-      rise = lerp(fh * 0.46, -fh * 0.1, u);
+      rise = lerp(fh * 0.30, -fh * 0.1, u);
       alpha = 1 - u * 0.9;
     }
-    this.fish.position.set(f.position.x + Math.round(f.scale.x * 0.22), Math.round(f.position.y + rise), 0);
+    this.fish.position.set(f.position.x + Math.round(f.scale.x * 0.5 + w * 0.5), Math.round(f.position.y + rise), 0);
     this.fishUni.uAlpha.value = alpha;
     this.fishUni.uTint.value.copy(this.parts[0].uni.uTint.value);
     this.fish.visible = true;

@@ -18,7 +18,8 @@
     35
    ],
    "night": 0.0,
-   "subject": "a european perch, dark vertical bars on a green flank, orange lower fins"
+   "subject": "a european perch, dark vertical bars on a green flank, orange lower fins",
+   "seed": 2004
   },
   {
    "id": "roach",
@@ -29,7 +30,8 @@
     30
    ],
    "night": 0.0,
-   "subject": "a roach fish, silver scales, red fins"
+   "subject": "a roach fish, silver scales, red fins",
+   "seed": 2004
   },
   {
    "id": "crucian",
@@ -40,7 +42,8 @@
     38
    ],
    "night": 0.1,
-   "subject": "a crucian carp, deep rounded golden body"
+   "subject": "a crucian carp, deep rounded golden body",
+   "seed": 2001
   },
   {
    "id": "bleak",
@@ -51,7 +54,8 @@
     18
    ],
    "night": -0.2,
-   "subject": "a bleak, small slender silver fish"
+   "subject": "a bleak, small slender silver fish",
+   "seed": 2001
   },
   {
    "id": "gudgeon",
@@ -62,7 +66,8 @@
     16
    ],
    "night": 0.1,
-   "subject": "a gudgeon, small bottom fish with barbels, mottled brown"
+   "subject": "a gudgeon, small bottom fish with barbels, mottled brown",
+   "seed": 2001
   },
   {
    "id": "ruffe",
@@ -73,7 +78,8 @@
     18
    ],
    "night": 0.2,
-   "subject": "a ruffe, small spiny olive fish with dark speckles"
+   "subject": "a ruffe, small spiny olive fish with dark speckles",
+   "seed": 2001
   },
   {
    "id": "rudd",
@@ -84,7 +90,8 @@
     28
    ],
    "night": 0.0,
-   "subject": "a rudd, brassy scales, bright red fins"
+   "subject": "a rudd, brassy scales, bright red fins",
+   "seed": 2001
   },
   {
    "id": "minnow",
@@ -95,7 +102,8 @@
     12
    ],
    "night": -0.2,
-   "subject": "a tiny minnow, slender olive fish"
+   "subject": "a tiny minnow, slender olive fish",
+   "seed": 2001
   },
   {
    "id": "dace",
@@ -106,7 +114,8 @@
     25
    ],
    "night": -0.1,
-   "subject": "a dace, slim silver river fish"
+   "subject": "a dace, slim silver river fish",
+   "seed": 2001
   },
   {
    "id": "bream",
@@ -117,7 +126,8 @@
     50
    ],
    "night": 0.1,
-   "subject": "a common bream, tall flat bronze body"
+   "subject": "a common bream, tall flat bronze body",
+   "seed": 2002
   },
   {
    "id": "tench",
@@ -128,7 +138,8 @@
     50
    ],
    "night": 0.3,
-   "subject": "a tench, thick dark olive body, tiny red eye"
+   "subject": "a tench, thick dark olive body, tiny red eye",
+   "seed": 2001
   },
   {
    "id": "chub",
@@ -139,7 +150,8 @@
     50
    ],
    "night": 0.0,
-   "subject": "a chub, thick silver body, blunt head"
+   "subject": "a chub, thick silver body, blunt head",
+   "seed": 2004
   },
   {
    "id": "pike",
@@ -150,7 +162,9 @@
     120
    ],
    "night": 0.0,
-   "subject": "a northern pike, long slender green body, long flat jaws, pale spots along the flank"
+   "subject": "a northern pike, long olive green torpedo shaped body, rows of pale yellow spots, dorsal fin set far back near the tail",
+   "neg": "lizard, crocodile, alligator, reptile, salamander, gar, swordfish",
+   "seed": 2001
   },
   {
    "id": "zander",
@@ -161,7 +175,8 @@
     95
    ],
    "night": 0.4,
-   "subject": "a zander, pale striped predator with spiny dorsal fin and glassy eye"
+   "subject": "a zander, pale striped predator with spiny dorsal fin and glassy eye",
+   "seed": 2005
   },
   {
    "id": "catfish",
@@ -172,7 +187,8 @@
     200
    ],
    "night": 0.6,
-   "subject": "a wels catfish, huge dark flattened head, long barbels"
+   "subject": "a wels catfish, huge dark flattened head, long barbels",
+   "seed": 2001
   },
   {
    "id": "carp",
@@ -183,7 +199,8 @@
     90
    ],
    "night": 0.1,
-   "subject": "a common carp, large golden scales, two pairs of barbels"
+   "subject": "a common carp, large golden scales, two pairs of barbels",
+   "seed": 2001
   },
   {
    "id": "asp",
@@ -194,7 +211,8 @@
     85
    ],
    "night": -0.1,
-   "subject": "an asp, torpedo shaped silver predator"
+   "subject": "an asp, torpedo shaped silver predator",
+   "seed": 2005
   },
   {
    "id": "ide",
@@ -205,7 +223,8 @@
     60
    ],
    "night": 0.0,
-   "subject": "an ide, stocky silver fish with reddish fins"
+   "subject": "an ide, stocky silver fish with reddish fins",
+   "seed": 2002
   },
   {
    "id": "barbel",
@@ -216,7 +235,8 @@
     80
    ],
    "night": 0.2,
-   "subject": "a barbel, bronze streamlined fish with four barbels"
+   "subject": "a barbel, bronze streamlined fish with four barbels",
+   "seed": 2001
   },
   {
    "id": "grayling",
@@ -227,7 +247,8 @@
     50
    ],
    "night": -0.2,
-   "subject": "a grayling, tall sail-like dorsal fin, violet sheen"
+   "subject": "a grayling, tall sail-like dorsal fin, violet sheen",
+   "seed": 2001
   },
   {
    "id": "burbot",
@@ -238,7 +259,8 @@
     80
    ],
    "night": 0.9,
-   "subject": "a burbot, mottled eel-like cod with a single chin barbel"
+   "subject": "a burbot, mottled eel-like cod with a single chin barbel",
+   "seed": 2001
   },
   {
    "id": "eel",
@@ -249,7 +271,8 @@
     120
    ],
    "night": 0.9,
-   "subject": "a european eel, long snake-like body, tiny fins"
+   "subject": "a european eel, long snake-like body, tiny fins",
+   "seed": 2005
   },
   {
    "id": "whitefish",
@@ -260,7 +283,8 @@
     60
    ],
    "night": 0.3,
-   "subject": "a whitefish, silvery slender salmonid"
+   "subject": "a whitefish, silvery slender salmonid",
+   "seed": 2005
   },
   {
    "id": "silvercarp",
@@ -271,7 +295,8 @@
     100
    ],
    "night": 0.0,
-   "subject": "a silver carp, large bright silver scales, upturned mouth"
+   "subject": "a silver carp, large bright silver scales, upturned mouth",
+   "seed": 2005
   },
   {
    "id": "trout",
@@ -282,7 +307,8 @@
     70
    ],
    "night": -0.1,
-   "subject": "a brown trout, golden flanks with red and black spots"
+   "subject": "a brown trout, golden flanks with red and black spots",
+   "seed": 2004
   },
   {
    "id": "salmon",
@@ -293,7 +319,8 @@
     130
    ],
    "night": 0.0,
-   "subject": "an atlantic salmon, silver body, hooked jaw"
+   "subject": "an atlantic salmon, silver body, hooked jaw",
+   "seed": 2002
   },
   {
    "id": "sturgeon",
@@ -304,7 +331,8 @@
     200
    ],
    "night": 0.3,
-   "subject": "a sturgeon, armoured bony scutes, shark-like tail, long snout"
+   "subject": "a sturgeon, armoured bony scutes, shark-like tail, long snout",
+   "seed": 2005
   },
   {
    "id": "sterlet",
@@ -315,7 +343,8 @@
     100
    ],
    "night": 0.3,
-   "subject": "a sterlet, small slender sturgeon with a narrow pointed snout"
+   "subject": "a sterlet, small slender sturgeon with a narrow pointed snout",
+   "seed": 2001
   },
   {
    "id": "taimen",
@@ -326,7 +355,8 @@
     180
    ],
    "night": 0.2,
-   "subject": "a taimen, huge russet salmonid with a broad red tail"
+   "subject": "a taimen, huge russet salmonid with a broad red tail",
+   "seed": 2001
   },
   {
    "id": "pikeperch",
@@ -337,7 +367,8 @@
     120
    ],
    "night": 0.5,
-   "subject": "an enormous zander, heavy striped body, glassy eye"
+   "subject": "an enormous zander, heavy striped body, glassy eye",
+   "seed": 2005
   },
   {
    "id": "lamprey",
@@ -348,7 +379,8 @@
     70
    ],
    "night": 0.8,
-   "subject": "a lamprey, eel-like with a round sucker mouth and gill holes"
+   "subject": "a lamprey, eel-like with a round sucker mouth and gill holes",
+   "seed": 2001
   },
   {
    "id": "sunbleak",
@@ -359,7 +391,8 @@
     55
    ],
    "night": 0.2,
-   "subject": "a golden tench, glowing amber scales, tiny red eye"
+   "subject": "a golden tench, glowing amber scales, tiny red eye",
+   "seed": 2001
   },
   {
    "id": "lantern",
@@ -370,7 +403,8 @@
     40
    ],
    "night": 1.0,
-   "subject": "a deep sea lanternfish, bioluminescent blue spots along its flank, huge eye"
+   "subject": "a deep sea lanternfish, bioluminescent blue spots along its flank, huge eye",
+   "seed": 2001
   },
   {
    "id": "ghost",
@@ -381,7 +415,8 @@
     60
    ],
    "night": 1.0,
-   "subject": "a translucent ghostly fish, pale glowing outline, visible spine"
+   "subject": "a translucent ghostly fish, pale glowing outline, visible spine",
+   "seed": 2001
   },
   {
    "id": "crystal",
@@ -392,7 +427,8 @@
     45
    ],
    "night": 0.4,
-   "subject": "a fish made of clear faceted crystal, prismatic highlights"
+   "subject": "a fish made of clear faceted crystal, prismatic highlights",
+   "seed": 2001
   },
   {
    "id": "firecarp",
@@ -403,7 +439,8 @@
     90
    ],
    "night": -0.3,
-   "subject": "a koi carp with burning orange and red scales, ember glow"
+   "subject": "a koi carp with burning orange and red scales, ember glow",
+   "seed": 2001
   },
   {
    "id": "moonfish",
@@ -414,7 +451,8 @@
     80
    ],
    "night": 1.0,
-   "subject": "a round silver moonfish, pale glowing disc body, crescent markings"
+   "subject": "a round silver moonfish, pale glowing disc body, crescent markings",
+   "seed": 2001
   },
   {
    "id": "bonefish",
@@ -425,7 +463,9 @@
     70
    ],
    "night": 0.9,
-   "subject": "a skeletal fish, bare white bones and spine, hollow eye sockets"
+   "subject": "a fish skeleton, white fish bones, curved ribs along a straight spine, fish skull, bony tail fin, lying flat",
+   "neg": "lizard, reptile, dinosaur, skeleton with legs, standing",
+   "seed": 2001
   },
   {
    "id": "dragonloach",
@@ -436,7 +476,8 @@
     60
    ],
    "night": 0.5,
-   "subject": "a tiny oriental dragon shaped like a loach, whiskers, scaled serpentine body"
+   "subject": "a tiny oriental dragon shaped like a loach, whiskers, scaled serpentine body",
+   "seed": 2005
   },
   {
    "id": "starry",
@@ -447,7 +488,8 @@
     55
    ],
    "night": 1.0,
-   "subject": "a fish whose body holds a starfield, deep blue with white stars"
+   "subject": "a fish whose body holds a starfield, deep blue with white stars",
+   "seed": 2001
   },
   {
    "id": "voidfish",
@@ -458,7 +500,8 @@
     90
    ],
    "night": 1.0,
-   "subject": "a fish-shaped silhouette of pure black with faint violet edge glow"
+   "subject": "a fish-shaped silhouette of pure black with faint violet edge glow",
+   "seed": 2005
   },
   {
    "id": "goldfish",
@@ -469,7 +512,8 @@
     25
    ],
    "night": 0.0,
-   "subject": "a plump golden goldfish with flowing ornate fins, tiny crown"
+   "subject": "a plump golden goldfish with flowing ornate fins, tiny crown",
+   "seed": 2005
   },
   {
    "id": "boot",
@@ -480,7 +524,8 @@
     40
    ],
    "night": 0.0,
-   "subject": "a soggy old leather boot, worn sole"
+   "subject": "a soggy old leather boot, worn sole",
+   "seed": 2002
   },
   {
    "id": "can",
@@ -491,7 +536,8 @@
     15
    ],
    "night": 0.0,
-   "subject": "a rusty dented tin can, torn lid"
+   "subject": "a rusty dented tin can, torn lid",
+   "seed": 2005
   },
   {
    "id": "driftwood",
@@ -502,7 +548,8 @@
     90
    ],
    "night": 0.0,
-   "subject": "a twisted piece of waterlogged driftwood"
+   "subject": "a twisted piece of waterlogged driftwood",
+   "seed": 2003
   },
   {
    "id": "clock",
@@ -513,7 +560,8 @@
     18
    ],
    "night": 0.0,
-   "subject": "an old brass twin-bell alarm clock, waterlogged, cracked glass"
+   "subject": "an old brass twin-bell alarm clock, waterlogged, cracked glass",
+   "seed": 2002
   },
   {
    "id": "bottle",
@@ -524,7 +572,8 @@
     30
    ],
    "night": 0.0,
-   "subject": "a green glass bottle with a rolled paper message and a cork"
+   "subject": "a green glass bottle with a rolled paper message and a cork",
+   "seed": 2005
   },
   {
    "id": "net",
@@ -535,18 +584,22 @@
     70
    ],
    "night": 0.0,
-   "subject": "a bundle of tangled fishing net with a float caught in it"
+   "subject": "a crumpled bundle of dark green fishing net, knotted rope mesh, an orange float tangled in it",
+   "neg": "spider web, cobweb, spider",
+   "seed": 2005
   },
   {
-   "id": "tyre",
-   "name": "Old Tyre",
+   "id": "horseshoe",
+   "name": "Rusty Horseshoe",
    "tier": "junk",
    "size": [
-    40,
-    70
+    10,
+    16
    ],
    "night": 0.0,
-   "subject": "a worn car tyre caked in mud and weed"
+   "subject": "a rusty iron horseshoe with nail holes, u shape, flaking orange rust",
+   "neg": "horse, animal, hoof, magnet",
+   "seed": 2005
   },
   {
    "id": "key",
@@ -557,7 +610,8 @@
     12
    ],
    "night": 0.2,
-   "subject": "a large ornate rusted iron key"
+   "subject": "a large ornate rusted iron key",
+   "seed": 2003
   }
  ]
 }
