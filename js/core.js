@@ -17,7 +17,7 @@ const lerpHour = (a, b, t) => { let d = b - a; if (d > 12) d -= 24; if (d < -12)
 /* Asset cache-buster. Textures need their own version: the ?v=N on the <script> tags does not
  * cover them, and a stale PNG silently loads at its old size, which reads as a layout bug rather
  * than a caching one. Bump this whenever a committed asset changes. */
-const ASSET_V = 4;
+const ASSET_V = 5;
 const asset = path => path + '?v=' + ASSET_V;
 
 /* ---------------------------------------------------------------- config
