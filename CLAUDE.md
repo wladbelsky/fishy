@@ -101,6 +101,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 - Match the existing style of the sibling projects (`carrier-wallpaper`, `music-engine`): dense one-liners,
   short comments, `const` scratch vectors at module level, IIFEs exporting to `window`.
 - Sim time advances only in `step(dt)`; real time is read separately (audio arming, beat gaps).
+- **Anything that changes the render-target size goes through `relayout()`** (`main.js`): window
+  resize *and* the pixel-size property. Everything is laid out in RT pixels, so resizing only the
+  target left every layer at its old size — the scene shrank and slid apart. New layout-owning
+  modules add their `layout()` there.
 
 ## Audio
 - `js/audio.js` is a **verbatim copy** of music-engine's `js/core/audio.js`. The WE spectrum format
@@ -121,6 +125,9 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   turn to mush, no 1px detail that aliases when the camera moves.
 - Camera motion and parallax must move layers in **whole texture pixels** where possible, otherwise the
   pixel grid shimmers. Textures are `NearestFilter`, no mipmaps for sprite layers.
+- Assets are pixelated for the **270-row** target. At 180 or 360 rows (the pixel-size property)
+  layers are resampled by a non-integer factor, so texels come out uneven. Clean support for other
+  sizes would mean pixelating each asset per size from the cached raw SD output — not done.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
   texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
 - SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target
@@ -189,7 +196,10 @@ written, and getting it wrong looks like a model problem when it is not:
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
 available; local GL is software-only). Baseline expectations:
-- Browser preview: serve the folder and open it; URL params select hour / zoom / demo audio.
+- Browser preview: `python3 tools/serve.py` (what `.claude/launch.json` runs), **not**
+  `python -m http.server` — the latter lets the browser cache `index.html`, which then keeps loading
+  the old `?v=N` scripts; a fix was once "tested" against pre-fix code that way. URL params select
+  hour / zoom / demo audio.
 - **`tools/shot.py` after anything that touches loading** — it opens `index.html` over file:// in a
   real headless Chromium, which the in-app browser cannot do (it only snapshots local files), and
   exits 1 on console errors. Its bottom 87 rows are always flat: headless Chromium's viewport is

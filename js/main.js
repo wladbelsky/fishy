@@ -42,7 +42,18 @@ function applyUserProperties(p) {
   }
   const sc = str('schemecolor');
   if (sc !== undefined) CFG.scheme = sc.split(' ').map(Number);
-  if (RENDER.renderer) RENDER.resize();
+  relayout();
+}
+
+/* Everything sized in render-target pixels has to be laid out again whenever the target changes —
+ * a window resize *or* a pixel-size change. Resizing only the target (as this once did) left every
+ * layer at its old size inside a bigger target: the scene shrank and slid apart. One function, so
+ * no caller can do half of it. */
+function relayout() {
+  if (!RENDER.renderer) return;           // properties can arrive before init
+  RENDER.resize();
+  LAYERS.layout();
+  FISHER.layout();
 }
 
 window.wallpaperPropertyListener = {
@@ -63,9 +74,8 @@ function init() {
   WATER.init(RENDER.fgScene, RENDER.rtBG.texture);
   FX.init(RENDER.fgScene);
 
-  const resize = () => { RENDER.resize(); LAYERS.layout(); FISHER.layout(); };
-  addEventListener('resize', resize);
-  addEventListener('orientationchange', () => setTimeout(resize, 250));
+  addEventListener('resize', relayout);
+  addEventListener('orientationchange', () => setTimeout(relayout, 250));
 
   // the splash covers both loaders; the scene is built only once *both* have finished, or the
   // sprites silently miss their build and never appear
