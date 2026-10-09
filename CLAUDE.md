@@ -55,7 +55,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 |---|---|---|
 | `index.html` | script load order, canvas, splash, settings button, WE audio listener at end of body | **done** |
 | `js/three.min.js` | vendored three.js r149 UMD | **done** |
-| `js/core.js` | utils, `ASSET_V` cache-buster, `CFG` defaults, day-cycle palettes, `skyBodies()` | **done** |
+| `js/assets.js` | **generated** by `tools/gen_assets.py`: every PNG as a data: URI + `FISH_DATA` — do not edit by hand | **done** |
+| `js/core.js` | utils, `asset()` (bundle lookup), `CFG` defaults, day-cycle palettes, `skyBodies()` | **done** |
 | `js/render.js` | three-pass pipeline, ortho camera in RT pixel units, grade blit, `RENDER.resize()` | **done** |
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
@@ -72,7 +73,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/ui.js` | paged catch-log panel; works inside WE too, unlike `settings.js` | **done** |
 | `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | **done** |
 | `tools/snap.py` | receiver so the page can hand a rendered frame back to disk | **done** |
-| `tools/shot.py` | Playwright-in-Docker capture; unused — the in-app browser works, keep as a fallback | **done** |
+| `tools/shot.py` | renders `index.html` over **file://** in headless Chromium (Docker), prints console errors | **done** |
+| `tools/gen_assets.py` | regenerates `js/assets.js` from `assets/` | **done** |
 | `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | **done** |
 | `assets/recipes/*.json` | the prompt/LoRA/seed each committed asset came from (reproducibility) | **done** |
 | `assets/fish.json` | **one source of truth** for species: `tools/genfish.py` generates sprites from `subject`, `js/catch.js` reads the rest | **done** |
@@ -81,9 +83,14 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in
   `index.html` — WE's CEF caches aggressively.
-- **After changing a committed asset, bump `ASSET_V` in `js/core.js`.** The `?v=N` on the script tags
-  does not cover textures: every texture URL goes through `asset()`. A stale PNG loads silently at
-  its *old* size, which looks like a layout bug and wastes time being debugged as one.
+- **After adding or changing any asset, run `python tools/gen_assets.py`** and bump `?v=N`. The
+  runtime never loads a PNG or JSON file: everything comes from the `js/assets.js` bundle as data:
+  URIs, through `asset(path)`. Opened from disk (file://) Chrome makes every file its own origin, so
+  texture requests and `fetch()` are refused — the wallpaper once showed only the procedural sky —
+  and WebGL refuses cross-origin images even when they do load. data: URIs are not cross-origin.
+  (This replaced an `ASSET_V` cache-buster for texture URLs; the bundle's own `?v=N` covers it now.)
+- **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`). The
+  sibling projects never hit this because they draw everything procedurally.
 - **New WE property**: add it to `project.json`, read it in `applyUserProperties` (`main.js`) into `CFG`,
   then run `python tools/gen_properties.py`. Property `order` groups it in the browser drawer.
 - **Settings are reachable outside WE.** The wallpaper is also published on the web, so every WE property
@@ -183,6 +190,10 @@ written, and getting it wrong looks like a model problem when it is not:
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
 available; local GL is software-only). Baseline expectations:
 - Browser preview: serve the folder and open it; URL params select hour / zoom / demo audio.
+- **`tools/shot.py` after anything that touches loading** — it opens `index.html` over file:// in a
+  real headless Chromium, which the in-app browser cannot do (it only snapshots local files), and
+  exits 1 on console errors. Its bottom 87 rows are always flat: headless Chromium's viewport is
+  shorter than the window it screenshots.
 - Verify in the console — all globals are reachable: set the sim paused and drive it with `step(dt)`
   plus an explicit render, check `renderer.info.render.calls` and `renderer.info.memory.geometries`
   (must plateau during long runs).

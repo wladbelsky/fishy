@@ -14,11 +14,15 @@ const wrap01 = t => t - Math.floor(t);
 /* shortest-path interpolation on a 24 h clock */
 const lerpHour = (a, b, t) => { let d = b - a; if (d > 12) d -= 24; if (d < -12) d += 24; return wrap01((a + d * t) / 24) * 24; };
 
-/* Asset cache-buster. Textures need their own version: the ?v=N on the <script> tags does not
- * cover them, and a stale PNG silently loads at its old size, which reads as a layout bug rather
- * than a caching one. Bump this whenever a committed asset changes. */
-const ASSET_V = 6;
-const asset = path => path + '?v=' + ASSET_V;
+/* Every image comes from the js/assets.js bundle (tools/gen_assets.py) as a data: URI.
+ * Loading files instead breaks the wallpaper opened straight from disk: on file:// Chrome makes
+ * each file its own origin, so the texture request is refused and WebGL would refuse the image
+ * anyway. The bundle is cache-busted by its own ?v=N, so textures need no separate version. */
+const asset = path => {
+  const uri = typeof ASSETS !== 'undefined' && ASSETS[path];
+  if (!uri) console.warn('asset not bundled, run tools/gen_assets.py:', path);
+  return uri || path;
+};
 
 /* ---------------------------------------------------------------- config
  * Defaults mirror project.json. applyUserProperties() in main.js writes into this. */

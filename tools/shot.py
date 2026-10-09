@@ -1,105 +1,56 @@
 #!/usr/bin/env python3
-"""Screenshot / drive the wallpaper in a real Chromium.
+"""Render the wallpaper in a real headless Chromium — opened from disk (file://) by default.
 
-This box has no Chromium and its virtual GPU cannot give the in-app browser a WebGL context
-(see CLAUDE_ENV.md), so rendering is verified in a Playwright container with SwiftShader.
-The script re-execs itself inside that container, so just run it on the host:
+file:// is how a user double-clicks index.html and close to how Wallpaper Engine loads it, and it is
+the one case the in-app browser cannot reproduce (it only snapshots local files). Each file is its
+own origin there, which is how the wallpaper once showed nothing but sky: every texture request was
+refused. Run this after anything that touches loading.
 
-  tools/shot.py /?hour=19 --out dusk.png
-  tools/shot.py / --eval 'paused=true; for(let i=0;i<60;i++) step(1/30); RENDER.draw();' --out frame.png
-  tools/shot.py / --probe 'renderer_info'
+Uses the Chromium binary inside the Playwright image directly — no Python package, no image build.
 
-Needs the preview server up:  python3 -m http.server 8765
+  tools/shot.py                         file://, hour 18.5, prints console errors, saves a PNG
+  tools/shot.py --query 'hour=22'       any URL params
+  tools/shot.py --http                  via the preview server on :8765 instead of file://
+
+Exit code 1 if the page logged errors. Note: headless Chromium's viewport is 87 px shorter than its
+window and the screenshot covers the window, so the bottom 87 rows are always flat background.
 """
-import argparse, json, os, pathlib, subprocess, sys
+import argparse, os, pathlib, re, subprocess, sys
 
 IMAGE = "mcr.microsoft.com/playwright/python:v1.49.0-jammy"
+CHROME = "/ms-playwright/chromium-1148/chrome-linux/chrome"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = pathlib.Path(os.environ.get("SHOT_OUT_DIR", "/tmp/claude-1000/-home-wladbelsky-PycharmProjects-fishy-wallpaper/1c4e5a6f-1075-475e-8a2f-d5886db5ff47/scratchpad/shots"))
-
-PROBES = {
-    # a few things worth checking that a screenshot cannot show
-    "renderer_info": "JSON.stringify({calls: RENDER.renderer.info.render.calls, "
-                     "tris: RENDER.renderer.info.render.triangles, "
-                     "geo: RENDER.renderer.info.memory.geometries, "
-                     "tex: RENDER.renderer.info.memory.textures, "
-                     "W: RENDER.W, H: RENDER.H, scale: +RENDER.scale.toFixed(3)})",
-    "palette": "JSON.stringify({hour: +sceneHour(RT()).toFixed(2), star: +PAL.star.toFixed(2), "
-               "fly: +PAL.fly.toFixed(2), skyTop: '#'+PAL.skyTop.getHexString(), "
-               "skyHor: '#'+PAL.skyHor.getHexString(), night: +BODY.night.toFixed(2), up: +BODY.up.toFixed(2)})",
-}
-
-
-def inner(a):
-    from playwright.sync_api import sync_playwright
-    w, h = (int(x) for x in a.size.split("x"))
-    with sync_playwright() as p:
-        b = p.chromium.launch(args=[
-            "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
-            "--disable-dev-shm-usage", "--no-sandbox",
-        ])
-        pg = b.new_page(viewport={"width": w, "height": h})
-        errs = []
-        pg.on("pageerror", lambda e: errs.append(str(e)))
-        pg.on("console", lambda m: errs.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
-        pg.goto(a.url, wait_until="load")
-        try:
-            pg.wait_for_function("window.__ready === true", timeout=a.timeout)
-        except Exception:
-            errs.append("TIMEOUT waiting for window.__ready")
-        if a.ms:
-            pg.wait_for_timeout(a.ms)
-        if a.eval:
-            print("eval ->", pg.evaluate(f"(() => {{ {a.eval} }})()"))
-        for name in a.probe or []:
-            expr = PROBES.get(name, name)
-            print(f"{name}: {pg.evaluate(expr)}")
-        if a.out:
-            pg.screenshot(path=a.out)
-            print("shot ->", a.out)
-        b.close()
-    if errs:
-        print("PAGE ERRORS:", file=sys.stderr)
-        for e in dict.fromkeys(errs):
-            print("  " + e, file=sys.stderr)
-        sys.exit(1)
+OUT = ROOT / "assets" / "raw"          # git-ignored
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("path", help="path on the preview server, e.g. /?hour=19")
-    ap.add_argument("--out", help="screenshot filename (lands in the shots dir)")
-    ap.add_argument("--eval", help="JS to run once the page is ready")
-    ap.add_argument("--probe", action="append", help=f"named probe ({', '.join(PROBES)}) or raw JS")
-    ap.add_argument("--size", default="1280x720")
-    ap.add_argument("--ms", type=int, default=0, help="extra settle time")
-    ap.add_argument("--timeout", type=int, default=20000)
-    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--query", default="hour=18.5")
+    ap.add_argument("--out", default="_shot.png")
+    ap.add_argument("--size", default="960x540")
+    ap.add_argument("--budget", type=int, default=7000, help="virtual ms the page runs before the shot")
+    ap.add_argument("--http", action="store_true", help="load from http://127.0.0.1:8765 instead of file://")
     a = ap.parse_args()
 
-    if os.environ.get("SHOT_INNER"):
-        a.url = f"http://127.0.0.1:{a.port}{a.path}"
-        if a.out:
-            a.out = "/out/" + pathlib.Path(a.out).name
-        return inner(a)
-
     OUT.mkdir(parents=True, exist_ok=True)
-    cmd = ["docker", "run", "--rm", "--network", "host", "--ipc", "host",
-           "-e", "SHOT_INNER=1", "-e", "HOME=/tmp",
-           "-u", f"{os.getuid()}:{os.getgid()}",
-           "-v", f"{ROOT}:/work:ro", "-v", f"{OUT}:/out", "-w", "/work",
-           IMAGE, "python3", "tools/shot.py", a.path, "--port", str(a.port),
-           "--size", a.size, "--ms", str(a.ms), "--timeout", str(a.timeout)]
-    if a.out:
-        cmd += ["--out", a.out]
-    if a.eval:
-        cmd += ["--eval", a.eval]
-    for pr in a.probe or []:
-        cmd += ["--probe", pr]
-    r = subprocess.run(cmd)
-    if a.out and r.returncode == 0:
-        print("host path:", OUT / pathlib.Path(a.out).name)
-    sys.exit(r.returncode)
+    w, h = a.size.split("x")
+    url = (f"http://127.0.0.1:8765/index.html?{a.query}" if a.http
+           else f"file:///work/index.html?{a.query}")
+    cmd = ["docker", "run", "--rm", "--network", "host", "-u", f"{os.getuid()}:{os.getgid()}",
+           "-e", "HOME=/tmp", "-v", f"{ROOT}:/work:ro", "-v", f"{OUT}:/out", IMAGE, CHROME,
+           "--headless=new", "--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader",
+           "--enable-unsafe-swiftshader", f"--window-size={w},{h}",
+           f"--virtual-time-budget={a.budget}", "--enable-logging=stderr", "--v=0",
+           f"--screenshot=/out/{a.out}", url]
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    log = r.stdout + r.stderr
+    errs = sorted({re.sub(r"^.*?(Access to|Uncaught|Failed to)", r"\1", l)[:160]
+                   for l in log.splitlines()
+                   if re.search(r"blocked by CORS|Uncaught|Failed to load|ERROR:CONSOLE", l)})
+    print(f"{'http' if a.http else 'file'} -> assets/raw/{a.out}")
+    for e in errs:
+        print("  ERR", e)
+    sys.exit(1 if errs else 0)
 
 
 if __name__ == "__main__":

@@ -25,17 +25,15 @@ const CATCH = {
   /* Timings, seconds. `show` is long on purpose: it is the payoff. */
   T: { nibble: 2.4, hooked: 2.8, show: 5.0, stow: 1.1 },
 
+  /* The table comes from the js/assets.js bundle, not a fetch: fetch() of a local JSON file is
+   * refused on file://. Kept async-shaped so main.js waits on it like the other loaders. */
   load(onDone) {
-    fetch(asset('assets/fish.json'))
-      .then(r => r.json())
-      .then(d => {
-        this.species = d.species || [];
-        this.tierWeight = d.tierWeight || {};
-        for (const s of this.species) this.byId[s.id] = s;
-        this.restore();
-        onDone && onDone();
-      })
-      .catch(() => onDone && onDone());
+    const d = typeof FISH_DATA !== 'undefined' ? FISH_DATA : { species: [], tierWeight: {} };
+    this.species = d.species;
+    this.tierWeight = d.tierWeight;
+    for (const s of this.species) this.byId[s.id] = s;
+    this.restore();
+    setTimeout(() => onDone && onDone(), 0);
     return this;
   },
 
