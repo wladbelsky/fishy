@@ -139,6 +139,24 @@ RENDER.draw = function () {
   r.render(this._blitScene, this._blitCam);
 };
 
+/* Render-target pixels -> CSS pixels on the canvas, for hit-testing DOM clicks against the scene. */
+RENDER.toScreen = function (x, y, out) {
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  out = out || {};
+  out.x = vw / 2 + x * (vw / this.W);
+  out.y = vh / 2 - y * (vh / this.H);
+  return out;
+};
+
+/* The inverse: a click in CSS pixels -> where it landed in the scene. */
+RENDER.fromScreen = function (sx, sy, out) {
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  out = out || {};
+  out.x = (sx - vw / 2) * (this.W / vw);
+  out.y = (vh / 2 - sy) * (this.H / vh);
+  return out;
+};
+
 /* Layer helper: an unlit textured plane in pixel units, never filtered, never mipmapped. */
 RENDER.sprite = function (tex, w, h) {
   tex.minFilter = tex.magFilter = THREE.NearestFilter;

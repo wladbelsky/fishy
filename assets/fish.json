@@ -1,0 +1,563 @@
+{
+ "version": 1,
+ "note": "One source of truth: tools/genfish.py generates the sprites from `subject`, js/catch.js reads the rest at runtime. Keep ids stable — the catch log is keyed by id.",
+ "tierWeight": {
+  "common": 100,
+  "uncommon": 34,
+  "rare": 7,
+  "legendary": 0.1,
+  "junk": 26
+ },
+ "species": [
+  {
+   "id": "perch",
+   "name": "Perch",
+   "tier": "common",
+   "size": [
+    12,
+    35
+   ],
+   "night": 0.0,
+   "subject": "a european perch, dark vertical bars on a green flank, orange lower fins"
+  },
+  {
+   "id": "roach",
+   "name": "Roach",
+   "tier": "common",
+   "size": [
+    10,
+    30
+   ],
+   "night": 0.0,
+   "subject": "a roach fish, silver scales, red fins"
+  },
+  {
+   "id": "crucian",
+   "name": "Crucian Carp",
+   "tier": "common",
+   "size": [
+    12,
+    38
+   ],
+   "night": 0.1,
+   "subject": "a crucian carp, deep rounded golden body"
+  },
+  {
+   "id": "bleak",
+   "name": "Bleak",
+   "tier": "common",
+   "size": [
+    8,
+    18
+   ],
+   "night": -0.2,
+   "subject": "a bleak, small slender silver fish"
+  },
+  {
+   "id": "gudgeon",
+   "name": "Gudgeon",
+   "tier": "common",
+   "size": [
+    7,
+    16
+   ],
+   "night": 0.1,
+   "subject": "a gudgeon, small bottom fish with barbels, mottled brown"
+  },
+  {
+   "id": "ruffe",
+   "name": "Ruffe",
+   "tier": "common",
+   "size": [
+    8,
+    18
+   ],
+   "night": 0.2,
+   "subject": "a ruffe, small spiny olive fish with dark speckles"
+  },
+  {
+   "id": "rudd",
+   "name": "Rudd",
+   "tier": "common",
+   "size": [
+    10,
+    28
+   ],
+   "night": 0.0,
+   "subject": "a rudd, brassy scales, bright red fins"
+  },
+  {
+   "id": "minnow",
+   "name": "Minnow",
+   "tier": "common",
+   "size": [
+    5,
+    12
+   ],
+   "night": -0.2,
+   "subject": "a tiny minnow, slender olive fish"
+  },
+  {
+   "id": "dace",
+   "name": "Dace",
+   "tier": "common",
+   "size": [
+    10,
+    25
+   ],
+   "night": -0.1,
+   "subject": "a dace, slim silver river fish"
+  },
+  {
+   "id": "bream",
+   "name": "Bream",
+   "tier": "common",
+   "size": [
+    20,
+    50
+   ],
+   "night": 0.1,
+   "subject": "a common bream, tall flat bronze body"
+  },
+  {
+   "id": "tench",
+   "name": "Tench",
+   "tier": "common",
+   "size": [
+    20,
+    50
+   ],
+   "night": 0.3,
+   "subject": "a tench, thick dark olive body, tiny red eye"
+  },
+  {
+   "id": "chub",
+   "name": "Chub",
+   "tier": "common",
+   "size": [
+    20,
+    50
+   ],
+   "night": 0.0,
+   "subject": "a chub, thick silver body, blunt head"
+  },
+  {
+   "id": "pike",
+   "name": "Northern Pike",
+   "tier": "uncommon",
+   "size": [
+    40,
+    120
+   ],
+   "night": 0.0,
+   "subject": "a northern pike, long slender green body, long flat jaws, pale spots along the flank"
+  },
+  {
+   "id": "zander",
+   "name": "Zander",
+   "tier": "uncommon",
+   "size": [
+    35,
+    95
+   ],
+   "night": 0.4,
+   "subject": "a zander, pale striped predator with spiny dorsal fin and glassy eye"
+  },
+  {
+   "id": "catfish",
+   "name": "Wels Catfish",
+   "tier": "uncommon",
+   "size": [
+    60,
+    200
+   ],
+   "night": 0.6,
+   "subject": "a wels catfish, huge dark flattened head, long barbels"
+  },
+  {
+   "id": "carp",
+   "name": "Common Carp",
+   "tier": "uncommon",
+   "size": [
+    30,
+    90
+   ],
+   "night": 0.1,
+   "subject": "a common carp, large golden scales, two pairs of barbels"
+  },
+  {
+   "id": "asp",
+   "name": "Asp",
+   "tier": "uncommon",
+   "size": [
+    35,
+    85
+   ],
+   "night": -0.1,
+   "subject": "an asp, torpedo shaped silver predator"
+  },
+  {
+   "id": "ide",
+   "name": "Ide",
+   "tier": "uncommon",
+   "size": [
+    25,
+    60
+   ],
+   "night": 0.0,
+   "subject": "an ide, stocky silver fish with reddish fins"
+  },
+  {
+   "id": "barbel",
+   "name": "Barbel",
+   "tier": "uncommon",
+   "size": [
+    30,
+    80
+   ],
+   "night": 0.2,
+   "subject": "a barbel, bronze streamlined fish with four barbels"
+  },
+  {
+   "id": "grayling",
+   "name": "Grayling",
+   "tier": "uncommon",
+   "size": [
+    25,
+    50
+   ],
+   "night": -0.2,
+   "subject": "a grayling, tall sail-like dorsal fin, violet sheen"
+  },
+  {
+   "id": "burbot",
+   "name": "Burbot",
+   "tier": "uncommon",
+   "size": [
+    30,
+    80
+   ],
+   "night": 0.9,
+   "subject": "a burbot, mottled eel-like cod with a single chin barbel"
+  },
+  {
+   "id": "eel",
+   "name": "European Eel",
+   "tier": "uncommon",
+   "size": [
+    40,
+    120
+   ],
+   "night": 0.9,
+   "subject": "a european eel, long snake-like body, tiny fins"
+  },
+  {
+   "id": "whitefish",
+   "name": "Whitefish",
+   "tier": "uncommon",
+   "size": [
+    25,
+    60
+   ],
+   "night": 0.3,
+   "subject": "a whitefish, silvery slender salmonid"
+  },
+  {
+   "id": "silvercarp",
+   "name": "Silver Carp",
+   "tier": "uncommon",
+   "size": [
+    40,
+    100
+   ],
+   "night": 0.0,
+   "subject": "a silver carp, large bright silver scales, upturned mouth"
+  },
+  {
+   "id": "trout",
+   "name": "Brown Trout",
+   "tier": "rare",
+   "size": [
+    25,
+    70
+   ],
+   "night": -0.1,
+   "subject": "a brown trout, golden flanks with red and black spots"
+  },
+  {
+   "id": "salmon",
+   "name": "Atlantic Salmon",
+   "tier": "rare",
+   "size": [
+    50,
+    130
+   ],
+   "night": 0.0,
+   "subject": "an atlantic salmon, silver body, hooked jaw"
+  },
+  {
+   "id": "sturgeon",
+   "name": "Sturgeon",
+   "tier": "rare",
+   "size": [
+    60,
+    200
+   ],
+   "night": 0.3,
+   "subject": "a sturgeon, armoured bony scutes, shark-like tail, long snout"
+  },
+  {
+   "id": "sterlet",
+   "name": "Sterlet",
+   "tier": "rare",
+   "size": [
+    40,
+    100
+   ],
+   "night": 0.3,
+   "subject": "a sterlet, small slender sturgeon with a narrow pointed snout"
+  },
+  {
+   "id": "taimen",
+   "name": "Taimen",
+   "tier": "rare",
+   "size": [
+    60,
+    180
+   ],
+   "night": 0.2,
+   "subject": "a taimen, huge russet salmonid with a broad red tail"
+  },
+  {
+   "id": "pikeperch",
+   "name": "Trophy Zander",
+   "tier": "rare",
+   "size": [
+    80,
+    120
+   ],
+   "night": 0.5,
+   "subject": "an enormous zander, heavy striped body, glassy eye"
+  },
+  {
+   "id": "lamprey",
+   "name": "Lamprey",
+   "tier": "rare",
+   "size": [
+    25,
+    70
+   ],
+   "night": 0.8,
+   "subject": "a lamprey, eel-like with a round sucker mouth and gill holes"
+  },
+  {
+   "id": "sunbleak",
+   "name": "Golden Tench",
+   "tier": "rare",
+   "size": [
+    25,
+    55
+   ],
+   "night": 0.2,
+   "subject": "a golden tench, glowing amber scales, tiny red eye"
+  },
+  {
+   "id": "lantern",
+   "name": "Lanternfish",
+   "tier": "legendary",
+   "size": [
+    15,
+    40
+   ],
+   "night": 1.0,
+   "subject": "a deep sea lanternfish, bioluminescent blue spots along its flank, huge eye"
+  },
+  {
+   "id": "ghost",
+   "name": "Ghost Fish",
+   "tier": "legendary",
+   "size": [
+    20,
+    60
+   ],
+   "night": 1.0,
+   "subject": "a translucent ghostly fish, pale glowing outline, visible spine"
+  },
+  {
+   "id": "crystal",
+   "name": "Crystal Fish",
+   "tier": "legendary",
+   "size": [
+    15,
+    45
+   ],
+   "night": 0.4,
+   "subject": "a fish made of clear faceted crystal, prismatic highlights"
+  },
+  {
+   "id": "firecarp",
+   "name": "Fire Carp",
+   "tier": "legendary",
+   "size": [
+    35,
+    90
+   ],
+   "night": -0.3,
+   "subject": "a koi carp with burning orange and red scales, ember glow"
+  },
+  {
+   "id": "moonfish",
+   "name": "Moonfish",
+   "tier": "legendary",
+   "size": [
+    30,
+    80
+   ],
+   "night": 1.0,
+   "subject": "a round silver moonfish, pale glowing disc body, crescent markings"
+  },
+  {
+   "id": "bonefish",
+   "name": "Bone Fish",
+   "tier": "legendary",
+   "size": [
+    25,
+    70
+   ],
+   "night": 0.9,
+   "subject": "a skeletal fish, bare white bones and spine, hollow eye sockets"
+  },
+  {
+   "id": "dragonloach",
+   "name": "Dragon Loach",
+   "tier": "legendary",
+   "size": [
+    20,
+    60
+   ],
+   "night": 0.5,
+   "subject": "a tiny oriental dragon shaped like a loach, whiskers, scaled serpentine body"
+  },
+  {
+   "id": "starry",
+   "name": "Starry Fish",
+   "tier": "legendary",
+   "size": [
+    20,
+    55
+   ],
+   "night": 1.0,
+   "subject": "a fish whose body holds a starfield, deep blue with white stars"
+  },
+  {
+   "id": "voidfish",
+   "name": "Void Fish",
+   "tier": "legendary",
+   "size": [
+    30,
+    90
+   ],
+   "night": 1.0,
+   "subject": "a fish-shaped silhouette of pure black with faint violet edge glow"
+  },
+  {
+   "id": "goldfish",
+   "name": "Wish Goldfish",
+   "tier": "legendary",
+   "size": [
+    10,
+    25
+   ],
+   "night": 0.0,
+   "subject": "a plump golden goldfish with flowing ornate fins, tiny crown"
+  },
+  {
+   "id": "boot",
+   "name": "Old Boot",
+   "tier": "junk",
+   "size": [
+    25,
+    40
+   ],
+   "night": 0.0,
+   "subject": "a soggy old leather boot, worn sole"
+  },
+  {
+   "id": "can",
+   "name": "Tin Can",
+   "tier": "junk",
+   "size": [
+    8,
+    15
+   ],
+   "night": 0.0,
+   "subject": "a rusty dented tin can, torn lid"
+  },
+  {
+   "id": "driftwood",
+   "name": "Driftwood",
+   "tier": "junk",
+   "size": [
+    30,
+    90
+   ],
+   "night": 0.0,
+   "subject": "a twisted piece of waterlogged driftwood"
+  },
+  {
+   "id": "clock",
+   "name": "Sunken Alarm Clock",
+   "tier": "junk",
+   "size": [
+    10,
+    18
+   ],
+   "night": 0.0,
+   "subject": "an old brass twin-bell alarm clock, waterlogged, cracked glass"
+  },
+  {
+   "id": "bottle",
+   "name": "Message Bottle",
+   "tier": "junk",
+   "size": [
+    20,
+    30
+   ],
+   "night": 0.0,
+   "subject": "a green glass bottle with a rolled paper message and a cork"
+  },
+  {
+   "id": "net",
+   "name": "Tangled Net",
+   "tier": "junk",
+   "size": [
+    30,
+    70
+   ],
+   "night": 0.0,
+   "subject": "a bundle of tangled fishing net with a float caught in it"
+  },
+  {
+   "id": "tyre",
+   "name": "Old Tyre",
+   "tier": "junk",
+   "size": [
+    40,
+    70
+   ],
+   "night": 0.0,
+   "subject": "a worn car tyre caked in mud and weed"
+  },
+  {
+   "id": "key",
+   "name": "Rusted Key",
+   "tier": "junk",
+   "size": [
+    6,
+    12
+   ],
+   "night": 0.2,
+   "subject": "a large ornate rusted iron key"
+  }
+ ]
+}

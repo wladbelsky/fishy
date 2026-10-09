@@ -67,14 +67,16 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `project.json` | WE manifest + 17 user properties | **done** |
 | `js/audio.js` | `AudioAnalyzer` — copied verbatim from music-engine; `DemoSource` + `WebAudioSource` | **done** |
 | `js/world.js` | audio → `swell`/`rodLife`/`sparkle`/`energy` with non-zero idle floors, tagged beats | **done** |
-| `js/fx.js` | pooled particles: fireflies, splashes, ripple rings, glints | todo |
-| `js/catch.js` | ~50 fish species, bite state machine, catch log persistence | todo |
-| `js/ui.js` | catch-log panel (works inside WE too, unlike `settings.js`) | todo |
+| `js/fx.js` | `Pool` of instanced quads; fireflies and water glints | **done** |
+| `js/catch.js` | 50 species from `assets/fish.json`, bite state machine, log persistence | **done** |
+| `js/ui.js` | paged catch-log panel; works inside WE too, unlike `settings.js` | **done** |
 | `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | **done** |
 | `tools/snap.py` | receiver so the page can hand a rendered frame back to disk | **done** |
 | `tools/shot.py` | Playwright-in-Docker capture; unused — the in-app browser works, keep as a fallback | **done** |
 | `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | **done** |
 | `assets/recipes/*.json` | the prompt/LoRA/seed each committed asset came from (reproducibility) | **done** |
+| `assets/fish.json` | **one source of truth** for species: `tools/genfish.py` generates sprites from `subject`, `js/catch.js` reads the rest | **done** |
+| `tools/genfish.py` | expands `assets/fish.json` into sprites through `sdgen` | **done** |
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in
@@ -141,6 +143,23 @@ written, and getting it wrong looks like a model problem when it is not:
 - Keep assets **palette-neutral**: prompting a flat overcast sky yields desaturated greys and greens
   that the day cycle can tint. Never bake a time of day into a layer.
 - Every committed asset keeps its recipe in `assets/recipes/`, including the LoRA and its weight.
+
+## The catch
+- **`assets/fish.json` is the one source of truth** for species. `tools/genfish.py` builds the
+  prompt from `subject`; `js/catch.js` reads `tier`, `size`, `night` at runtime. Never duplicate the
+  list into JS.
+- **The log is keyed by species id, never by index**, and carries a schema version, so adding
+  species later cannot corrupt a collection someone spent weeks filling.
+- Rarity is tuned against the bite rate, not against intuition: a bite lands about once a minute of
+  music, so an 8 h session is several hundred catches. Legendary weight 0.1 puts it near one in two
+  thousand — roughly "you will tell someone about it". Re-check the mix after changing bite pacing.
+- A bite is earned, not metronomic: `charge` builds while the room is quiet and is spent by a strong
+  peak, so bites land just after a lull breaks. Not every nibble is a fish (38 % miss), which is what
+  stops it feeling scheduled.
+- Generating fish is where the checkpoint fights hardest. `fish` must lead the prompt and be
+  repeated, and the limb/bird families must be negated by name — without them a perch came back as a
+  legged shark and a pike as a flightless bird (it read "duckbill snout" as a duck). Junk items use
+  their own template, because the `fish` anchor fights them.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;

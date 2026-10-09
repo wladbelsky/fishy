@@ -47,8 +47,12 @@ function applyUserProperties(p) {
 
 window.wallpaperPropertyListener = {
   applyUserProperties,
-  setPaused: v => { paused = !!v; },
+  setPaused: v => { paused = !!v; if (paused) CATCH.save(true); },
 };
+
+// the only moments a wallpaper reliably gets to persist anything
+addEventListener('pagehide', () => CATCH.save(true));
+addEventListener('visibilitychange', () => { if (document.hidden) CATCH.save(true); });
 
 /* ---------------------------------------------------------------- init */
 
@@ -57,6 +61,7 @@ function init() {
   RENDER.init(canvas);
   SKY.init(RENDER.bgScene);
   WATER.init(RENDER.fgScene, RENDER.rtBG.texture);
+  FX.init(RENDER.fgScene);
 
   const resize = () => { RENDER.resize(); LAYERS.layout(); FISHER.layout(); };
   addEventListener('resize', resize);
@@ -64,11 +69,12 @@ function init() {
 
   // the splash covers both loaders; the scene is built only once *both* have finished, or the
   // sprites silently miss their build and never appear
-  let waiting = 2;
+  let waiting = 3;
   const ready = () => {
     if (--waiting) return;
     LAYERS.build(RENDER.bgScene, RENDER.fgScene);
     FISHER.build(RENDER.fgScene);
+    UI.init();
     step(0);
     RENDER.draw();
     splash(1);
@@ -76,6 +82,7 @@ function init() {
     window.__ready = true;     // tools/snap.py and the harness wait on this, not on a timer
   };
   FISHER.load(ready);
+  CATCH.load(ready);
   LAYERS.load(p => splash(p * 0.85), ready);
 
   if (!window.wallpaperRegisterAudioListener) {
@@ -101,6 +108,7 @@ function splash(p) {
  * (so the rod and the splash read as the same event); highs drive sparkle, not splashes. */
 function answerBeats() {
   for (const b of WORLD.takeBeats()) {
+    CATCH.onBeat(b.strength);
     if (b.band === 'high' || b.strength < 0.15) continue;
     if (b.band === 'mid' && FISHER.floatPos) {
       WATER.splash(FISHER.floatPos.x + rand(-6, 6), FISHER.floatPos.y - 2, b.strength * 0.8);
@@ -126,6 +134,8 @@ function step(dt) {
   LAYERS.update(CAM.x, CAM.y, PAL);
   WATER.update(T, dt, PAL, SKYB, WORLD.swell);
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife);
+  FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
+  CATCH.update(dt, clamp(SKYB.night, 0, 1));
   answerBeats();
   RENDER.setGrade(PAL, clamp(SKYB.night, 0, 1));
 }

@@ -122,6 +122,26 @@ const FISHER = {
   /* The line hangs from the rod tip to the float in a slack catenary, and the float rides the
    * same swell as the water. Both are geometry, not sprites: at this scale they are one or two
    * pixels wide, where a texture would only quantise worse. */
+  /* The caught fish is one mesh with a swapped map. Textures are cached by species id and never
+   * disposed — fifty small sprites is a bounded set, and the wallpaper runs for days, so churning
+   * GPU textures on every catch would be the worse trade. */
+  _fishTex: {},
+
+  showFish(sp) {
+    if (!this.fish || !sp) return;
+    const have = this._fishTex[sp.id];
+    if (have) { this.fishUni.map.value = have; this.fish.visible = true; return; }
+    new THREE.TextureLoader().load(asset('assets/fish/' + sp.id + '.png'), tex => {
+      tex.minFilter = tex.magFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      this._fishTex[sp.id] = tex;
+      if (CATCH.current && CATCH.current.sp.id === sp.id) {
+        this.fishUni.map.value = tex; this.fish.visible = true;
+      }
+    }, undefined, () => {});
+  },
+
   _buildTackle(fgScene) {
     const seg = 14;
     const g = new THREE.BufferGeometry();
@@ -136,8 +156,22 @@ const FISHER = {
     this.float.frustumCulled = false;
     this.float.renderOrder = 45;
 
+    this.fishUni = {
+      map: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) },
+      uHaze: { value: new THREE.Color(1, 1, 1) }, uHazeK: { value: 0 },
+      uAlpha: { value: 1 }, uSat: { value: 0.95 },
+    };
+    this.fish = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: this.fishUni,
+      transparent: false, depthWrite: false, depthTest: false,
+    }));
+    this.fish.frustumCulled = false;
+    this.fish.renderOrder = 46;
+    this.fish.visible = false;
+
     this.group.add(this.line);
     this.group.add(this.float);
+    this.group.add(this.fish);
   },
 
   /* tipLocal / floatLocal are in the group's pixel space, so they rock with the boat. */
@@ -150,8 +184,10 @@ const FISHER = {
     // the float rides the swell out in front of the boat, sitting on the waterline (the hull's keel)
     const bob = Math.sin(t * 1.9) * 0.6 + Math.sin(t * 2.7 + 0.8) * 0.3;
     const play = Math.sin(t * 5.3) * 0.35 + Math.sin(t * 8.1 + 2.0) * 0.2;   // the float's own fidget
-    const fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell + play * rodLife;
-    this.float.scale.set(2, 3, 1);
+    const dip = CATCH.floatDip();
+    const fx = bw * 0.74, fy = -bh * 0.52 + bob * 1.1 * swell + play * rodLife - dip * bh * 0.42;
+    // under the surface it is a dimmer, shorter stub rather than gone, so the eye can follow it
+    this.float.scale.set(2, dip > 0.6 ? 2 : 3, 1);
     this.float.position.set(Math.round(fx), Math.round(fy), 0);
     this.floatPos = { x: this.group.position.x + fx, y: this.group.position.y + fy };
 
@@ -164,7 +200,45 @@ const FISHER = {
     pos.needsUpdate = true;
     this.lineGeo.computeBoundingSphere();
     this.line.material.color.copy(pal.amb).lerp(WHITE, 0.15);
-    this.float.material.color.setHex(0xd8503c).lerp(pal.sun, 0.25);
+    this.float.material.color.setHex(0xd8503c).lerp(pal.sun, 0.25)
+      .lerp(pal.water, dip * 0.55);
+  },
+
+  /* The catch is raised over the fisherman during `show` and lowered into the chest during `stow`. */
+  _updateCatch(t, pal) {
+    if (!this.fish) return;
+    const c = CATCH.current;
+    if (!c || (CATCH.state !== 'show' && CATCH.state !== 'stow')) { this.fish.visible = false; return; }
+    if (this.fishUni.map.value === null || this._shownId !== c.sp.id) {
+      this._shownId = c.sp.id;
+      this.fishUni.map.value = null;
+      this.fish.visible = false;
+      this.showFish(c.sp);
+    }
+    const tex = this.fishUni.map.value;
+    if (!tex || !tex.image) return;
+
+    const f = this.parts[1].mesh, fh = f.scale.y;
+    // bigger fish read bigger, but a 2 m catfish must not fill the frame
+    const k = clamp(0.30 + (c.size / 120) * 0.55, 0.30, 0.95);
+    const h = Math.max(4, Math.round(fh * k));
+    const w = Math.round(h * tex.image.width / tex.image.height);
+    this.fish.scale.set(w, h, 1);
+
+    let rise, alpha;
+    if (CATCH.state === 'show') {
+      const u = clamp(CATCH.t / 0.5, 0, 1);               // lifted out of the water
+      rise = lerp(-fh * 0.2, fh * 0.46, u) + Math.sin(t * 3.1) * 1.2;
+      alpha = 1;
+    } else {
+      const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);      // lowered away into the chest
+      rise = lerp(fh * 0.46, -fh * 0.1, u);
+      alpha = 1 - u * 0.9;
+    }
+    this.fish.position.set(f.position.x + Math.round(f.scale.x * 0.22), Math.round(f.position.y + rise), 0);
+    this.fishUni.uAlpha.value = alpha;
+    this.fishUni.uTint.value.copy(this.parts[0].uni.uTint.value);
+    this.fish.visible = true;
   },
 
   /* swell drives how hard it rocks; in silence the idle floor still moves it. */
@@ -174,6 +248,7 @@ const FISHER = {
     this.group.position.set(this.baseX, Math.round(this.baseY + roll * 1.6 * swell), 0);
     this.group.rotation.z = roll * 0.016 * swell;
     this._updateTackle(t, pal, swell, rodLife === undefined ? 0.3 : rodLife);
+    this._updateCatch(t, pal);
     for (const p of this.parts) {
       p.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
       p.uni.uHaze.value.copy(pal.fog);
