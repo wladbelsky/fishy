@@ -62,6 +62,7 @@ const FISHER = {
     const uni = {
       map: { value: this.tex[key] }, uTint: { value: new THREE.Color(1, 1, 1) },
       uHaze: { value: new THREE.Color(1, 1, 1) }, uHazeK: { value: 0.04 }, uAlpha: { value: 1 },
+      uSat: { value: 0.9 },
     };
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,

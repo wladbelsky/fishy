@@ -1,0 +1,31 @@
+{
+  "id": "bush_left",
+  "prompt": "no humans, simple background, white background, solid background, plant, bush, shrub, a dense leafy lakeside bush, many small leaves, thin woody stems spreading from the base, wider than tall, from side, centered, pixel art, flat colors, limited palette, desaturated green",
+  "negative": "tree, pine, conifer, tall trunk, cat, dog, animal, creature, furry, monster, beast, tail, legs, paw, eyes, face, 1girl, 1boy, person, character, bird, flower, water, lake, sky, clouds, scenery, landscape, ground, soil, gradient, shadow, text, watermark, blurry, photorealistic, 3d render, frame, border",
+  "lora": {
+    "pixel-art-style-illustrious-by-skormino": 0.8
+  },
+  "width": 1024,
+  "height": 768,
+  "steps": 26,
+  "cfg": 5.0,
+  "sampler": "Euler a",
+  "scheduler": "normal",
+  "seeds": [
+    1201,
+    1202,
+    1203,
+    1204,
+    1205,
+    1206
+  ],
+  "pixel": {
+    "height": 170,
+    "colors": 16,
+    "alpha": "key",
+    "tol": 105,
+    "trim": true
+  },
+  "out": "assets/layers/bush_left.png",
+  "picked": 1201
+}

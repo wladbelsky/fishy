@@ -16,12 +16,17 @@ const LAYER_FRAG = `
 precision mediump float;
 uniform sampler2D map;
 uniform vec3 uTint, uHaze;
-uniform float uHazeK, uAlpha;
+uniform float uHazeK, uAlpha, uSat;
 varying vec2 vUv;
 void main() {
   vec4 c = texture2D(map, vUv);
   if (c.a < 0.5) discard;          // hard edges: pixel art has no partial coverage
-  vec3 col = mix(c.rgb * uTint, uHaze, uHazeK);
+  vec3 rgb = c.rgb;
+  // per-layer saturation: SD hands back assets at wildly different saturations, and one hot layer
+  // pops out of a scene the day cycle is otherwise holding together
+  float l = dot(rgb, vec3(0.299, 0.587, 0.114));
+  rgb = mix(vec3(l), rgb, uSat);
+  vec3 col = mix(rgb * uTint, uHaze, uHazeK);
   gl_FragColor = vec4(col, uAlpha);
 }`;
 
@@ -33,18 +38,28 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
  *   coverW   width spans the frame (times `over`, to leave room to slide)
  *   h        fraction of frame height, width follows the texture's aspect
  * anchor: where its bottom edge sits — 'horizon' or 'bottom'.
- * x: 'center' | 'edges' (two mirrored copies hugging the left and right edges)
- * haze: how far the day's fog colour washes it out at full distance. */
+ * x: 'center' | 'left' | 'right'. An edge layer is placed so that most of it hangs off the frame
+ *    (`inset` = how far its centre sits inside the edge, in its own widths), which is what makes it
+ *    read as something we are standing behind rather than an object in the scene.
+ * flip: mirror the texture horizontally.
+ * haze: how far the day's fog colour washes it out at full distance.
+ * sat: per-layer saturation, 1 = as generated.
+ * dim: per-layer brightness. Foreground foliage is lit by the sky, not by the sun, so at dusk it
+ *    should fall towards silhouette while the water stays bright — without this the near layers
+ *    read as cut-outs pasted over a darker scene. */
 const LAYER_DEFS = [
   // dy is negative on far_shore so its hard bottom crop ends up under the waterline
   { id: 'far_shore',  url: 'assets/layers/far_shore.png',  depth: 0.06, bg: true,
     fit: 'coverW', over: 1.10, anchor: 'horizon', dy: -16, x: 'center', haze: 0.40 },
-  // framing only: most of each trunk hangs off the edge, so they read as "we are in the trees"
+  // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
+  // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
+  { id: 'bush_left',  url: 'assets/layers/bush_left.png',  depth: 0.74, bg: false,
+    fit: 'h', h: 0.40, anchor: 'bottom', dy: 2, x: 'left', inset: 0.34, haze: 0.06, sat: 0.55, dim: 0.55 },
   { id: 'trees_near', url: 'assets/layers/trees_near.png', depth: 0.62, bg: false,
-    fit: 'h', h: 0.88, anchor: 'bottom', dy: 0, x: 'edges', inset: 0.16, haze: 0.04 },
+    fit: 'h', h: 0.88, anchor: 'bottom', dy: 0, x: 'right', inset: 0.16, haze: 0.04, sat: 0.85, dim: 0.82 },
   // tiled, not stretched: one clump blown up to frame width turns into corn
   { id: 'reeds',      url: 'assets/layers/reeds.png',      depth: 0.88, bg: false,
-    fit: 'tile', h: 0.17, over: 1.25, anchor: 'bottom', dy: -4, x: 'center', haze: 0.0 },
+    fit: 'tile', h: 0.17, over: 1.25, anchor: 'bottom', dy: -4, x: 'center', haze: 0.0, sat: 0.6, dim: 0.6 },
 ];
 
 const LAYERS = {
@@ -72,22 +87,17 @@ const LAYERS = {
         uTint: { value: new THREE.Color(1, 1, 1) },
         uHaze: { value: new THREE.Color(1, 1, 1) },
         uHazeK: { value: 0 }, uAlpha: { value: 1 },
+        uSat: { value: def.sat === undefined ? 1 : def.sat },
       };
       const mat = new THREE.ShaderMaterial({
         vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,
         transparent: false, depthWrite: false, depthTest: false,
       });
-      const n = def.x === 'edges' ? 2 : 1;
-      const meshes = [];
-      for (let i = 0; i < n; i++) {
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
-        m.frustumCulled = false;
-        m.renderOrder = Math.round(def.depth * 100) + i;
-        if (i === 1) m.scale.x = -1;                 // the second copy is mirrored
-        (def.bg ? bgScene : fgScene).add(m);
-        meshes.push(m);
-      }
-      this.items.push({ def, meshes, uni, tex });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+      m.frustumCulled = false;
+      m.renderOrder = Math.round(def.depth * 100);
+      (def.bg ? bgScene : fgScene).add(m);
+      this.items.push({ def, meshes: [m], uni, tex });
     }
     this.pending = null;
     this.layout();
@@ -112,18 +122,15 @@ const LAYERS = {
       } else { h = H * d.h; w = h * ar; }
       const bottom = d.anchor === 'horizon' ? horizonY : -H / 2;
       const y = bottom + h / 2 + (d.dy || 0);
-      it.meshes.forEach((m, i) => {
-        // the mirrored copy is slightly smaller and lower: an exact mirror reads as a mistake
-        const k = i === 1 ? 0.86 : 1;
-        const mw = w * k, mh = h * k;
-        const my = bottom + mh / 2 + (d.dy || 0) - (i === 1 ? h * 0.04 : 0);
-        m.scale.set(mw * (i === 1 ? -1 : 1), mh, 1);
-        m.userData.baseY = my;
-        m.userData.baseX = d.x === 'edges'
-          ? (i === 0 ? -1 : 1) * (W / 2 - mw * (d.inset || 0.3))
-          : 0;
-        m.position.set(m.userData.baseX, my, 0);
-      });
+      const inset = d.inset || 0.3;
+      const x = d.x === 'left' ? -W / 2 + w * inset
+              : d.x === 'right' ? W / 2 - w * inset : 0;
+      for (const m of it.meshes) {
+        m.scale.set(w * (d.flip ? -1 : 1), h, 1);
+        m.userData.baseX = Math.round(x);
+        m.userData.baseY = y;
+        m.position.set(m.userData.baseX, y, 0);
+      }
     }
   },
 
@@ -138,9 +145,11 @@ const LAYERS = {
         m.position.y = m.userData.baseY + oy;
       }
       // sunlight warms what it lights: ambient alone left every hour reading flat grey
-      it.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
+      it.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30)
+        .multiplyScalar(1.35 * (d.dim === undefined ? 1 : d.dim));
       it.uni.uHaze.value.copy(pal.fog);
       it.uni.uHazeK.value = d.haze;
+      it.uni.uSat.value = d.sat === undefined ? 1 : d.sat;
     }
   },
 };

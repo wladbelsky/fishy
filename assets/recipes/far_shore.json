@@ -23,7 +23,7 @@
     "height": 150,
     "colors": 20,
     "alpha": "skyline",
-    "tol": 40,
+    "tol": 120,
     "keep": [
       0.0,
       0.66
