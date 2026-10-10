@@ -8,6 +8,16 @@ const RT = () => performance.now() / 1000;
 const PAL = makePalette();
 let SKYB = skyBodies(12);
 const CAM = { x: 0, y: 0 };
+
+/* The cursor, -1..1 across the window, eased. WE forwards mouse movement to wallpapers; when the
+ * cursor leaves (or never arrives — a wallpaper under other windows) it settles back to centre. */
+const MOUSE = { x: 0, y: 0, tx: 0, ty: 0 };
+addEventListener('mousemove', e => {
+  const de = document.documentElement;
+  MOUSE.tx = clamp(e.clientX / de.clientWidth * 2 - 1, -1, 1);
+  MOUSE.ty = clamp(e.clientY / de.clientHeight * 2 - 1, -1, 1);
+});
+document.addEventListener('mouseleave', () => { MOUSE.tx = MOUSE.ty = 0; });
 const AUD = new AudioAnalyzer();
 let AUDIO_SRC = null;
 
@@ -157,9 +167,15 @@ function step(dt) {
   dayPalette(hour, PAL);
   SKYB = skyBodies(hour);
   SKY.update(PAL, SKYB, RENDER.W / RENDER.H);
-  // a slow drift so the parallax has something to work with even with no input
-  CAM.x = Math.sin(T * 0.07) * 9 * CFG.parallax;
-  CAM.y = Math.sin(T * 0.045 + 1.3) * 3 * CFG.parallax;
+  // the camera follows the cursor with a little lag, plus a slow drift underneath so the layers are
+  // never quite still. Offsets are in px at depth 1 (the nearest layer); each layer scales them by its
+  // depth, so the far shore barely moves and the reeds in front move most. The drift alone was all
+  // there used to be — ~9 px over 90 s, under a pixel on the far shore — and read as no parallax.
+  const ease = 1 - Math.exp(-dt * 3);
+  MOUSE.x += (MOUSE.tx - MOUSE.x) * ease; MOUSE.y += (MOUSE.ty - MOUSE.y) * ease;
+  // 16 px moved the near layers ~5 % of the frame edge to edge — too much for a background
+  CAM.x = (Math.sin(T * 0.07) * 4 + MOUSE.x * 10) * CFG.parallax;
+  CAM.y = (Math.sin(T * 0.045 + 1.3) * 1.5 - MOUSE.y * 4) * CFG.parallax;
   LAYERS.update(CAM.x, CAM.y, PAL);
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);

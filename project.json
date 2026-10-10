@@ -26,9 +26,18 @@
 				"type": "combo",
 				"value": "real",
 				"options": [
-					{ "label": "PC system clock", "value": "real" },
-					{ "label": "Fixed hour", "value": "fixed" },
-					{ "label": "Cycle continuously", "value": "cycle" }
+					{
+						"label": "PC system clock",
+						"value": "real"
+					},
+					{
+						"label": "Fixed hour",
+						"value": "fixed"
+					},
+					{
+						"label": "Cycle continuously",
+						"value": "cycle"
+					}
 				]
 			},
 			"fixedhour": {
@@ -57,9 +66,18 @@
 				"type": "combo",
 				"value": "270",
 				"options": [
-					{ "label": "Chunky (320x180)", "value": "180" },
-					{ "label": "Classic 16-bit (480x270)", "value": "270" },
-					{ "label": "Fine (640x360)", "value": "360" }
+					{
+						"label": "Chunky (320x180)",
+						"value": "180"
+					},
+					{
+						"label": "Classic 16-bit (480x270)",
+						"value": "270"
+					},
+					{
+						"label": "Fine (640x360)",
+						"value": "360"
+					}
 				]
 			},
 			"audiosensitivity": {
@@ -137,7 +155,7 @@
 			},
 			"parallax": {
 				"order": 34,
-				"text": "Camera drift / parallax, %",
+				"text": "Mouse parallax, %",
 				"type": "slider",
 				"min": 0,
 				"max": 200,

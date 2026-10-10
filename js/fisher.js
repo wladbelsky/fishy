@@ -132,6 +132,7 @@ const FISHER = {
    *          feet at the waterline he seemed to stand on top of the gunwale. */
   water: 0.32, bench: 0.56, keel: 0.20, standX: -0.10,
   pose: 'sit', _poseT: 9, hover: false,
+  depth: 0.40,                     // parallax depth, like LAYER_DEFS: 0 horizon .. 1 in your lap
 
   load(onDone) {
     const srcs = { boat: 'assets/sprites/boat.png' };
@@ -485,7 +486,9 @@ const FISHER = {
     this._poseT += dt;
 
     const roll = Math.sin(t * 0.62) * 0.9 + Math.sin(t * 1.07 + 1.1) * 0.5;
-    this.group.position.set(this.baseX, Math.round(this.baseY + roll * 1.6 * swell), 0);
+    // mid-depth for the parallax: between the far shore and the reeds in front
+    this.group.position.set(Math.round(this.baseX - CAM.x * this.depth),
+                            Math.round(this.baseY + roll * 1.6 * swell - CAM.y * this.depth * 0.4), 0);
     this.group.rotation.z = roll * 0.016 * swell;
 
     // the man: a one-pixel settle as a new pose lands, so the swap reads as weight shifting

@@ -54,7 +54,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | File | Contents | Status |
 |---|---|---|
 | `index.html` | script load order, canvas, splash, settings button, WE audio listener at end of body | **done** |
-| `README.md` | user-facing docs; its property table is generated from `project.json` — regenerate, don't hand-edit | **done** |
+| `README.md` | user-facing docs; its property table mirrors `project.json` — update both together | **done** |
 | `preview.jpg` | WE / Workshop cover, 1280x720 like the sibling projects: dusk, a fire carp held up | **done** |
 | `js/three.min.js` | vendored three.js r149 UMD | **done** |
 | `js/assets.js` | **generated** by `tools/gen_assets.py`: every PNG as a data: URI + `FISH_DATA` — do not edit by hand | **done** |
@@ -243,9 +243,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
   0.3-0.8 s — about 4 screen pixels a step at 1080p, which reads as stepping. Smoothness needs them
   drawn outside the pixel target, or a sub-pixel shift applied at the upscale; snapping inside the
   target cannot do it.
-- **Mouse parallax**: layers shift with the cursor. What exists now (`CAM` in `main.js`, the "Camera
-  drift / parallax" property) is only a slow automatic drift — ~90 s period, ~9 px at the nearest
-  layer, under a pixel on the far shore — which is why it looks like it does nothing in a browser.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;

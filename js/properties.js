@@ -142,7 +142,7 @@ const WE_PROPERTIES = {
  },
  "parallax": {
   "order": 34,
-  "text": "Camera drift / parallax, %",
+  "text": "Mouse parallax, %",
   "type": "slider",
   "min": 0,
   "max": 200,

@@ -13,8 +13,8 @@ From source: in Wallpaper Engine choose **Open Wallpaper → Open from File** an
 or copy the folder into `...\Steam\steamapps\common\wallpaper_engine\projects\myprojects\`.
 
 - Music reaction needs audio recording enabled in the WE settings (on by default).
-- Opening the catch log needs mouse input enabled in WE. WE does not pass the mouse wheel to
-  wallpapers, so the log is paged rather than scrolled.
+- The catch log and the mouse parallax need mouse input enabled in WE. WE does not pass the mouse
+  wheel to wallpapers, so the log is paged rather than scrolled.
 
 ## Day and night
 
@@ -22,7 +22,8 @@ The time of day comes from your PC clock (or a fixed hour, or a fast cycle — s
 light, water and every layer move continuously between ten palettes round the clock; there are no
 hard scene switches. The sun and the moon each follow their own arc, so at dawn and dusk both can be
 in the sky. Stars come out at night, fireflies drift over the shore, birds cross the sky by day and
-clouds drift across it at all hours.
+clouds drift across it at all hours. Moving the mouse shifts the layers against each other: the reeds
+in front move most, the far shore hardly at all.
 
 ## Music
 
@@ -59,7 +60,7 @@ Fifty species in five tiers:
 
 Night fish really do bite at night, and the bigger fish come up more when the music is loud.
 
-**Catch log**: click the boat. It lists every species with how many you caught, your record size and
+**Catch log**: click the boat — the chest lid lifts when you hover it. It lists every species with how many you caught, your record size and
 the date of the first one; species you have not caught yet show as silhouettes. The log is kept in the
 wallpaper's local storage — in WE that storage is per monitor and is wiped in screensaver mode.
 
@@ -81,7 +82,7 @@ wallpaper's local storage — in WE that storage is per monitor and is wiped in 
 | Clouds | `clouds` | 100 (0–200) |
 | Birds | `birds` | on |
 | Water reflections | `reflections` | on |
-| Camera drift / parallax, % | `parallax` | 100 (0–200) |
+| Mouse parallax, % | `parallax` | 100 (0–200) |
 | FPS limit | `fpslimit` | 30 (15–60) |
 
 The scheme colour is WE's own UI accent and does not change the scene.
