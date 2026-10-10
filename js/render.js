@@ -3,13 +3,22 @@
  * blitted to the canvas with NEAREST, so the pixel grid is uniform no matter what is in the
  * scene. See CLAUDE.md "Art direction" — this is the whole reason the wallpaper reads as pixel art.
  *
- *   pass A  bgScene (sky, bodies, hills, forest, birds)       -> rtBG   (alpha 0 = open sky)
+ *   pass A  bgScene (sky, bodies, far shore, village, birds)  -> rtBG    (alpha 0 = open sky)
  *   clouds  cloudScene at canvas resolution                     -> rtCloud
- *   pass B  fgScene (rtBG blit, water, boat, props, particles)-> rtMain
- *   pass C  rtMain -> canvas, with the time-of-day grade
+ *   pass B  fgScene (water, particles)                          -> rtMain  (transparent above the lake)
+ *           boatScene (boat, man, tackle, catch, reflections)   -> rtBoat
+ *           nearScene (the near reeds) at canvas resolution      -> rtNear
+ *   pass C  all of them stacked on the canvas, with the time-of-day grade
  *
  * The water shader samples rtBG to reflect what is behind it, which is why the background is
  * rendered separately rather than all in one pass.
+ *
+ * Parallax is smooth, like the clouds. Inside a 270-row target a layer can only move in whole target
+ * pixels, so the mouse parallax used to step by a full block at a time. Now each band that moves is
+ * stacked only in pass C, at canvas resolution: the background and the boat are still drawn at whole
+ * target pixels, and pass C slides each by its leftover fraction (bgShift, boatShift, in target px);
+ * the near reeds, which move most, are drawn straight at canvas resolution like the clouds. Every
+ * band keeps its own pixel grid — the blocks glide, they never blur.
  *
  * World units are render-target pixels: the ortho camera spans exactly W x H, origin at the
  * centre. So "move this layer 3 pixels" is `x += 3`, and snapping is Math.round. */
@@ -17,8 +26,9 @@
 const RENDER = {
   W: 480, H: 270, scale: 1,
   renderer: null, camera: null, bgScene: null, fgScene: null,
-  rtBG: null, rtMain: null,
-  _blitScene: null, _blitCam: null, _grade: null, _bgPlane: null,
+  rtBG: null, rtMain: null, rtBoat: null, rtNear: null,
+  bgShift: { x: 0, y: 0 }, boatShift: { x: 0, y: 0 },     // set each step, in target px
+  _blitScene: null, _blitCam: null, _grade: null,
 };
 
 /* A render target that must never smooth: NEAREST both ways, no mips. */
@@ -45,27 +55,28 @@ function _fullscreenQuad(material) {
  * (the sky writes 0, everything else 1), so they stay behind the far shore, cut along its pixel edge. */
 const GRADE_FRAG = `
 precision mediump float;
-uniform sampler2D tDiffuse, tCloud;
+uniform sampler2D tBG, tCloud, tMain, tBoat, tNear;
+uniform vec2 uBGShift, uBoatShift;   // the bands' sub-pixel parallax, in uv
 uniform vec3 uLift;      // additive, pushes shadows towards the night/haze colour
 uniform vec3 uGain;      // multiplicative, the overall light colour
 uniform float uSat;      // 0 = grey, 1 = as rendered
 varying vec2 vUv;
 void main() {
-  vec4 c = texture2D(tDiffuse, vUv);
-  if (c.a < 0.5) { vec4 k = texture2D(tCloud, vUv); c.rgb = mix(c.rgb, k.rgb, k.a); }
-  vec3 col = c.rgb * uGain + uLift;
+  vec4 b = texture2D(tBG, vUv - uBGShift);
+  vec3 c = b.rgb;
+  if (b.a < 0.5) { vec4 k = texture2D(tCloud, vUv); c = mix(c, k.rgb, k.a); }
+  // the rest is premultiplied (drawn over a transparent clear), so "over" is c * (1 - a) + rgb;
+  // additive light (fireflies, the legendary glow) leaves alpha 0 and simply adds
+  vec4 m = texture2D(tMain, vUv);                 c = c * (1.0 - m.a) + m.rgb;
+  vec4 o = texture2D(tBoat, vUv - uBoatShift);    c = c * (1.0 - o.a) + o.rgb;
+  vec4 n = texture2D(tNear, vUv);                 c = c * (1.0 - n.a) + n.rgb;
+  vec3 col = c * uGain + uLift;
   float l = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(l), col, uSat);
   // always opaque on the canvas: alpha inside the targets is the sky mark, and passing it out
   // turned the whole sky black — the canvas composites premultiplied even with alpha: false
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
-
-const BLIT_FRAG = `
-precision mediump float;
-uniform sampler2D tDiffuse;
-varying vec2 vUv;
-void main() { gl_FragColor = texture2D(tDiffuse, vUv); }`;
 
 const QUAD_VERT = `
 varying vec2 vUv;
@@ -79,24 +90,22 @@ RENDER.init = function (canvas) {
   this.bgScene = new THREE.Scene();
   this.fgScene = new THREE.Scene();
   this.cloudScene = new THREE.Scene();
+  this.boatScene = new THREE.Scene();
+  this.nearScene = new THREE.Scene();
   this.camera = new THREE.OrthographicCamera(-240, 240, 135, -135, -1000, 1000);
 
   this.rtBG = _makeRT(2, 2);
   this.rtMain = _makeRT(2, 2);
   this.rtCloud = _makeRT(2, 2);        // canvas-sized, see GRADE_FRAG
-
-  // the background, blitted into the foreground pass as its backdrop (z far back)
-  this._bgPlane = _fullscreenQuad(new THREE.ShaderMaterial({
-    vertexShader: QUAD_VERT, fragmentShader: BLIT_FRAG,
-    uniforms: { tDiffuse: { value: this.rtBG.texture } }, depthWrite: false, depthTest: false,
-  }));
-  this._bgPlane.renderOrder = -1000;
-  this.fgScene.add(this._bgPlane);
+  this.rtBoat = _makeRT(2, 2);
+  this.rtNear = _makeRT(2, 2);         // canvas-sized, like rtCloud
 
   this._grade = new THREE.ShaderMaterial({
     vertexShader: QUAD_VERT, fragmentShader: GRADE_FRAG,
     uniforms: {
-      tDiffuse: { value: this.rtMain.texture }, tCloud: { value: this.rtCloud.texture },
+      tBG: { value: this.rtBG.texture }, tCloud: { value: this.rtCloud.texture },
+      tMain: { value: this.rtMain.texture }, tBoat: { value: this.rtBoat.texture }, tNear: { value: this.rtNear.texture },
+      uBGShift: { value: new THREE.Vector2() }, uBoatShift: { value: new THREE.Vector2() },
       uLift: { value: new THREE.Vector3(0, 0, 0) },
       uGain: { value: new THREE.Vector3(1, 1, 1) },
       uSat: { value: 1 },
@@ -122,11 +131,12 @@ RENDER.resize = function () {
   this.renderer.setSize(vw, vh, false);
   this.scale = vh / H;
   // before the early return: a window resized at the same aspect keeps W x H but not the canvas size
-  if (this.rtCloud.width !== vw || this.rtCloud.height !== vh) this.rtCloud.setSize(vw, vh);
+  for (const rt of [this.rtCloud, this.rtNear]) if (rt.width !== vw || rt.height !== vh) rt.setSize(vw, vh);
   if (W === this.W && H === this.H && this.rtBG.width === W) return;
   this.W = W; this.H = H;
   this.rtBG.setSize(W, H);
   this.rtMain.setSize(W, H);
+  this.rtBoat.setSize(W, H);
   const c = this.camera;
   c.left = -W / 2; c.right = W / 2; c.top = H / 2; c.bottom = -H / 2;
   c.updateProjectionMatrix();
@@ -146,16 +156,19 @@ RENDER.draw = function () {
   r.clear(true, true, false);
   r.render(this.bgScene, this.camera);
 
-  // clouds on a transparent canvas-sized target; same camera, so world units are still target pixels
-  r.setRenderTarget(this.rtCloud);
+  // the rest on transparent targets; the same camera everywhere, so world units are still target
+  // pixels even in the canvas-sized ones
   r.setClearColor(0x000000, 0);
-  r.clear(true, true, false);
-  r.render(this.cloudScene, this.camera);
+  for (const [rt, scene] of [[this.rtCloud, this.cloudScene], [this.rtMain, this.fgScene],
+                             [this.rtBoat, this.boatScene], [this.rtNear, this.nearScene]]) {
+    r.setRenderTarget(rt);
+    r.clear(true, true, false);
+    r.render(scene, this.camera);
+  }
   r.setClearColor(0x000000, 1);
-
-  r.setRenderTarget(this.rtMain);
-  r.clear(true, true, false);
-  r.render(this.fgScene, this.camera);
+  const g = this._grade.uniforms;
+  g.uBGShift.value.set(this.bgShift.x / this.W, this.bgShift.y / this.H);
+  g.uBoatShift.value.set(this.boatShift.x / this.W, this.boatShift.y / this.H);
 
   r.setRenderTarget(null);
   r.clear(true, true, false);

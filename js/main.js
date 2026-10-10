@@ -100,7 +100,7 @@ function init() {
     BIRDS.build(RENDER.bgScene);
     VILLAGE.build(RENDER.bgScene);
     TRAIN.build(RENDER.bgScene);
-    FISHER.build(RENDER.fgScene);
+    FISHER.build(RENDER.boatScene);
     UI.init();
     step(0);
     RENDER.draw();
@@ -182,6 +182,9 @@ function step(dt) {
   CAM.x = (Math.sin(T * 0.07) * 4 + MOUSE.x * 10) * CFG.parallax;
   CAM.y = (Math.sin(T * 0.045 + 1.3) * 1.5 - MOUSE.y * 4) * CFG.parallax;
   LAYERS.update(CAM.x, CAM.y, PAL, T);
+  // the far shore, village and train move in whole pixels; pass C slides their band by the rest
+  const fx = -CAM.x * VILLAGE.depth, fy = -CAM.y * VILLAGE.depth * 0.4;
+  RENDER.bgShift.x = fx - Math.round(fx); RENDER.bgShift.y = fy - Math.round(fy);
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);
   VILLAGE.update(PAL, clamp(SKYB.night, 0, 1), hour);

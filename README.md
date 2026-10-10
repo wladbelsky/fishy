@@ -22,8 +22,9 @@ The time of day comes from your PC clock (or a fixed hour, or a fast cycle — s
 light, water and every layer move continuously between ten palettes round the clock; there are no
 hard scene switches. The sun and the moon each follow their own arc, so at dawn and dusk both can be
 in the sky. Stars come out at night, fireflies drift over the shore, birds cross the sky by day and
-clouds drift across it at all hours. Every few minutes a steam train with passenger cars winds along the
-mountainside, through tunnels and over a stone viaduct; after dark its windows are lit. Moving the mouse shifts the layers against each other: the reeds
+clouds drift across it at all hours. A village with three windmills stands on the far shore, and every few
+minutes a steam train with passenger cars runs along the water's edge in front of it; after dark its
+windows are lit. Moving the mouse shifts the layers against each other: the reeds
 in front move most, the far shore hardly at all.
 
 ## Music
@@ -82,7 +83,7 @@ wallpaper's local storage — in WE that storage is per monitor and is wiped in 
 | Fireflies at night | `fireflies` | 100 (0–200) |
 | Clouds | `clouds` | 100 (0–200) |
 | Birds | `birds` | on |
-| Mountain train | `train` | on |
+| Lakeside train | `train` | on |
 | Water reflections | `reflections` | on |
 | Mouse parallax, % | `parallax` | 100 (0–200) |
 | FPS limit | `fpslimit` | 30 (15–60) |

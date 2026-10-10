@@ -151,7 +151,7 @@ const WATER = {
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 10;      // over the background blit, under the near layers
+    this.mesh.renderOrder = 10;      // under the particles; the background is stacked under it in pass C
     fgScene.add(this.mesh);
     return this;
   },

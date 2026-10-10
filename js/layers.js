@@ -131,7 +131,8 @@ const LAYERS = {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       m.frustumCulled = false;
       m.renderOrder = Math.round(def.depth * 100);
-      (def.bg ? bgScene : fgScene).add(m);
+      // the near layers go to the canvas-resolution pass, so they can slide by a fraction of a block
+      (def.bg ? bgScene : RENDER.nearScene).add(m);
       this.items.push({ def, meshes: [m], uni, tex });
     }
     this.pending = null;
@@ -183,7 +184,10 @@ const LAYERS = {
     for (const it of this.items) {
       const d = it.def;
       // near layers slide most; round so texels stay on the pixel grid
-      const ox = Math.round(-camX * d.depth), oy = Math.round(-camY * d.depth * 0.4);
+      // background layers in whole target pixels (pass C slides that band by the rest); the near ones
+      // are drawn at canvas resolution and take the exact offset — see render.js
+      let ox = -camX * d.depth, oy = -camY * d.depth * 0.4;
+      if (d.bg) { ox = Math.round(ox); oy = Math.round(oy); }
       for (const m of it.meshes) {
         m.position.x = m.userData.baseX + ox;
         m.position.y = m.userData.baseY + oy;

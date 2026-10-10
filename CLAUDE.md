@@ -59,11 +59,11 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/three.min.js` | vendored three.js r149 UMD | **done** |
 | `js/assets.js` | **generated** by `tools/gen_assets.py`: every PNG as a data: URI + `FISH_DATA` — do not edit by hand | **done** |
 | `js/core.js` | utils, `asset()` (bundle lookup), `CFG` defaults, day-cycle palettes, `skyBodies()` | **done** |
-| `js/render.js` | three-pass pipeline, ortho camera in RT pixel units, grade blit, `RENDER.resize()` | **done** |
+| `js/render.js` | band pipeline (bg, clouds, lake, boat, near reeds) stacked in pass C with sub-pixel parallax, ortho camera in RT pixel units, grade, `RENDER.resize()` | **done** |
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
-| `js/village.js` | procedural village on the far shore; windows light up one by one at dusk and thin out after midnight | **done** |
-| `js/train.js` | procedural mountain railway: a winding line with tunnels and a viaduct, a steam train every few minutes, lit windows, steam pool | **done** |
+| `js/village.js` | procedural village on the far shore with three windmills; windows light up one by one at dusk and thin out after midnight | **done** |
+| `js/train.js` | procedural lakeside railway: an embankment at the waterline, a steam train every few minutes, lit windows, steam pool | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline, splash rings, fish shadows | **done** |
@@ -76,7 +76,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/world.js` | audio → `swell`/`rodLife`/`sparkle`/`energy` with non-zero idle floors, tagged beats | **done** |
 | `js/fx.js` | `Pool` of instanced quads; fireflies, water glints, splash droplets | **done** |
 | `js/catch.js` | 50 species from `assets/fish.json`, bite state machine, log persistence | **done** |
-| `js/ui.js` | paged catch-log panel; works inside WE too, unlike `settings.js` | **done** |
+| `js/ui.js` | paged catch-log panel (caught first, rarest first); works inside WE too, unlike `settings.js` | **done** |
 | `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | **done** |
 | `tools/snap.py` | receiver so the page can hand a rendered frame back to disk | **done** |
 | `tools/shot.py` | renders `index.html` over **file://** in headless Chromium (Docker), prints console errors | **done** |
@@ -98,13 +98,20 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   texture requests and `fetch()` are refused — the wallpaper once showed only the procedural sky —
   and WebGL refuses cross-origin images even when they do load. data: URIs are not cross-origin.
   (This replaced an `ASSET_V` cache-buster for texture URLs; the bundle's own `?v=N` covers it now.)
-- **The scene's alpha is a sky mask**, not transparency: the sky writes 0 and everything in front of
-  it 1, through rtBG and rtMain. Pass C lays the canvas-resolution clouds (rtCloud) in only where it
-  is 0, and the water reflects clouds the same way. Anything new in pass A that should hide the sky
-  must write alpha 1. Pass C itself must write alpha 1 — passing the mask out to the canvas turned the
-  whole sky black, since it composites premultiplied even with `alpha: false`.
-- **Clouds are not snapped**: they live outside the pixel target precisely so they can glide in
-  screen pixels. Everything *inside* the target still moves in whole target pixels.
+- **rtBG's alpha is a sky mask**, not transparency: the sky writes 0 and everything in front of it 1.
+  Pass C lays the canvas-resolution clouds (rtCloud) in only where it is 0, and the water reflects
+  clouds the same way. Anything new in pass A that should hide the sky must write alpha 1. Pass C
+  itself must write alpha 1 — passing a mask out to the canvas turned the whole sky black, since it
+  composites premultiplied even with `alpha: false`.
+- **The other bands are premultiplied**: rtMain (lake, particles), rtBoat and rtNear are cleared to
+  transparent and stacked in pass C as `c * (1 - a) + rgb`. Opaque materials write alpha 1, normal
+  blending over a transparent clear yields premultiplied colour, additive light keeps alpha 0.
+- **Parallax glides, it does not step** (`render.js` header). Each band is drawn on its own pixel grid
+  and only stacked at canvas resolution: the background and the boat move in whole target pixels and
+  pass C slides them by the leftover fraction (`RENDER.bgShift`, `boatShift`); the near reeds and the
+  clouds are drawn at canvas resolution and take exact offsets. Inside one 270-row target the mouse
+  parallax moved a whole 3-4 screen-pixel block at a time. Something new that moves with the camera
+  goes in the band of its depth — never round its own position into a band that slides.
 - **`ShaderMaterial` ignores `texture.repeat`** (and every other map transform). The reed band's
   "tiling" set `repeat` for months of commits while the shader stretched one clump ~7x across the
   frame. Tiling is the `uRepeat` uniform in `LAYER_FRAG` (0 = unset = no tiling, for its other users).
@@ -151,8 +158,9 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 ## Art direction
 - **Pixel art + 2.5D.** Everything must survive being snapped to a pixel grid: no soft gradients that
   turn to mush, no 1px detail that aliases when the camera moves.
-- Camera motion and parallax must move layers in **whole texture pixels** where possible, otherwise the
-  pixel grid shimmers. Textures are `NearestFilter`, no mipmaps for sprite layers.
+- Inside a band everything moves in **whole pixels of that band's grid**, otherwise the grid shimmers;
+  smooth parallax comes from sliding whole bands (see "Rules"). Textures are `NearestFilter`, no
+  mipmaps for sprite layers. The boat's bob on the swell stays in whole pixels on purpose.
 - Assets are pixelated for the **270-row** target. At 180 or 360 rows (the pixel-size property)
   layers are resampled by a non-integer factor, so texels come out uneven. Clean support for other
   sizes would mean pixelating each asset per size from the cached raw SD output — not done.
@@ -160,9 +168,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   in plane coordinates and squashed by `LAKE_SQ` (`water.js`) on the way to the screen, and a fish's
   heading is a direction on the water. A fish shape turned in screen space read as something
   spinning on a wall rather than swimming.
-- **The railway winds.** A straight line across the range read as a ruler laid over the picture; the
-  line climbs and drops along the slope (`TRACK_PTS` in `train.js`), ducks through two spurs and
-  crosses a viaduct. Each vehicle is its own quad on the curve, so the train bends a step at a time.
+- **The railway runs along the shore**, on an embankment at the waterline in front of the village.
+  On the mountains it never sat in the picture: straight across the range it read as a ruler, and
+  winding through tunnels and over a viaduct it still looked pasted on. The village stands on the
+  rail row (`VILLAGE.layout`), so moving either means moving both.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
   texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
 - SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target
@@ -282,9 +291,9 @@ the chest hover toggling and the cursor jumping for the parallax: geometries fla
 flat at 22 (26/19 before the village, its lights and the cloud target were added). Catching all 50
 species with time to decode adds exactly 50 textures (the fish sprite cache) and nothing on a second
 round. A full frame is 27 draw calls, ~400 triangles. Re-run after adding anything that spawns.
-The train (2026-10-10) brought it to 42 geometries / 26 textures, flat over many trips and relayouts
-(the track texture is repainted per layout and the old one disposed); with a train out and its steam
-rising a frame is ~52 draw calls — one per vehicle, lamp and puff.
+Re-run 2026-10-10 after the lakeside train, the windmills and the band pipeline: geometries flat at 36,
+textures 26-27 (the +1 is the fish sprite cache filling), through catches, cursor jumps, hover and a
+relayout. A frame is 30 draw calls, 39 with a train out and its steam rising.
 
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is

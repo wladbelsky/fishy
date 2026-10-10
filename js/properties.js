@@ -136,7 +136,7 @@ const WE_PROPERTIES = {
  },
  "train": {
   "order": 33,
-  "text": "Mountain train",
+  "text": "Lakeside train",
   "type": "bool",
   "value": true
  },

@@ -1,5 +1,5 @@
 'use strict';
-/* A small village on the far shore, with windows that light up at night.
+/* A small village on the far shore, with windows that light up at night, and three windmills.
  *
  * Drawn in code: at this distance a house is 6-10 pixels, where a generated sprite would downsample to
  * mush. Two textures are built once at start-up — the houses, and a light mask with one texel per
@@ -10,7 +10,11 @@
  *
  * It sits in pass A with the far shore, at the far shore's depth, so it shares its parallax and haze
  * and the lake reflects the lit windows for free. The windows add light (additive, alpha untouched,
- * so the sky mask in rtBG is not disturbed). */
+ * so the sky mask in rtBG is not disturbed).
+ *
+ * The windmills' towers are part of the village texture (their windows are lamps like any other);
+ * only the sails are separate quads, one per mill, stepping through eight pre-drawn frames of a
+ * quarter turn — a rotated sprite would smear the pixels. They turn with the wind. */
 
 const VILLAGE_LIGHT_FRAG = `
 precision mediump float;
@@ -24,15 +28,17 @@ void main() {
   gl_FragColor = vec4(vec3(1.0, 0.78, 0.42) * on * uK, 0.0);
 }`;
 
+const SAIL = 13;                  // windmill sail quad, px (odd: centred on the hub pixel)
+
 const VILLAGE = {
   depth: 0.06,                    // the far shore's depth (LAYER_DEFS), so they move together
-  mesh: null, lights: null, glow: null, uni: null, lUni: null,
+  mesh: null, lights: null, glow: null, uni: null, lUni: null, mills: [],
 
   _rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; },
 
   /* Houses back to front along a gentle slope; returns the two canvases. */
   _draw() {
-    const r = this._rng(4242), W = 84, H = 30;
+    const r = this._rng(4242), W = 128, H = 36;
     const cv = document.createElement('canvas'), lv = document.createElement('canvas');
     cv.width = lv.width = W; cv.height = lv.height = H;
     const g = cv.getContext('2d'), img = g.createImageData(W, H), d = img.data;
@@ -46,9 +52,25 @@ const VILLAGE = {
     const walls = [0xb8b0a2, 0xa7a196, 0xc4bcae, 0x9d978c], roofs = [0x5e4a44, 0x4d4f57, 0x6b5546, 0x55463f];
     const OUT = 0x2c2a2e, DOOR = 0x3a302a, GLASS = 0x4a4c56;
 
+    // windmills first, so nothing of theirs covers a house: one on the left, two up the slope on the
+    // right. A white tower narrowing at the top, a dark cap; the sails' hub is the cap's middle
+    this.mills = [];
+    for (const mx of [5, 106, 119]) {
+      const base = H - 2 - Math.round((mx / W) * 7) - (mx > 115 ? 3 : 0);
+      for (let k = 0; k < 10; k++) {
+        const hw = k < 5 ? 2 : 1;
+        for (let xx = mx - hw; xx <= mx + hw; xx++) put(xx, base - k, (xx === mx - hw || xx === mx + hw || k === 0) ? OUT : 0xd2cabb);
+      }
+      for (let xx = mx - 2; xx <= mx + 2; xx++) put(xx, base - 10, xx === mx - 2 || xx === mx + 2 ? OUT : 0x5a4740);
+      for (let xx = mx - 1; xx <= mx + 1; xx++) put(xx, base - 11, OUT);
+      put(mx, base - 1, DOOR);
+      put(mx, base - 6, GLASS); lamp(mx, base - 6);
+      this.mills.push({ hx: mx, hy: base - 10 });
+    }
+
     const houses = [];
-    let x = 3;
-    for (let i = 0; i < 9 && x < W - 8; i++) {
+    let x = 20;
+    for (let i = 0; i < 9 && x < W - 37; i++) {          // clear of the right-hand mills
       const church = i === 5;
       const w = church ? 7 : 6 + Math.floor(r() * 4), wh = church ? 9 : 4 + Math.floor(r() * 3);
       const base = H - 2 - Math.round((x / W) * 7 + r() * 2);        // the slope rises to the right
@@ -108,16 +130,51 @@ const VILLAGE = {
     for (const m of [this.mesh, this.lights]) { m.frustumCulled = false; bgScene.add(m); }
     this.mesh.renderOrder = 8;        // just over the far shore (6)
     this.lights.renderOrder = 9;
+    this._buildSails(bgScene);
     this.layout();
     return this;
   },
 
-  /* On the far shore's waterline, right of centre — clear of the boat and the mountain's peak. */
+  /* Sails: SAIL px square, eight frames of a quarter turn side by side (four arms, so a quarter turn
+   * is a full cycle). Each arm is a dark spar with the sail cloth along its trailing side. */
+  _buildSails(bgScene) {
+    const S = SAIL, F = 8, c = S >> 1;
+    const tex = pixTex(S * F, S, (x, y) => null);       // blank, painted below
+    const cv = tex.image, g = cv.getContext('2d'), img = g.createImageData(S * F, S), d = img.data;
+    const put = (x, y, col) => { if (x < 0 || y < 0 || x >= S * F || y >= S) return; d.set([col >> 16 & 255, col >> 8 & 255, col & 255, 255], (y * S * F + x) * 4); };
+    for (let f = 0; f < F; f++) {
+      const th = f / F * Math.PI / 2, ox = f * S;
+      for (let k = 0; k < 4; k++) {
+        const a = th + k * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+        for (let rr = 3; rr <= c; rr++) put(ox + Math.round(c + ca * rr + sa), Math.round(c - sa * rr + ca), 0xd8d0c0);
+        for (let rr = 1; rr <= c; rr++) put(ox + Math.round(c + ca * rr), Math.round(c - sa * rr), 0x4a3a30);
+      }
+      put(ox + c, c, 0x2c2a2e);
+    }
+    g.putImageData(img, 0, 0);
+    tex.needsUpdate = true;
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG,
+      uniforms: layerUniforms({ map: { value: tex }, uTint: this.uni.uTint, uHaze: this.uni.uHaze, uHazeK: this.uni.uHazeK,
+                                uAlpha: { value: 1 }, uSat: this.uni.uSat, uCut: { value: 0 } }),
+      transparent: false, depthWrite: false, depthTest: false,
+    });
+    this.mills.forEach((m, i) => {
+      m.geo = new THREE.PlaneGeometry(S, S);
+      m.mesh = new THREE.Mesh(m.geo, mat);
+      m.mesh.frustumCulled = false; m.mesh.renderOrder = 8.5; bgScene.add(m.mesh);
+      m.a = i * 0.7; m.k = 0.85 + 0.3 * i / this.mills.length; m.frame = -1;
+    });
+  },
+
+  /* On the far shore, right of centre — clear of the boat and the mountain's peak — standing just
+   * behind the lakeside railway's embankment (train.js: four rows from the lowest dry row). */
   layout() {
     if (!this.mesh) return;
     const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
     this.bx = Math.round(W * 0.20);
-    this.by = Math.round(horizonY + this.mesh.geometry.parameters.height / 2 - 1);
+    // the texture's bottom rows are empty below the lowest houses, so this sits them on the rail row
+    this.by = Math.floor(horizonY) + 2 + this.mesh.geometry.parameters.height / 2;
   },
 
   /* hour: for the late-night thinning; night: 0..1. */
@@ -125,6 +182,20 @@ const VILLAGE = {
     if (!this.mesh) return;
     const ox = Math.round(-CAM.x * this.depth), oy = Math.round(-CAM.y * this.depth * 0.4);
     for (const m of [this.mesh, this.lights]) m.position.set(this.bx + ox, this.by + oy, 0);
+    // sails: centred on the hub pixel (SAIL is odd, so on its centre), turning with the wind
+    const p = this.mesh.geometry.parameters, dt = this._t === undefined ? 0 : T - this._t;
+    this._t = T;
+    for (const m of this.mills) {
+      m.a += Math.max(0, dt) * m.k * (0.5 + 1.4 * WIND.k);
+      const f = Math.floor((m.a % (Math.PI / 2)) / (Math.PI / 2) * 8) % 8;
+      if (f !== m.frame) {
+        m.frame = f;
+        const uv = m.geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setX(i, (f + (i % 2)) / 8);   // plane uvs: x = 0,1,0,1
+        uv.needsUpdate = true;
+      }
+      m.mesh.position.set(this.bx + ox - p.width / 2 + m.hx + 0.5, this.by + oy + p.height / 2 - m.hy - 0.5, 0);
+    }
     // lit like the far shore it stands on
     this.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
     this.uni.uHaze.value.copy(pal.fog);

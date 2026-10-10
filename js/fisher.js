@@ -516,9 +516,12 @@ const FISHER = {
     this._poseT += dt;
 
     const roll = Math.sin(t * 0.62) * 0.9 + Math.sin(t * 1.07 + 1.1) * 0.5;
-    // mid-depth for the parallax: between the far shore and the reeds in front
-    this.group.position.set(Math.round(this.baseX - CAM.x * this.depth),
-                            Math.round(this.baseY + roll * 1.6 * swell - CAM.y * this.depth * 0.4), 0);
+    // mid-depth for the parallax: between the far shore and the reeds in front. The group moves in
+    // whole pixels and pass C slides the boat's band by the rest (render.js), so the parallax glides;
+    // the bob on the swell stays in whole pixels on purpose — that one is pixel-art motion
+    const px = -CAM.x * this.depth, py = -CAM.y * this.depth * 0.4;
+    this.group.position.set(this.baseX + Math.round(px), Math.round(this.baseY + roll * 1.6 * swell) + Math.round(py), 0);
+    RENDER.boatShift.x = px - Math.round(px); RENDER.boatShift.y = py - Math.round(py);
     this.group.rotation.z = roll * 0.016 * swell;
 
     // the man, carried from the last pose towards this one's place (see _setPose)

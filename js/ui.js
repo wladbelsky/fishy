@@ -11,6 +11,9 @@
  * Uncaught species are listed as silhouettes: the point of fifty species is having something left
  * to find. */
 
+/* Rarest first in the log; junk last, it is the least interesting thing to have caught. */
+const TIER_ORDER = { legendary: 0, rare: 1, uncommon: 2, common: 3, junk: 4 };
+
 const UI = {
   el: null, open: false, page: 0, perPage: 8,
 
@@ -69,9 +72,10 @@ const UI = {
   },
 
   render() {
-    // caught species first, in table order; then the ones still to find. A stable split rather than
-    // a sort, so the order inside each group never shuffles between openings.
-    const sp = CATCH.species.filter(s => CATCH.log[s.id]).concat(CATCH.species.filter(s => !CATCH.log[s.id]));
+    // caught species first, then the ones still to find; inside each group the rarest first, then
+    // table order. Every key is fixed per species, so the order never shuffles between openings.
+    const rank = s => (CATCH.log[s.id] ? 0 : 10) + (TIER_ORDER[s.tier] ?? 5);
+    const sp = CATCH.species.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(e => e[0]);
     if (!sp.length) return;
     const pages = Math.max(1, Math.ceil(sp.length / this.perPage));
     this.page = (this.page % pages + pages) % pages;
