@@ -80,9 +80,10 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
 const LAYER_DEFS = [
   // dy is negative on far_shore so its hard bottom crop (and a strip of beach) ends up under the
   // waterline. maxH keeps the peak inside the frame: scaled to the frame width alone it touched the
-  // top at 16:9 and left it entirely on ultrawide; the extra width is the range mirrored at the edges
+  // top at 16:9 and left it entirely on ultrawide; the extra width is the range mirrored at the edges.
+  // 168 rows is the texture's own height (tools/farshore.py), so at 270 rows it shows 1:1
   { id: 'far_shore',  url: 'assets/layers/far_shore.png',  depth: 0.06, bg: true,
-    fit: 'coverW', over: 1.02, maxH: 0.62, anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
+    fit: 'coverW', over: 1.02, maxH: 168 / 270, anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
   // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
   // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
   // a stand of rushes and cattails composed from several clumps (tools/reedband.py); it replaced a

@@ -64,6 +64,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
 | `js/village.js` | procedural alpine village on a meadow above the railway: three rows of houses, firs, an onion-domed church, three windmills; windows light up one by one at dusk and thin out after midnight | **done** |
 | `js/train.js` | lakeside railway: an embankment at the waterline, the SD train every few minutes in its own band, lit windows, steam pool | **done** |
+| `tools/farshore.py` | the far shore in two passes: the LoRA txt2img for composition, img2img without the LoRA for detail, sky painted blue to cut it | **done** |
 | `tools/trainsprite.py` | composes `assets/sprites/train.png` + `train_lamps.png` + `train.json` from two SD pictures (engine, car): cut, shrink, couple, find the windows | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
@@ -220,6 +221,16 @@ written, and getting it wrong looks like a model problem when it is not:
 - Keep assets **palette-neutral**: prompting a flat overcast sky yields desaturated greys and greens
   that the day cycle can tint. Never bake a time of day into a layer.
 - Every committed asset keeps its recipe in `assets/recipes/`, including the LoRA and its weight.
+- **The pixel LoRA is too coarse for a big layer.** It draws in ~8 px blocks at 1024 wide; cut down to
+  the far shore's height one block was 3-4 rows, so the mountains read three times coarser than the
+  rest of the scene. The far shore keeps the LoRA picture for its composition and repaints it with
+  img2img *without* the LoRA (`tools/farshore.py`), then the pixel pass makes it exactly its
+  on-screen height. Small sprites (fish, the train) are fine with the LoRA: there one block is about
+  one pixel anyway.
+- **Never cut a snowy peak against a white sky.** Snow and overcast white are the same colour: the
+  skyline walk ran down into the snow and left slots, and smoothing the slots left a sheer cliff by
+  the peak. The far shore's img2img input has its sky painted one flat blue (through the LoRA
+  picture's clean cut) and is cut with a tight tolerance.
 
 ## The catch
 - **`assets/fish.json` is the one source of truth** for species. `tools/genfish.py` builds the
