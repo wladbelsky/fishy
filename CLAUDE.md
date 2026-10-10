@@ -240,7 +240,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - **Replace the left bush** with reeds or a similar shoreline plant.
 - **A village or small settlement in the hills**, with lit windows at night.
 - **Splash rings**: at 1x they look odd, and they cut out abruptly at full diameter instead of fading.
-- **Catch log order**: caught species first, uncaught after.
 - **Chest opens on hover** so it reads as clickable (WE forwards mouse movement, not just clicks).
 - **Smooth cloud drift**: clouds move 1-4 px/s on the 270-row target, i.e. one target pixel every
   0.3-0.8 s — about 4 screen pixels a step at 1080p, which reads as stepping. Smoothness needs them

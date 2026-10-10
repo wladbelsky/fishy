@@ -55,7 +55,9 @@ const UI = {
   },
 
   render() {
-    const sp = CATCH.species;
+    // caught species first, in table order; then the ones still to find. A stable split rather than
+    // a sort, so the order inside each group never shuffles between openings.
+    const sp = CATCH.species.filter(s => CATCH.log[s.id]).concat(CATCH.species.filter(s => !CATCH.log[s.id]));
     if (!sp.length) return;
     const pages = Math.max(1, Math.ceil(sp.length / this.perPage));
     this.page = (this.page % pages + pages) % pages;
