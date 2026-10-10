@@ -1,7 +1,7 @@
 {
   "id": "reeds",
   "prompt": "no humans, simple background, white background, solid background, plant, grass, a clump of tall lake reeds and cattails, many thin vertical stalks, narrow leaves, brown seed heads, botanical study, from side, centered, pixel art, flat colors, limited palette, desaturated green",
-  "negative": "cat, dog, animal, creature, furry, monster, beast, tail, legs, paw, eyes, face, 1girl, 1boy, person, character, bird, water, lake, sky, clouds, scenery, landscape, ground, soil, gradient, shadow, text, watermark, blurry, photorealistic, 3d render, frame, border",
+  "negative": "deer, antlers, horns, stag, cat, dog, animal, creature, furry, monster, beast, tail, legs, paw, eyes, face, 1girl, 1boy, person, character, bird, water, lake, sky, clouds, scenery, landscape, ground, soil, gradient, shadow, text, watermark, blurry, photorealistic, 3d render, frame, border",
   "lora": {
     "pixel-art-style-illustrious-by-skormino": 0.8
   },
@@ -12,12 +12,20 @@
   "sampler": "Euler a",
   "scheduler": "normal",
   "seeds": [
-    911,
-    912,
-    913,
     914,
     915,
-    916
+    921,
+    922,
+    923,
+    924,
+    925,
+    926,
+    927,
+    928,
+    929,
+    930,
+    931,
+    932
   ],
   "pixel": {
     "height": 46,

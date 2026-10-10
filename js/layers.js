@@ -72,8 +72,9 @@ const LAYER_DEFS = [
     fit: 'h', h: 0.40, anchor: 'bottom', dy: 2, x: 'left', inset: 0.34, haze: 0.06, sat: 0.55, dim: 0.55, sway: 1.5 },
   { id: 'reeds_right', url: 'assets/layers/reeds_right.png', depth: 0.70, bg: false,
     fit: 'h', h: 0.70, anchor: 'bottom', dy: 2, x: 'right', inset: 0.34, haze: 0.04, sat: 0.55, dim: 0.58, sway: 3 },
-  // tiled, not stretched: one clump blown up to frame width turns into corn
-  { id: 'reeds',      url: 'assets/layers/reeds.png',      depth: 0.88, bg: false,
+  // tiled, not stretched: one clump blown up to frame width turns into corn. The strip is several
+  // clumps composed by tools/reedband.py, so the repeat is ~400 px instead of ~60
+  { id: 'reeds',      url: 'assets/layers/reeds_band.png', depth: 0.88, bg: false,
     fit: 'tile', h: 'native', over: 1.25, anchor: 'bottom', dy: -2, x: 'center', haze: 0.0, sat: 0.6, dim: 0.6, sway: 2 },
 ];
 

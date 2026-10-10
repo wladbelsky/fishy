@@ -1,0 +1,9 @@
+{
+  "id": "reeds_band",
+  "note": "Composed by tools/reedband.py, not generated directly: clumps from the reeds recipe laid along one ground line.",
+  "clumps": [["reeds", 914], ["reeds", 915], ["reeds", 921], ["reeds", 923], ["reeds", 924], ["reeds", 928]],
+  "height": 46,
+  "width": 420,
+  "seed": 7,
+  "out": "assets/layers/reeds_band.png"
+}

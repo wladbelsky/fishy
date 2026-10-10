@@ -82,6 +82,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | **done** |
 | `assets/recipes/*.json` | the prompt/LoRA/seed each committed asset came from (reproducibility) | **done** |
 | `assets/fish.json` | **one source of truth** for species: `tools/genfish.py` generates sprites from `subject`, `js/catch.js` reads the rest | **done** |
+| `tools/reedband.py` | composes the foreground reed strip from several clumps (`assets/recipes/reeds_band.json`) | **done** |
 | `tools/genfish.py` | expands `assets/fish.json` into sprites through `sdgen` | **done** |
 | `tools/poses.py` | the fisherman's poses as hand-written OpenPose skeletons -> `assets/poses/fisher_sheet.png` | **done** |
 | `tools/fisherposes.py` | slices the pose-controlled sheet into `fisher_<pose>.png` + joint anchors `fisher_poses.json` | **done** |
@@ -246,7 +247,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
   far hand) and picked up again on `stow`.
 - **Pixel size 180/360**: assets are pixelated for 270 rows only (see "Art direction"); the user chose
   to leave it as is for now.
-- **Reeds band** is one clump tiled, which reads repetitive; two or three variants alternated.
 - **Replace the left bush** with reeds or a similar shoreline plant.
 - **A village or small settlement in the hills**, with lit windows at night.
 
