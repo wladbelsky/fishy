@@ -95,6 +95,13 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   texture requests and `fetch()` are refused — the wallpaper once showed only the procedural sky —
   and WebGL refuses cross-origin images even when they do load. data: URIs are not cross-origin.
   (This replaced an `ASSET_V` cache-buster for texture URLs; the bundle's own `?v=N` covers it now.)
+- **The scene's alpha is a sky mask**, not transparency: the sky writes 0 and everything in front of
+  it 1, through rtBG and rtMain. Pass C lays the canvas-resolution clouds (rtCloud) in only where it
+  is 0, and the water reflects clouds the same way. Anything new in pass A that should hide the sky
+  must write alpha 1. Pass C itself must write alpha 1 — passing the mask out to the canvas turned the
+  whole sky black, since it composites premultiplied even with `alpha: false`.
+- **Clouds are not snapped**: they live outside the pixel target precisely so they can glide in
+  screen pixels. Everything *inside* the target still moves in whole target pixels.
 - **Translucent meshes ignore `renderOrder` against opaque ones**: three.js draws every opaque mesh
   first, then the transparent ones. Background pieces that must sit *behind* an opaque layer (clouds
   behind the far shore) have to be opaque too — fade them by colour, not alpha.
@@ -239,10 +246,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - **Wind**: a shared wind field driving reed sway, cloud drift and ripples together.
 - **Replace the left bush** with reeds or a similar shoreline plant.
 - **A village or small settlement in the hills**, with lit windows at night.
-- **Smooth cloud drift**: clouds move 1-4 px/s on the 270-row target, i.e. one target pixel every
-  0.3-0.8 s — about 4 screen pixels a step at 1080p, which reads as stepping. Smoothness needs them
-  drawn outside the pixel target, or a sub-pixel shift applied at the upscale; snapping inside the
-  target cannot do it.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;

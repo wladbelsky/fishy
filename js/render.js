@@ -3,7 +3,8 @@
  * blitted to the canvas with NEAREST, so the pixel grid is uniform no matter what is in the
  * scene. See CLAUDE.md "Art direction" — this is the whole reason the wallpaper reads as pixel art.
  *
- *   pass A  bgScene (sky, bodies, clouds, hills, forest)      -> rtBG
+ *   pass A  bgScene (sky, bodies, hills, forest, birds)       -> rtBG   (alpha 0 = open sky)
+ *   clouds  cloudScene at canvas resolution                     -> rtCloud
  *   pass B  fgScene (rtBG blit, water, boat, props, particles)-> rtMain
  *   pass C  rtMain -> canvas, with the time-of-day grade
  *
@@ -37,19 +38,27 @@ function _fullscreenQuad(material) {
   return m;
 }
 
+/* Pass C also lays the clouds in. They are rendered at the canvas's resolution (rtCloud), not the
+ * scene's, so they drift in screen pixels: inside the 270-row target anything slower than a target
+ * pixel per frame moves in visible steps. Their texels are still magnified with NEAREST, so they stay
+ * pixel art — the blocks just slide smoothly. They show only where the scene's alpha says "sky"
+ * (the sky writes 0, everything else 1), so they stay behind the far shore, cut along its pixel edge. */
 const GRADE_FRAG = `
 precision mediump float;
-uniform sampler2D tDiffuse;
+uniform sampler2D tDiffuse, tCloud;
 uniform vec3 uLift;      // additive, pushes shadows towards the night/haze colour
 uniform vec3 uGain;      // multiplicative, the overall light colour
 uniform float uSat;      // 0 = grey, 1 = as rendered
 varying vec2 vUv;
 void main() {
   vec4 c = texture2D(tDiffuse, vUv);
+  if (c.a < 0.5) { vec4 k = texture2D(tCloud, vUv); c.rgb = mix(c.rgb, k.rgb, k.a); }
   vec3 col = c.rgb * uGain + uLift;
   float l = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(l), col, uSat);
-  gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a);
+  // always opaque on the canvas: alpha inside the targets is the sky mark, and passing it out
+  // turned the whole sky black — the canvas composites premultiplied even with alpha: false
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`;
 
 const BLIT_FRAG = `
@@ -69,10 +78,12 @@ RENDER.init = function (canvas) {
 
   this.bgScene = new THREE.Scene();
   this.fgScene = new THREE.Scene();
+  this.cloudScene = new THREE.Scene();
   this.camera = new THREE.OrthographicCamera(-240, 240, 135, -135, -1000, 1000);
 
   this.rtBG = _makeRT(2, 2);
   this.rtMain = _makeRT(2, 2);
+  this.rtCloud = _makeRT(2, 2);        // canvas-sized, see GRADE_FRAG
 
   // the background, blitted into the foreground pass as its backdrop (z far back)
   this._bgPlane = _fullscreenQuad(new THREE.ShaderMaterial({
@@ -85,7 +96,7 @@ RENDER.init = function (canvas) {
   this._grade = new THREE.ShaderMaterial({
     vertexShader: QUAD_VERT, fragmentShader: GRADE_FRAG,
     uniforms: {
-      tDiffuse: { value: this.rtMain.texture },
+      tDiffuse: { value: this.rtMain.texture }, tCloud: { value: this.rtCloud.texture },
       uLift: { value: new THREE.Vector3(0, 0, 0) },
       uGain: { value: new THREE.Vector3(1, 1, 1) },
       uSat: { value: 1 },
@@ -110,6 +121,8 @@ RENDER.resize = function () {
   const W = Math.max(120, Math.round(H * (vw / vh) / 2) * 2);   // even, so half-pixel offsets stay exact
   this.renderer.setSize(vw, vh, false);
   this.scale = vh / H;
+  // before the early return: a window resized at the same aspect keeps W x H but not the canvas size
+  if (this.rtCloud.width !== vw || this.rtCloud.height !== vh) this.rtCloud.setSize(vw, vh);
   if (W === this.W && H === this.H && this.rtBG.width === W) return;
   this.W = W; this.H = H;
   this.rtBG.setSize(W, H);
@@ -132,6 +145,13 @@ RENDER.draw = function () {
   r.setRenderTarget(this.rtBG);
   r.clear(true, true, false);
   r.render(this.bgScene, this.camera);
+
+  // clouds on a transparent canvas-sized target; same camera, so world units are still target pixels
+  r.setRenderTarget(this.rtCloud);
+  r.setClearColor(0x000000, 0);
+  r.clear(true, true, false);
+  r.render(this.cloudScene, this.camera);
+  r.setClearColor(0x000000, 1);
 
   r.setRenderTarget(this.rtMain);
   r.clear(true, true, false);

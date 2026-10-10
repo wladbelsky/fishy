@@ -7,8 +7,11 @@
  * few canvas textures. The tones are grey on purpose: the day cycle lights them (white at noon, warm
  * at sunset, dim blue at night).
  *
- * They drift in pass A with the rest of the background, so the lake reflects them for free, and the
- * far shore hides the low ones. Textures are made once; drifting clouds are a fixed pool that wraps. */
+ * They are drawn into their own canvas-resolution target (RENDER.cloudScene -> rtCloud) and laid in
+ * at the final pass wherever the sky shows, so they glide in screen pixels instead of stepping a
+ * whole 270-row target pixel at a time; positions are deliberately *not* rounded. The far shore still
+ * hides them (they only appear where the sky's alpha marks open sky) and the lake still reflects them
+ * (the water samples rtCloud too). Textures are made once; drifting clouds are a fixed pool. */
 
 const CLOUD_FRAG = `
 precision mediump float;
@@ -83,7 +86,7 @@ const CLOUDS = {
         transparent: false, depthWrite: false, depthTest: false,
       }));
       m.frustumCulled = false;
-      m.renderOrder = -500;            // over the sky, under the far shore
+      m.renderOrder = -500;
       bgScene.add(m);
       this.items.push({ m, x: 0, y: 0, speed: 0, depth: 0 });
     }
@@ -119,7 +122,7 @@ const CLOUDS = {
       if (!c.m.visible) continue;
       c.x += c.speed * dt;
       if (c.x - c.m.scale.x / 2 > W / 2 + 4) this._place(c, false);
-      c.m.position.set(Math.round(c.x - CAM.x * 0.02), Math.round(c.y), 0);
+      c.m.position.set(c.x - CAM.x * 0.02, c.y, 0);        // sub-pixel on purpose: see the header
     }
     // lit by whatever light there is: white by day, warm at sunrise and sunset, dim blue at night
     const u = this.uni;

@@ -12,7 +12,7 @@
 
 const WATER_FRAG = `
 precision mediump float;
-uniform sampler2D uBG;
+uniform sampler2D uBG, uCloud;
 uniform vec2 uTexel;          // 1 / render target size, for snapping
 uniform vec3 uWater, uDeep, uGlintCol;
 uniform vec2 uGlint;          // the lit body's uv; glitter rides a column under it
@@ -44,7 +44,11 @@ void main() {
   vec2 r = vec2(vUv.x + wave * a, uHorizon + below * 0.82);
   r.x += wave * a * 0.5;
   r = floor(r / uTexel + 0.5) * uTexel;            // stay on the pixel grid
-  vec3 refl = texture2D(uBG, clamp(r, vec2(0.0), vec2(1.0))).rgb;
+  vec2 rc = clamp(r, vec2(0.0), vec2(1.0));
+  vec4 bg = texture2D(uBG, rc);
+  vec3 refl = bg.rgb;
+  // clouds live in their own target now; reflect them where the reflected point is open sky
+  if (bg.a < 0.5) { vec4 k = texture2D(uCloud, rc); refl = mix(refl, k.rgb, k.a); }
 
   // water body colour: deeper and darker towards the viewer
   vec3 body = mix(uWater, uDeep, near);
@@ -113,7 +117,7 @@ const WATER = {
 
   init(fgScene, bgTexture) {
     this.uni = {
-      uBG: { value: bgTexture },
+      uBG: { value: bgTexture }, uCloud: { value: RENDER.rtCloud.texture },
       uTexel: { value: new THREE.Vector2(1 / 480, 1 / 270) },
       uWater: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() },
       uGlintCol: { value: new THREE.Color() }, uGlint: { value: new THREE.Vector2(0.5, 0.5) },

@@ -94,7 +94,7 @@ function init() {
   const ready = () => {
     if (--waiting) return;
     LAYERS.build(RENDER.bgScene, RENDER.fgScene);
-    CLOUDS.build(RENDER.bgScene);
+    CLOUDS.build(RENDER.cloudScene);
     BIRDS.build(RENDER.bgScene);
     FISHER.build(RENDER.fgScene);
     UI.init();

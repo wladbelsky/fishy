@@ -39,7 +39,8 @@ void main() {
 
   col += body(vUv, uSun, uSunCol, uSunP);
   col += body(vUv, uMoon, uMoonCol, uMoonP);
-  gl_FragColor = vec4(col, 1.0);
+  // alpha 0 marks open sky: pass C lays the canvas-resolution clouds in only there (render.js)
+  gl_FragColor = vec4(col, 0.0);
 }`;
 
 const SKY = {
