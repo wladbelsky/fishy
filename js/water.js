@@ -19,7 +19,8 @@ uniform vec2 uGlint;          // the lit body's uv; glitter rides a column under
 uniform float uHorizon, uTime, uSwell, uGlintK, uReflect, uNight, uAspect;
 /* splash rings: xy = centre in uv, z = age in seconds (negative = slot unused), w = strength */
 uniform vec4 uRings[RING_N];
-/* fish under the surface: xy = centre in uv, z = heading, w = length in uv-y units (0 = none) */
+/* fish under the surface: xy = centre in uv, z = heading on the lake plane, w = half-length in uv-y
+ * units (0 = none) */
 uniform vec4 uFish[FISH_N];
 uniform float uFishK;
 varying vec2 vUv;
@@ -55,17 +56,25 @@ void main() {
   float k = uReflect * (0.70 - 0.40 * near);        // never a full mirror, and fades as the angle opens
   vec3 col = mix(body, refl * 0.80 + body * 0.20, k);
 
-  // fish under the surface: dark elongated shapes, two flat steps (body, then a darker core), tested
-  // on the pixel grid so they move in whole pixels like everything else
+  // fish under the surface. Each one swims on the lake plane: its shape is laid out there and squashed
+  // by LAKE_SQ on the way to the screen, like the splash rings, so broadside it is long and thin and
+  // nose-on short and round. A flat ellipse turned in screen space read as a shape spinning on a wall.
+  // The body is fuller at the head, ends in a forked tail, and its back half bends with the stroke.
+  // Two flat steps (body, darker core), tested on the pixel grid so they move in whole pixels.
   vec2 pu = (floor(vUv / uTexel) + 0.5) * uTexel;
   for (int i = 0; i < FISH_N; i++) {
     float len = uFish[i].w;
     if (len <= 0.0) continue;
     vec2 dv = (pu - uFish[i].xy) * vec2(uAspect, 1.0);
+    dv.y /= LAKE_SQ;                                   // back onto the lake plane
     float c = cos(uFish[i].z), s = sin(uFish[i].z);
-    vec2 q = vec2(c * dv.x + s * dv.y, -s * dv.x + c * dv.y);
-    float e = (q.x * q.x) / (len * len) + (q.y * q.y) / (len * len * 0.09);
-    if (e < 1.0) col *= 1.0 - uFishK * (e < 0.35 ? 0.46 : 0.26);
+    vec2 q = vec2(c * dv.x + s * dv.y, -s * dv.x + c * dv.y) / len;   // body units: nose +1, tail -1
+    float back = max(-q.x, 0.0);
+    q.y -= 0.16 * back * back * sin(uTime * 7.0 + float(i) * 1.7);
+    float wdt = 0.42 * (1.0 + 0.2 * q.x);            // 0.30 left a broadside fish two pixels thick: a stick
+    float e = q.x * q.x + (q.y * q.y) / (wdt * wdt);
+    float fin = step(0.85, back) * step(back, 1.3) * step(abs(q.y), (back - 0.8) * 1.2);
+    if (e < 1.0 || fin > 0.5) col *= 1.0 - uFishK * (e < 0.3 ? 0.46 : 0.26);
   }
 
   // crests catch the light
@@ -87,10 +96,10 @@ void main() {
     float age = uRings[i].z;
     if (age < 0.0) continue;
     vec2 dv = (pu - uRings[i].xy) * px;
-    float rr = max(length(vec2(dv.x, dv.y / 0.36)), 0.001);
+    float rr = max(length(vec2(dv.x, dv.y / LAKE_SQ)), 0.001);
     // distance to the ellipse in real pixels (|rr - rad| over the gradient of rr), so the line is one
     // pixel thick all round — measured in squashed units it broke into dashes at the top and bottom
-    float g = length(vec2(dv.x, dv.y / (0.36 * 0.36))) / rr;
+    float g = length(vec2(dv.x, dv.y / (LAKE_SQ * LAKE_SQ))) / rr;
     float rad = 2.0 + age * RING_SPEED;
     float fade = 1.0 - smoothstep(0.0, RING_LIFE, age);
     float ring = step(abs(rr - rad) / g, 0.6) + 0.6 * step(abs(rr - rad * 0.62) / g, 0.5) * step(0.25, age);
@@ -111,6 +120,7 @@ const RING_N = 8;
 const RING_LIFE = 2.2;          // seconds until a ring has faded out completely
 const RING_SPEED = 13.0;        // px/s the ring widens
 const FISH_N = 4;
+const LAKE_SQ = 0.36;           // how flat the lake plane looks from here: rings and fish alike
 
 const WATER = {
   mesh: null, uni: null,
@@ -135,7 +145,7 @@ const WATER = {
                                                              away: 0, born: false }));
     const m = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: '#define RING_N ' + RING_N + '\n#define FISH_N ' + FISH_N +
+      fragmentShader: '#define RING_N ' + RING_N + '\n#define FISH_N ' + FISH_N + '\n#define LAKE_SQ ' + LAKE_SQ.toFixed(2) +
         '\n#define RING_LIFE ' + RING_LIFE.toFixed(2) + '\n#define RING_SPEED ' + RING_SPEED.toFixed(2) + '\n' + WATER_FRAG,
       uniforms: this.uni, depthWrite: false, depthTest: false,
     });
@@ -174,7 +184,8 @@ const WATER = {
       }
       // steer: towards the bait if there is one, away from the edges, otherwise a slow random walk
       let want = f.h;
-      if (tx !== null) want = Math.atan2(ty - f.y, tx - f.x);
+      // headings are directions on the lake, so screen offsets go back through the squash first
+      if (tx !== null) want = Math.atan2((ty - f.y) / LAKE_SQ, tx - f.x);
       else {
         f.turn += (Math.random() - 0.5) * dt * 2.2;
         f.turn = clamp(f.turn, -0.8, 0.8);
@@ -185,7 +196,7 @@ const WATER = {
       let dh = ((want - f.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       f.h += clamp(dh, -2.5 * dt, 2.5 * dt);
       const near = tx !== null && Math.hypot(tx - f.x, ty - f.y) < 3;
-      if (!near || st === 'hooked') { f.x += Math.cos(f.h) * speed * dt; f.y += Math.sin(f.h) * speed * dt; }
+      if (!near || st === 'hooked') { f.x += Math.cos(f.h) * speed * dt; f.y += Math.sin(f.h) * speed * dt * LAKE_SQ; }
       f.x = clamp(f.x, x0, x1); f.y = clamp(f.y, y0, y1);
     });
     if (st === 'show' && this.fish[0].away <= 0) this.fish[0].away = 20 + Math.random() * 20;   // landed

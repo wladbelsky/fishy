@@ -155,6 +155,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 - Assets are pixelated for the **270-row** target. At 180 or 360 rows (the pixel-size property)
   layers are resampled by a non-integer factor, so texels come out uneven. Clean support for other
   sizes would mean pixelating each asset per size from the cached raw SD output — not done.
+- **Anything lying on the lake lives on the lake plane**: splash rings and fish shadows are laid out
+  in plane coordinates and squashed by `LAKE_SQ` (`water.js`) on the way to the screen, and a fish's
+  heading is a direction on the water. A fish shape turned in screen space read as something
+  spinning on a wall rather than swimming.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
   texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
 - SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target
