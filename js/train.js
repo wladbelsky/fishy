@@ -71,7 +71,7 @@ const TRAIN = {
     return [cv, lv];
   },
 
-  build(bgScene) {
+  build(bgScene, trainScene) {
     const [cv, lv] = this._draw();
     const tex = c => { const t = new THREE.CanvasTexture(c); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
     const lit = () => ({ uTint: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: new THREE.Color(1, 1, 1) },
@@ -80,21 +80,24 @@ const TRAIN = {
       vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: layerUniforms(uni),
       transparent: false, depthWrite: false, depthTest: false,
     });
-    const add = (geo, mat, order) => {
+    const add = (geo, mat, order, scene = bgScene) => {
       const m = new THREE.Mesh(geo, mat);
-      m.frustumCulled = false; m.renderOrder = order; bgScene.add(m);
+      m.frustumCulled = false; m.renderOrder = order; scene.add(m);
       return m;
     };
-    // over the village (8, 9): the line runs along the shore in front of it
+    // the engine and cars have a band of their own (render.js), stacked over the background in pass C:
+    // drawn at a whole pixel and slid by the rest there, so the train glides instead of stepping a
+    // block at a time — at 10 px/s it used to jerk ten times a second. The track and the steam stay in
+    // the background, which the train covers anyway: the line runs in front of the village
     this.uni = Object.assign(lit(), { map: { value: tex(cv) } });
-    this.body = add(new THREE.PlaneGeometry(TRAIN_W, TRAIN_H), solid(this.uni), 9.2);
+    this.body = add(new THREE.PlaneGeometry(TRAIN_W, TRAIN_H), solid(this.uni), 1, trainScene);
     this.lUni = { map: { value: tex(lv) }, uNight: { value: 0 }, uLate: { value: 0 }, uK: { value: 0.9 } };
     this.lights = add(new THREE.PlaneGeometry(TRAIN_W, TRAIN_H), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: VILLAGE_LIGHT_FRAG, uniforms: this.lUni,
       transparent: true, depthWrite: false, depthTest: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    }), 9.3);
+    }), 2, trainScene);
 
     // the embankment, tiled: rail, ballast with a sleeper now and then, two courses of stone wall
     // down to the water. Low contrast — at full width a busy pattern reads as a ruler
@@ -128,7 +131,9 @@ const TRAIN = {
   layout() {
     if (!this.track) return;
     const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
-    this.base = Math.floor(horizonY);                 // lowest row the water does not cover
+    // lowest row the water does not cover: the lake shader tests pixel centres, so a row is dry once
+    // its centre is above the horizon — round, not floor (floor sank a course of wall at 180 rows)
+    this.base = Math.round(horizonY);
     this.railY = this.base + 3;
     this.span = Math.round(W / 2) + 24;               // past the frame edges, parallax included
     this.track.scale.set(this.span * 2, 1, 1);
@@ -158,10 +163,13 @@ const TRAIN = {
     const vis = this.running && CFG.train;
     this.body.visible = this.lights.visible = vis;
     if (vis) {
-      // left edge on a whole pixel; the sprite is mirrored when it runs left
-      const left = Math.round(this.x - (this.dir > 0 ? TRAIN_W : 0));
+      // left edge on a whole pixel, the fraction (with the parallax's) to pass C; the sprite is
+      // mirrored when it runs left
+      const ex = this.x - (this.dir > 0 ? TRAIN_W : 0) - CAM.x * this.depth, ey = -CAM.y * this.depth * 0.4;
+      const left = Math.round(ex), dy = Math.round(ey);
+      RENDER.trainShift.x = ex - left; RENDER.trainShift.y = ey - dy;
       for (const m of [this.body, this.lights]) {
-        m.position.set(left + TRAIN_W / 2 + ox, this.railY + 1 + TRAIN_H / 2 + oy, 0);
+        m.position.set(left + TRAIN_W / 2, this.railY + 1 + TRAIN_H / 2 + dy, 0);
         m.scale.x = this.dir;
       }
       // steam from the chimney while it is in frame

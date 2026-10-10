@@ -95,11 +95,11 @@ function init() {
   let waiting = 3;
   const ready = () => {
     if (--waiting) return;
-    LAYERS.build(RENDER.bgScene, RENDER.fgScene);
+    LAYERS.build(RENDER.bgScene, RENDER.nearScene);
     CLOUDS.build(RENDER.cloudScene);
     BIRDS.build(RENDER.bgScene);
     VILLAGE.build(RENDER.bgScene);
-    TRAIN.build(RENDER.bgScene);
+    TRAIN.build(RENDER.bgScene, RENDER.trainScene);
     FISHER.build(RENDER.boatScene);
     UI.init();
     step(0);
@@ -187,7 +187,7 @@ function step(dt) {
   RENDER.bgShift.x = fx - Math.round(fx); RENDER.bgShift.y = fy - Math.round(fy);
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);
-  VILLAGE.update(PAL, clamp(SKYB.night, 0, 1), hour);
+  VILLAGE.update(dt, PAL, clamp(SKYB.night, 0, 1), hour);
   TRAIN.update(dt, PAL, clamp(SKYB.night, 0, 1));
   WATER.update(T, dt, PAL, SKYB, WORLD.swell * (0.88 + 0.3 * WIND.k));   // wind roughens the lake a little
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));

@@ -29,6 +29,7 @@ void main() {
 }`;
 
 const SAIL = 13;                  // windmill sail quad, px (odd: centred on the hub pixel)
+const SAIL_F = 24;                // frames per quarter turn
 
 const VILLAGE = {
   depth: 0.06,                    // the far shore's depth (LAYER_DEFS), so they move together
@@ -121,9 +122,12 @@ const VILLAGE = {
       transparent: false, depthWrite: false, depthTest: false,
     }));
     this.lUni = { map: { value: tex(lv) }, uNight: { value: 0 }, uLate: { value: 0 }, uK: { value: 1 } };
+    // opaque on purpose, though additive: three.js still applies a custom blend to an opaque material,
+    // and only an opaque one keeps its renderOrder against the sails and the train in front of it.
+    // Transparent, the lit windows were drawn after the train and shone through it
     this.lights = new THREE.Mesh(new THREE.PlaneGeometry(cv.width, cv.height), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: VILLAGE_LIGHT_FRAG, uniforms: this.lUni,
-      transparent: true, depthWrite: false, depthTest: false,
+      transparent: false, depthWrite: false, depthTest: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     }));
@@ -135,24 +139,28 @@ const VILLAGE = {
     return this;
   },
 
-  /* Sails: SAIL px square, eight frames of a quarter turn side by side (four arms, so a quarter turn
-   * is a full cycle). Each arm is a dark spar with the sail cloth along its trailing side. */
+  /* Sails: SAIL px square, SAIL_F frames of a quarter turn side by side (four arms, so a quarter turn
+   * is a full cycle). Each arm is a dark spar with the sail cloth along its trailing side.
+   *
+   * Painted backwards: every pixel asks whether its centre lies on an arm, so each arm is a clean
+   * one-pixel line at any angle. With 8 frames drawn forwards (stepping along each arm and rounding)
+   * the sails turned in visible jerks and the arms wobbled between frames; 24 frames are a step of
+   * under 4 degrees, a fraction of a pixel at the tips. */
   _buildSails(bgScene) {
-    const S = SAIL, F = 8, c = S >> 1;
-    const tex = pixTex(S * F, S, (x, y) => null);       // blank, painted below
-    const cv = tex.image, g = cv.getContext('2d'), img = g.createImageData(S * F, S), d = img.data;
-    const put = (x, y, col) => { if (x < 0 || y < 0 || x >= S * F || y >= S) return; d.set([col >> 16 & 255, col >> 8 & 255, col & 255, 255], (y * S * F + x) * 4); };
-    for (let f = 0; f < F; f++) {
-      const th = f / F * Math.PI / 2, ox = f * S;
+    const S = SAIL, F = SAIL_F, c = S >> 1;
+    const tex = pixTex(S * F, S, (x, y) => {
+      const f = Math.floor(x / S), dx = x - f * S - c, dy = c - y;
+      if (dx === 0 && dy === 0) return 0x2c2a2e;                       // the hub
+      let cloth = false;
       for (let k = 0; k < 4; k++) {
-        const a = th + k * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
-        for (let rr = 3; rr <= c; rr++) put(ox + Math.round(c + ca * rr + sa), Math.round(c - sa * rr + ca), 0xd8d0c0);
-        for (let rr = 1; rr <= c; rr++) put(ox + Math.round(c + ca * rr), Math.round(c - sa * rr), 0x4a3a30);
+        const a = f / F * Math.PI / 2 + k * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+        const along = dx * ca + dy * sa, across = -dx * sa + dy * ca;
+        if (along <= 0.5 || along > c + 0.4) continue;
+        if (Math.abs(across) < 0.5) return 0x4a3a30;                    // spar
+        if (along > 2.5 && across > -1.6 && across <= -0.5) cloth = true;   // trailing side
       }
-      put(ox + c, c, 0x2c2a2e);
-    }
-    g.putImageData(img, 0, 0);
-    tex.needsUpdate = true;
+      return cloth ? 0xd8d0c0 : null;
+    });
     const mat = new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG,
       uniforms: layerUniforms({ map: { value: tex }, uTint: this.uni.uTint, uHaze: this.uni.uHaze, uHazeK: this.uni.uHazeK,
@@ -162,7 +170,9 @@ const VILLAGE = {
     this.mills.forEach((m, i) => {
       m.geo = new THREE.PlaneGeometry(S, S);
       m.mesh = new THREE.Mesh(m.geo, mat);
-      m.mesh.frustumCulled = false; m.mesh.renderOrder = 8.5; bgScene.add(m.mesh);
+      // over the village's lights (9), so a sail hides the lit mill window behind it; under the
+      // railway (9.1+)
+      m.mesh.frustumCulled = false; m.mesh.renderOrder = 9.05; bgScene.add(m.mesh);
       m.a = i * 0.7; m.k = 0.85 + 0.3 * i / this.mills.length; m.frame = -1;
     });
   },
@@ -173,25 +183,25 @@ const VILLAGE = {
     if (!this.mesh) return;
     const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
     this.bx = Math.round(W * 0.20);
-    // the texture's bottom rows are empty below the lowest houses, so this sits them on the rail row
-    this.by = Math.floor(horizonY) + 2 + this.mesh.geometry.parameters.height / 2;
+    // the texture's bottom rows are empty below the lowest houses, so this sits them on the rail row.
+    // Math.round, like TRAIN.base: the lowest row the water leaves dry (floor missed it at 180 rows)
+    this.by = Math.round(horizonY) + 2 + this.mesh.geometry.parameters.height / 2;
   },
 
   /* hour: for the late-night thinning; night: 0..1. */
-  update(pal, night, hour) {
+  update(dt, pal, night, hour) {
     if (!this.mesh) return;
     const ox = Math.round(-CAM.x * this.depth), oy = Math.round(-CAM.y * this.depth * 0.4);
     for (const m of [this.mesh, this.lights]) m.position.set(this.bx + ox, this.by + oy, 0);
     // sails: centred on the hub pixel (SAIL is odd, so on its centre), turning with the wind
-    const p = this.mesh.geometry.parameters, dt = this._t === undefined ? 0 : T - this._t;
-    this._t = T;
+    const p = this.mesh.geometry.parameters;
     for (const m of this.mills) {
-      m.a += Math.max(0, dt) * m.k * (0.5 + 1.4 * WIND.k);
-      const f = Math.floor((m.a % (Math.PI / 2)) / (Math.PI / 2) * 8) % 8;
+      m.a += dt * m.k * (0.5 + 1.4 * WIND.k);
+      const f = Math.floor((m.a % (Math.PI / 2)) / (Math.PI / 2) * SAIL_F) % SAIL_F;
       if (f !== m.frame) {
         m.frame = f;
         const uv = m.geo.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setX(i, (f + (i % 2)) / 8);   // plane uvs: x = 0,1,0,1
+        for (let i = 0; i < uv.count; i++) uv.setX(i, (f + (i % 2)) / SAIL_F);   // plane uvs: x = 0,1,0,1
         uv.needsUpdate = true;
       }
       m.mesh.position.set(this.bx + ox - p.width / 2 + m.hx + 0.5, this.by + oy + p.height / 2 - m.hy - 0.5, 0);

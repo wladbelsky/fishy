@@ -103,12 +103,13 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   clouds the same way. Anything new in pass A that should hide the sky must write alpha 1. Pass C
   itself must write alpha 1 — passing a mask out to the canvas turned the whole sky black, since it
   composites premultiplied even with `alpha: false`.
-- **The other bands are premultiplied**: rtMain (lake, particles), rtBoat and rtNear are cleared to
+- **The other bands are premultiplied**: rtTrain, rtMain (lake, particles), rtBoat and rtNear are cleared to
   transparent and stacked in pass C as `c * (1 - a) + rgb`. Opaque materials write alpha 1, normal
   blending over a transparent clear yields premultiplied colour, additive light keeps alpha 0.
 - **Parallax glides, it does not step** (`render.js` header). Each band is drawn on its own pixel grid
-  and only stacked at canvas resolution: the background and the boat move in whole target pixels and
-  pass C slides them by the leftover fraction (`RENDER.bgShift`, `boatShift`); the near reeds and the
+  and only stacked at canvas resolution: the background, the train and the boat move in whole target
+  pixels and pass C slides them by the leftover fraction (`RENDER.bgShift`, `trainShift`, `boatShift`;
+  the train's includes its own travel, so it glides along the shore too); the near reeds and the
   clouds are drawn at canvas resolution and take exact offsets. Inside one 270-row target the mouse
   parallax moved a whole 3-4 screen-pixel block at a time. Something new that moves with the camera
   goes in the band of its depth — never round its own position into a band that slides.
@@ -168,6 +169,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   in plane coordinates and squashed by `LAKE_SQ` (`water.js`) on the way to the screen, and a fish's
   heading is a direction on the water. A fish shape turned in screen space read as something
   spinning on a wall rather than swimming.
+- **Slow things move smoothly too.** A train at 10 px/s stepped a whole block ten times a second, so
+  it has its own band (rendered before the lake, which reflects it from there). Windmill sails have 24
+  frames per quarter turn, each painted by testing pixel centres against the arms: 8 frames drawn by
+  stepping along the arms turned in jerks, and the rounding made the arms wobble.
 - **The railway runs along the shore**, on an embankment at the waterline in front of the village.
   On the mountains it never sat in the picture: straight across the range it read as a ruler, and
   winding through tunnels and over a viaduct it still looked pasted on. The village stands on the
@@ -293,7 +298,8 @@ species with time to decode adds exactly 50 textures (the fish sprite cache) and
 round. A full frame is 27 draw calls, ~400 triangles. Re-run after adding anything that spawns.
 Re-run 2026-10-10 after the lakeside train, the windmills and the band pipeline: geometries flat at 36,
 textures 26-27 (the +1 is the fish sprite cache filling), through catches, cursor jumps, hover and a
-relayout. A frame is 30 draw calls, 39 with a train out and its steam rising.
+relayout. A frame is 30 draw calls, 39 with a train out and its steam rising. With the train band
+(and no depth buffers on the canvas-sized targets) geometries are flat at 33, textures at 26.
 
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is

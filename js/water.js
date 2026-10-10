@@ -12,7 +12,7 @@
 
 const WATER_FRAG = `
 precision mediump float;
-uniform sampler2D uBG, uCloud;
+uniform sampler2D uBG, uCloud, uTrain;
 uniform vec2 uTexel;          // 1 / render target size, for snapping
 uniform vec3 uWater, uDeep, uGlintCol;
 uniform vec2 uGlint;          // the lit body's uv; glitter rides a column under it
@@ -50,6 +50,8 @@ void main() {
   vec3 refl = bg.rgb;
   // clouds live in their own target now; reflect them where the reflected point is open sky
   if (bg.a < 0.5) { vec4 k = texture2D(uCloud, rc); refl = mix(refl, k.rgb, k.a); }
+  // the train has its own band (render.js), premultiplied; it stands in front of the far shore
+  vec4 tr = texture2D(uTrain, rc); refl = refl * (1.0 - tr.a) + tr.rgb;
 
   // water body colour: deeper and darker towards the viewer
   vec3 body = mix(uWater, uDeep, near);
@@ -127,7 +129,7 @@ const WATER = {
 
   init(fgScene, bgTexture) {
     this.uni = {
-      uBG: { value: bgTexture }, uCloud: { value: RENDER.rtCloud.texture },
+      uBG: { value: bgTexture }, uCloud: { value: RENDER.rtCloud.texture }, uTrain: { value: RENDER.rtTrain.texture },
       uTexel: { value: new THREE.Vector2(1 / 480, 1 / 270) },
       uWater: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() },
       uGlintCol: { value: new THREE.Color() }, uGlint: { value: new THREE.Vector2(0.5, 0.5) },

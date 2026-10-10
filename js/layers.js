@@ -4,8 +4,9 @@
  * Depth is a scalar 0..1 (0 = at the horizon, 1 = in your lap). It drives three things at once:
  * how far the layer slides with the camera, how much haze washes it out, and the draw order.
  *
- * Offsets are rounded to whole render-target pixels. Sub-pixel sliding is what makes a pixel-art
- * scene shimmer, and it is the whole reason the camera is orthographic (see render.js).
+ * Background layers are offset in whole render-target pixels and pass C slides their band by the
+ * rest; the near layers are drawn at canvas resolution and take the exact offset (see render.js).
+ * Either way a layer keeps its own pixel grid, which is the whole reason the camera is orthographic.
  *
  * Assets are authored palette-neutral under a flat overcast sky (see CLAUDE.md), so the day cycle
  * tints them here rather than each hour needing its own art. */
@@ -111,7 +112,7 @@ const LAYERS = {
     return this;
   },
 
-  build(bgScene, fgScene) {
+  build(bgScene, nearScene) {
     for (const { def, tex } of this.pending) {
       tex.minFilter = tex.magFilter = THREE.NearestFilter;
       tex.generateMipmaps = false;
@@ -132,7 +133,7 @@ const LAYERS = {
       m.frustumCulled = false;
       m.renderOrder = Math.round(def.depth * 100);
       // the near layers go to the canvas-resolution pass, so they can slide by a fraction of a block
-      (def.bg ? bgScene : RENDER.nearScene).add(m);
+      (def.bg ? bgScene : nearScene).add(m);
       this.items.push({ def, meshes: [m], uni, tex });
     }
     this.pending = null;
@@ -183,9 +184,8 @@ const LAYERS = {
   update(camX, camY, pal, t) {
     for (const it of this.items) {
       const d = it.def;
-      // near layers slide most; round so texels stay on the pixel grid
-      // background layers in whole target pixels (pass C slides that band by the rest); the near ones
-      // are drawn at canvas resolution and take the exact offset — see render.js
+      // near layers slide most. Background layers in whole target pixels (pass C slides that band by
+      // the rest); the near ones are drawn at canvas resolution and take the exact offset — see render.js
       let ox = -camX * d.depth, oy = -camY * d.depth * 0.4;
       if (d.bg) { ox = Math.round(ox); oy = Math.round(oy); }
       for (const m of it.meshes) {

@@ -429,7 +429,9 @@ const FISHER = {
     // under the surface it is a dimmer, shorter stub rather than gone, so the eye can follow it
     this.float.scale.set(2, dip > 0.6 ? 2 : 3, 1);
     this.float.position.set(Math.round(fx), Math.round(fy), 0);
-    this.floatPos = { x: this.group.position.x + fx, y: this.group.position.y + fy };
+    // where the float shows on screen: its band slides by boatShift in pass C, the lake's does not, so
+    // splashes and the biting fish's shadow (drawn on the lake) add it
+    this.floatPos = { x: this.group.position.x + fx + RENDER.boatShift.x, y: this.group.position.y + fy + RENDER.boatShift.y };
 
     const tip = this._tip, pos = this.line.geometry.attributes.position, n = pos.count - 1;
     // a lively line pulls taut, and a hooked fish pulls it straight

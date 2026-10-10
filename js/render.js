@@ -5,6 +5,7 @@
  *
  *   pass A  bgScene (sky, bodies, far shore, village, birds)  -> rtBG    (alpha 0 = open sky)
  *   clouds  cloudScene at canvas resolution                     -> rtCloud
+ *   train   trainScene (the engine and its cars)                 -> rtTrain (before the lake: it reflects it)
  *   pass B  fgScene (water, particles)                          -> rtMain  (transparent above the lake)
  *           boatScene (boat, man, tackle, catch, reflections)   -> rtBoat
  *           nearScene (the near reeds) at canvas resolution      -> rtNear
@@ -26,21 +27,22 @@
 const RENDER = {
   W: 480, H: 270, scale: 1,
   renderer: null, camera: null, bgScene: null, fgScene: null,
-  rtBG: null, rtMain: null, rtBoat: null, rtNear: null,
-  bgShift: { x: 0, y: 0 }, boatShift: { x: 0, y: 0 },     // set each step, in target px
-  _blitScene: null, _blitCam: null, _grade: null,
+  rtBG: null, rtMain: null, rtTrain: null, rtBoat: null, rtNear: null,
+  bgShift: { x: 0, y: 0 }, trainShift: { x: 0, y: 0 }, boatShift: { x: 0, y: 0 },   // set each step, in target px
+  _blitScene: null, _blitCam: null, _grade: null, _passes: null,
 };
 
-/* A render target that must never smooth: NEAREST both ways, no mips. */
-function _makeRT(w, h) {
+/* A render target that must never smooth: NEAREST both ways, no mips. `depth` false for the
+ * canvas-sized ones: nothing drawn into them depth-tests, and at 4K a depth buffer is ~33 MB. */
+function _makeRT(w, h, depth = true) {
   return new THREE.WebGLRenderTarget(w, h, {
     minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
     format: THREE.RGBAFormat, type: THREE.UnsignedByteType,
-    depthBuffer: true, stencilBuffer: false, generateMipmaps: false,
+    depthBuffer: depth, stencilBuffer: false, generateMipmaps: false,
   });
 }
 
-/* Fullscreen quad in clip space, used for both the rtBG blit and the final grade. */
+/* Fullscreen quad in clip space, for the final grade. */
 function _fullscreenQuad(material) {
   const g = new THREE.PlaneGeometry(2, 2);
   const m = new THREE.Mesh(g, material);
@@ -53,10 +55,11 @@ function _fullscreenQuad(material) {
  * pixel per frame moves in visible steps. Their texels are still magnified with NEAREST, so they stay
  * pixel art — the blocks just slide smoothly. They show only where the scene's alpha says "sky"
  * (the sky writes 0, everything else 1), so they stay behind the far shore, cut along its pixel edge. */
+// no explicit precision: three.js prefixes highp where the GPU has it. mediump is fp16 on many mobile
+// GPUs, too coarse to address a canvas-sized target texel by texel or to hold a sub-pixel band shift
 const GRADE_FRAG = `
-precision mediump float;
-uniform sampler2D tBG, tCloud, tMain, tBoat, tNear;
-uniform vec2 uBGShift, uBoatShift;   // the bands' sub-pixel parallax, in uv
+uniform sampler2D tBG, tCloud, tTrain, tMain, tBoat, tNear;
+uniform vec2 uBGShift, uTrainShift, uBoatShift;   // the bands' sub-pixel offsets, in uv
 uniform vec3 uLift;      // additive, pushes shadows towards the night/haze colour
 uniform vec3 uGain;      // multiplicative, the overall light colour
 uniform float uSat;      // 0 = grey, 1 = as rendered
@@ -64,9 +67,16 @@ varying vec2 vUv;
 void main() {
   vec4 b = texture2D(tBG, vUv - uBGShift);
   vec3 c = b.rgb;
-  if (b.a < 0.5) { vec4 k = texture2D(tCloud, vUv); c = mix(c, k.rgb, k.a); }
+  if (b.a < 0.5) {
+    // the sky is at infinity: take it unslid, or the stars, sun and moon crept with the far shore and
+    // jumped back a whole target pixel each time it stepped
+    vec4 s = texture2D(tBG, vUv);
+    if (s.a < 0.5) c = s.rgb;
+    vec4 k = texture2D(tCloud, vUv); c = mix(c, k.rgb, k.a);
+  }
   // the rest is premultiplied (drawn over a transparent clear), so "over" is c * (1 - a) + rgb;
   // additive light (fireflies, the legendary glow) leaves alpha 0 and simply adds
+  vec4 t = texture2D(tTrain, vUv - uTrainShift);  c = c * (1.0 - t.a) + t.rgb;
   vec4 m = texture2D(tMain, vUv);                 c = c * (1.0 - m.a) + m.rgb;
   vec4 o = texture2D(tBoat, vUv - uBoatShift);    c = c * (1.0 - o.a) + o.rgb;
   vec4 n = texture2D(tNear, vUv);                 c = c * (1.0 - n.a) + n.rgb;
@@ -91,19 +101,25 @@ RENDER.init = function (canvas) {
   this.fgScene = new THREE.Scene();
   this.cloudScene = new THREE.Scene();
   this.boatScene = new THREE.Scene();
+  this.trainScene = new THREE.Scene();
   this.nearScene = new THREE.Scene();
   this.camera = new THREE.OrthographicCamera(-240, 240, 135, -135, -1000, 1000);
 
   this.rtBG = _makeRT(2, 2);
   this.rtMain = _makeRT(2, 2);
-  this.rtCloud = _makeRT(2, 2);        // canvas-sized, see GRADE_FRAG
+  this.rtCloud = _makeRT(2, 2, false); // canvas-sized, see GRADE_FRAG
   this.rtBoat = _makeRT(2, 2);
-  this.rtNear = _makeRT(2, 2);         // canvas-sized, like rtCloud
+  this.rtTrain = _makeRT(2, 2, false);
+  this.rtNear = _makeRT(2, 2, false);  // canvas-sized, like rtCloud
+  // pass B's targets, each cleared to transparent; built once, not per frame
+  this._passes = [[this.rtCloud, this.cloudScene], [this.rtTrain, this.trainScene], [this.rtMain, this.fgScene],
+                  [this.rtBoat, this.boatScene], [this.rtNear, this.nearScene]];
 
   this._grade = new THREE.ShaderMaterial({
     vertexShader: QUAD_VERT, fragmentShader: GRADE_FRAG,
     uniforms: {
       tBG: { value: this.rtBG.texture }, tCloud: { value: this.rtCloud.texture },
+      tTrain: { value: this.rtTrain.texture }, uTrainShift: { value: new THREE.Vector2() },
       tMain: { value: this.rtMain.texture }, tBoat: { value: this.rtBoat.texture }, tNear: { value: this.rtNear.texture },
       uBGShift: { value: new THREE.Vector2() }, uBoatShift: { value: new THREE.Vector2() },
       uLift: { value: new THREE.Vector3(0, 0, 0) },
@@ -137,6 +153,7 @@ RENDER.resize = function () {
   this.rtBG.setSize(W, H);
   this.rtMain.setSize(W, H);
   this.rtBoat.setSize(W, H);
+  this.rtTrain.setSize(W, H);
   const c = this.camera;
   c.left = -W / 2; c.right = W / 2; c.top = H / 2; c.bottom = -H / 2;
   c.updateProjectionMatrix();
@@ -159,8 +176,7 @@ RENDER.draw = function () {
   // the rest on transparent targets; the same camera everywhere, so world units are still target
   // pixels even in the canvas-sized ones
   r.setClearColor(0x000000, 0);
-  for (const [rt, scene] of [[this.rtCloud, this.cloudScene], [this.rtMain, this.fgScene],
-                             [this.rtBoat, this.boatScene], [this.rtNear, this.nearScene]]) {
+  for (const [rt, scene] of this._passes) {
     r.setRenderTarget(rt);
     r.clear(true, true, false);
     r.render(scene, this.camera);
@@ -168,6 +184,7 @@ RENDER.draw = function () {
   r.setClearColor(0x000000, 1);
   const g = this._grade.uniforms;
   g.uBGShift.value.set(this.bgShift.x / this.W, this.bgShift.y / this.H);
+  g.uTrainShift.value.set(this.trainShift.x / this.W, this.trainShift.y / this.H);
   g.uBoatShift.value.set(this.boatShift.x / this.W, this.boatShift.y / this.H);
 
   r.setRenderTarget(null);
