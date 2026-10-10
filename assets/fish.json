@@ -437,7 +437,8 @@
    "night": 1.0,
    "subject": "a deep sea lanternfish, bioluminescent blue spots along its flank, huge eye",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "5ab8ff"
   },
   {
    "id": "ghost",
@@ -450,7 +451,8 @@
    "night": 1.0,
    "subject": "a translucent ghostly fish, pale glowing outline, visible spine",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "bfe8ff"
   },
   {
    "id": "crystal",
@@ -463,7 +465,8 @@
    "night": 0.4,
    "subject": "a fish made of clear faceted crystal, prismatic highlights",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "d8f4ff"
   },
   {
    "id": "firecarp",
@@ -476,7 +479,8 @@
    "night": -0.3,
    "subject": "a koi carp with burning orange and red scales, ember glow",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "ff8a3a"
   },
   {
    "id": "moonfish",
@@ -489,7 +493,8 @@
    "night": 1.0,
    "subject": "a round silver moonfish, pale glowing disc body, crescent markings",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "eef2ff"
   },
   {
    "id": "bonefish",
@@ -503,7 +508,8 @@
    "subject": "a fish skeleton, white fish bones, curved ribs along a straight spine, fish skull, bony tail fin, lying flat",
    "neg": "lizard, reptile, dinosaur, skeleton with legs, standing",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "b8ffcf"
   },
   {
    "id": "dragonloach",
@@ -516,7 +522,8 @@
    "night": 0.5,
    "subject": "a tiny oriental dragon shaped like a loach, whiskers, scaled serpentine body",
    "seed": 2005,
-   "face": "right"
+   "face": "right",
+   "glow": "4fe0c8"
   },
   {
    "id": "starry",
@@ -529,7 +536,8 @@
    "night": 1.0,
    "subject": "a fish whose body holds a starfield, deep blue with white stars",
    "seed": 2001,
-   "face": "left"
+   "face": "left",
+   "glow": "9cc4ff"
   },
   {
    "id": "voidfish",
@@ -542,7 +550,8 @@
    "night": 1.0,
    "subject": "a fish-shaped silhouette of pure black with faint violet edge glow",
    "seed": 2005,
-   "face": "left"
+   "face": "left",
+   "glow": "a45cff"
   },
   {
    "id": "goldfish",
@@ -555,7 +564,8 @@
    "night": 0.0,
    "subject": "a plump golden goldfish with flowing ornate fins, tiny crown",
    "seed": 2005,
-   "face": "left"
+   "face": "left",
+   "glow": "ffd24a"
   },
   {
    "id": "boot",

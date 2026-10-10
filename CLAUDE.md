@@ -217,6 +217,10 @@ written, and getting it wrong looks like a model problem when it is not:
   carried over and lowered in behind the chest's front wall, and the lid shuts. The fish has its own
   shader that clips below the chest floor in world space: lowered past the waterline it otherwise
   showed in the lake under the boat, where the hull is cut away.
+- **Legendary catches are lights**: `glow` (hex) per species in `fish.json`. While held, a posterised
+  radial halo (four flat steps, so a light still reads as pixel art) sits around the fish, a squashed
+  copy lies on the lake, and the boat, chest and man are tinted towards its colour. Faint by day,
+  full at night.
 - A zero-size window makes `RENDER.W` NaN, which used to poison every layout until the next resize
   (an old music-engine trap too). `RENDER.resize()` keeps the last good size instead.
 

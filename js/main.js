@@ -148,7 +148,7 @@ function step(dt) {
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);
   WATER.update(T, dt, PAL, SKYB, WORLD.swell);
-  FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife);
+  FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
   CATCH.update(dt, clamp(SKYB.night, 0, 1));
   answerBeats();

@@ -24,7 +24,7 @@ fish = json.load(open(os.path.join(root, 'assets/fish.json'), encoding='utf-8'))
 # the runtime needs no prompt text; keep the bundle lean
 runtime_fish = {
     'tierWeight': fish['tierWeight'],
-    'species': [{k: s[k] for k in ('id', 'name', 'tier', 'size', 'night', 'face') if k in s}
+    'species': [{k: s[k] for k in ('id', 'name', 'tier', 'size', 'night', 'face', 'glow') if k in s}
                 for s in fish['species']],
 }
 # joint anchors of the fisherman's pose sprites (tools/fisherposes.py)

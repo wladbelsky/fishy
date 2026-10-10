@@ -79,6 +79,24 @@ function pixTex(w, h, fn) {
   return t;
 }
 
+/* The glow of a legendary catch: a radial falloff posterised into a few flat rings, so a light
+ * source in a pixel-art scene still reads as pixel art. Additive, premultiplied, alpha untouched —
+ * the same blend the particle pools use. `uSquash` flattens it into its own reflection on the lake. */
+const GLOW_FRAG = `
+precision mediump float;
+uniform vec3 uColor;
+uniform float uK, uSquash;
+varying vec2 vUv;
+void main() {
+  vec2 d = (vUv - 0.5) * 2.0;
+  d.y /= uSquash;
+  float r = length(d);
+  float a = pow(clamp(1.0 - r, 0.0, 1.0), 1.6);
+  a = floor(a * 4.0 + 0.5) / 4.0;            // four flat steps
+  gl_FragColor = vec4(uColor * a * uK, 0.0);
+}`;
+const _glow = new THREE.Color();
+
 /* The tackle chest on the forward thwart: planked body with brass clasp and iron corners, and a
  * separate lid so it can swing open on its hinge. Texture pixels; the boat's scale applies. */
 const CHEST = { w: 16, body: 8, lid: 3 };
@@ -262,11 +280,29 @@ const FISHER = {
       return m;
     };
     this.chest = mk(chestBodyTex(), 39.5);
+    this._buildGlow();
     this.lidPivot = new THREE.Group();
     this.lid = mk(chestLidTex(), 39.5);
     this.lidPivot.add(this.lid);
     this.group.add(this.chest);
     this.group.add(this.lidPivot);
+  },
+
+  _buildGlow() {
+    const mk = (squash, order) => {
+      const uni = { uColor: { value: new THREE.Color() }, uK: { value: 0 }, uSquash: { value: squash } };
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+        vertexShader: LAYER_VERT, fragmentShader: GLOW_FRAG, uniforms: uni,
+        transparent: true, depthWrite: false, depthTest: false,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      }));
+      m.frustumCulled = false; m.renderOrder = order; m.visible = false;
+      this.group.add(m);
+      return { m, uni };
+    };
+    this.glow = mk(1, 47);            // around the fish, over everything in the boat
+    this.glowWater = mk(0.22, 36);    // its light on the lake, under the boat's reflection
   },
 
   _layoutChest() {
@@ -380,7 +416,8 @@ const FISHER = {
   /* The catch hangs from the raised fist by its mouth, head up, swinging a little like a hung weight.
    * Sprites face either way, so `face` from the species table decides which end is the head. On
    * `stow` it goes down from the hand into the boat. */
-  _updateCatch(t) {
+  _updateCatch(t, night) {
+    this._glowK = 0;
     const c = CATCH.current;
     // fetch the sprite while the fish is still being played (`hooked`, ~3 s), not when it surfaces
     if (c && !this._fishTex[c.sp.id] && this._loading !== c.sp.id) { this._loading = c.sp.id; this.showFish(c.sp); }
@@ -421,10 +458,25 @@ const FISHER = {
     this.fishUni.uAlpha.value = 1;
     this.fishUni.uTint.value.copy(this.parts[0].uni.uTint.value);
     this.fish.visible = true;
+
+    // a legendary catch is a light: faint by day, and at night it lights him, the boat and the lake
+    if (c.sp.glow) {
+      const fade = CATCH.state === 'stow' ? 1 - smoothstep(0.3, 0.75, CATCH.t / CATCH.T.stow) : 1;
+      const pulse = 0.85 + 0.15 * Math.sin(t * 3.3);
+      this._glowK = (0.25 + 0.75 * night) * fade * pulse;
+      _glow.setHex(parseInt(c.sp.glow, 16));
+      const g = this.glow, gw = this.glowWater, size = Math.round(len * 2.6);
+      g.m.scale.set(size, size, 1);
+      g.m.position.copy(this.fish.position);
+      g.uni.uColor.value.copy(_glow); g.uni.uK.value = this._glowK * 0.55;
+      gw.m.scale.set(Math.round(size * 1.4), Math.round(size * 1.4), 1);
+      gw.m.position.set(this.fish.position.x, this.waterY - 3, 0);
+      gw.uni.uColor.value.copy(_glow); gw.uni.uK.value = this._glowK * 0.35 * (CFG.reflections ? 1 : 0);
+    }
   },
 
   /* swell drives how hard it rocks; in silence the idle floor still moves it. */
-  update(t, pal, swell, rodLife) {
+  update(t, pal, swell, rodLife, night) {
     if (!this.ready) return;
     if (rodLife === undefined) rodLife = 0.3;
     const dt = this._lastT === undefined ? 0 : clamp(t - this._lastT, 0, 0.25);
@@ -454,9 +506,11 @@ const FISHER = {
 
     this._updateRod(t, pal, rodLife);
     this._updateTackle(t, pal, swell, rodLife);
-    this._updateCatch(t);
+    this._updateCatch(t, night || 0);
+    if (this.glow) this.glow.m.visible = this.glowWater.m.visible = this._glowK > 0.001;
     for (const p of this.parts) {
       p.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
+      if (this._glowK > 0.001) p.uni.uTint.value.lerp(_glow, 0.35 * this._glowK);   // lit by the catch
       p.uni.uHaze.value.copy(pal.fog);
       p.rUni.uTime.value = t;
       p.rUni.uTint.value.copy(p.uni.uTint.value);
