@@ -74,16 +74,24 @@ void main() {
                   + floor(uTime * 7.0)) * 0.37) * 43758.5453));
   col += uGlintCol * gx * sparkle * uGlintK * (0.25 + 0.75 * near);
 
-  // splash rings from musical peaks. Squashed into ellipses, because a circle on a surface seen
-  // at this angle would read as a sphere hanging in the air.
+  // splash rings: crisp one-pixel ellipses on the pixel grid, not a blurred glow — a soft gaussian
+  // band read as a smudge in a pixel-art scene. A second ring trails inside the first. Brightness
+  // falls to zero over the ring's life in a few flat steps, so it fades out rather than vanishing.
+  // Squashed vertically, because a circle on a surface seen at this angle would read as a sphere.
+  vec2 px = vec2(1.0 / uTexel.x, 1.0 / uTexel.y);
   for (int i = 0; i < RING_N; i++) {
     float age = uRings[i].z;
     if (age < 0.0) continue;
-    vec2 dv = (vUv - uRings[i].xy) * vec2(uAspect, 2.6);
-    float rr = length(dv);
-    float rad = 0.02 + age * 0.19;
-    float band = exp(-pow((rr - rad) * 26.0, 2.0));
-    col += mix(uGlintCol, vec3(1.0), 0.4) * band * exp(-age * 2.1) * uRings[i].w * 0.42;
+    vec2 dv = (pu - uRings[i].xy) * px;
+    float rr = max(length(vec2(dv.x, dv.y / 0.36)), 0.001);
+    // distance to the ellipse in real pixels (|rr - rad| over the gradient of rr), so the line is one
+    // pixel thick all round — measured in squashed units it broke into dashes at the top and bottom
+    float g = length(vec2(dv.x, dv.y / (0.36 * 0.36))) / rr;
+    float rad = 2.0 + age * RING_SPEED;
+    float fade = 1.0 - smoothstep(0.0, RING_LIFE, age);
+    float ring = step(abs(rr - rad) / g, 0.6) + 0.6 * step(abs(rr - rad * 0.62) / g, 0.5) * step(0.25, age);
+    float k = floor(min(ring, 1.0) * fade * uRings[i].w * 3.0 + 0.5) / 3.0;   // three flat steps
+    col = mix(col, mix(uGlintCol, vec3(1.0), 0.45), k * 0.55);
   }
 
   float shore = 1.0 - smoothstep(0.0, 0.035, below);
@@ -92,13 +100,16 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
-/* A fixed pool: rings are overwritten oldest-first, so a dense track cannot grow the uniform
- * array or the per-fragment loop. */
-const RING_N = 4;
+/* A fixed pool, so a dense track cannot grow the uniform array or the per-fragment loop. A new ring
+ * takes a free slot, else the oldest one. With four slots and round-robin reuse a busy track cut
+ * rings off mid-life while they were still bright, which read as rings vanishing abruptly. */
+const RING_N = 8;
+const RING_LIFE = 2.2;          // seconds until a ring has faded out completely
+const RING_SPEED = 13.0;        // px/s the ring widens
 const FISH_N = 4;
 
 const WATER = {
-  mesh: null, uni: null, _ring: 0,
+  mesh: null, uni: null,
 
   init(fgScene, bgTexture) {
     this.uni = {
@@ -120,7 +131,8 @@ const WATER = {
                                                              away: 0, born: false }));
     const m = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: '#define RING_N ' + RING_N + '\n#define FISH_N ' + FISH_N + '\n' + WATER_FRAG,
+      fragmentShader: '#define RING_N ' + RING_N + '\n#define FISH_N ' + FISH_N +
+        '\n#define RING_LIFE ' + RING_LIFE.toFixed(2) + '\n#define RING_SPEED ' + RING_SPEED.toFixed(2) + '\n' + WATER_FRAG,
       uniforms: this.uni, depthWrite: false, depthTest: false,
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
@@ -132,8 +144,9 @@ const WATER = {
 
   /* A peak broke the surface somewhere. x/y are in render-target pixels. */
   splash(x, y, strength) {
-    const r = this.uni.uRings.value[this._ring];
-    this._ring = (this._ring + 1) % RING_N;
+    const rings = this.uni.uRings.value;
+    let r = rings.find(v => v.z < 0);
+    if (!r) r = rings.reduce((a, b) => (b.z > a.z ? b : a));
     r.set(0.5 + x / RENDER.W, 0.5 + y / RENDER.H, 0, clamp(strength, 0, 1));
   },
 
@@ -187,7 +200,7 @@ const WATER = {
     const u = this.uni;
     u.uTime.value = t;
     u.uAspect.value = RENDER.W / RENDER.H;
-    for (const r of u.uRings.value) if (r.z >= 0) { r.z += dt; if (r.z > 3.2) r.z = -1; }
+    for (const r of u.uRings.value) if (r.z >= 0) { r.z += dt; if (r.z > RING_LIFE) r.z = -1; }
     u.uSwell.value = swell;
     u.uTexel.value.set(1 / RENDER.W, 1 / RENDER.H);
     u.uWater.value.copy(pal.water).lerp(pal.skyHor, 0.22);
