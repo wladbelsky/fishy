@@ -54,6 +54,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | File | Contents | Status |
 |---|---|---|
 | `index.html` | script load order, canvas, splash, settings button, WE audio listener at end of body | **done** |
+| `README.md` | user-facing docs; its property table is generated from `project.json` — regenerate, don't hand-edit | **done** |
+| `preview.jpg` | WE / Workshop cover, 1280x720 like the sibling projects: dusk, a fire carp held up | **done** |
 | `js/three.min.js` | vendored three.js r149 UMD | **done** |
 | `js/assets.js` | **generated** by `tools/gen_assets.py`: every PNG as a data: URI + `FISH_DATA` — do not edit by hand | **done** |
 | `js/core.js` | utils, `asset()` (bundle lookup), `CFG` defaults, day-cycle palettes, `skyBodies()` | **done** |
@@ -240,6 +242,10 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - **Splash rings**: at 1x they look odd, and they cut out abruptly at full diameter instead of fading.
 - **Catch log order**: caught species first, uncaught after.
 - **Chest opens on hover** so it reads as clickable (WE forwards mouse movement, not just clicks).
+- **Smooth cloud drift**: clouds move 1-4 px/s on the 270-row target, i.e. one target pixel every
+  0.3-0.8 s — about 4 screen pixels a step at 1080p, which reads as stepping. Smoothness needs them
+  drawn outside the pixel target, or a sub-pixel shift applied at the upscale; snapping inside the
+  target cannot do it.
 - **Mouse parallax**: layers shift with the cursor. What exists now (`CAM` in `main.js`, the "Camera
   drift / parallax" property) is only a slow automatic drift — ~90 s period, ~9 px at the nearest
   layer, under a pixel on the far shore — which is why it looks like it does nothing in a browser.
@@ -251,6 +257,12 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - Shared scratch vectors must not be passed into a function that also writes them.
 - The main loop keeps cadence with an FPS limit; simulation runs in capped sub-steps so a stall
   (WE pause, monitor sleep) does not integrate a huge `dt`.
+
+## Soak baseline (2026-10-10)
+Six simulated hours through the whole day cycle with a catch every 40 s (539 catches), splashes every
+1.5 s and birds forced: geometries flat at 26, textures flat at 19. Catching all 50 species twice
+with time to decode adds exactly 50 textures (the fish sprite cache) and nothing on the second
+round. A full frame is 26 draw calls, ~400 triangles. Re-run after adding anything that spawns.
 
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
