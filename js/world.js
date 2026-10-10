@@ -63,3 +63,20 @@ const WORLD = {
   /* Consumed once per frame by whoever answers beats. */
   takeBeats() { const b = this.beats; this.beats = []; return b; },
 };
+
+/* The wind: one field everything that blows shares — the reeds and the bush sway with it, clouds
+ * drift faster in it, the lake roughens a little. A slow base that never stops, gusts now and then,
+ * and the music adds to it without ever being its source (it has a floor like everything here). */
+const WIND = {
+  k: 0.35, gust: 0, _next: 12,
+
+  update(dt) {
+    const base = 0.32 + 0.12 * Math.sin(T * 0.05) + 0.08 * Math.sin(T * 0.131 + 1.7);
+    this._next -= dt;
+    if (this._next <= 0) { this.gust = 1; this._next = 15 + Math.random() * 25; }
+    this.gust = Math.max(0, this.gust - dt / 4.5);            // a gust swells in and dies over ~4 s
+    const g = Math.sin(this.gust * Math.PI) * 0.45;
+    const want = clamp(base + g + 0.15 * WORLD.energy, 0.2, 1);
+    this.k += (want - this.k) * (1 - Math.exp(-dt * 1.5));
+  },
+};

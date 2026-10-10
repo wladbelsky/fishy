@@ -163,6 +163,7 @@ function step(dt) {
   AUD.gain = clamp(CFG.audioSensitivity, 0.2, 3);
   AUD.tick(RT());
   WORLD.update(dt, AUD);
+  WIND.update(dt);
   const hour = sceneHour(RT());
   dayPalette(hour, PAL);
   SKYB = skyBodies(hour);
@@ -176,10 +177,10 @@ function step(dt) {
   // 16 px moved the near layers ~5 % of the frame edge to edge — too much for a background
   CAM.x = (Math.sin(T * 0.07) * 4 + MOUSE.x * 10) * CFG.parallax;
   CAM.y = (Math.sin(T * 0.045 + 1.3) * 1.5 - MOUSE.y * 4) * CFG.parallax;
-  LAYERS.update(CAM.x, CAM.y, PAL);
+  LAYERS.update(CAM.x, CAM.y, PAL, T);
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);
-  WATER.update(T, dt, PAL, SKYB, WORLD.swell);
+  WATER.update(T, dt, PAL, SKYB, WORLD.swell * (0.88 + 0.3 * WIND.k));   // wind roughens the lake a little
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
   CATCH.update(dt, clamp(SKYB.night, 0, 1));

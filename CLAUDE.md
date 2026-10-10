@@ -102,6 +102,11 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   whole sky black, since it composites premultiplied even with `alpha: false`.
 - **Clouds are not snapped**: they live outside the pixel target precisely so they can glide in
   screen pixels. Everything *inside* the target still moves in whole target pixels.
+- **`ShaderMaterial` ignores `texture.repeat`** (and every other map transform). The reed band's
+  "tiling" set `repeat` for months of commits while the shader stretched one clump ~7x across the
+  frame. Tiling is the `uRepeat` uniform in `LAYER_FRAG` (0 = unset = no tiling, for its other users).
+- **Wind** (`WIND` in `world.js`) is the one field for everything that blows: layer `sway` (rows shift
+  by whole texels, more towards the top, phase along the columns), cloud speed, a little lake roughness.
 - **Translucent meshes ignore `renderOrder` against opaque ones**: three.js draws every opaque mesh
   first, then the transparent ones. Background pieces that must sit *behind* an opaque layer (clouds
   behind the far shore) have to be opaque too — fade them by colour, not alpha.
@@ -242,8 +247,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - **Pixel size 180/360**: assets are pixelated for 270 rows only (see "Art direction"); the user chose
   to leave it as is for now.
 - **Reeds band** is one clump tiled, which reads repetitive; two or three variants alternated.
-- **Foreground reeds sway** (added by the user 2026-10-10, with the rest of this list).
-- **Wind**: a shared wind field driving reed sway, cloud drift and ripples together.
 - **Replace the left bush** with reeds or a similar shoreline plant.
 - **A village or small settlement in the hills**, with lit windows at night.
 

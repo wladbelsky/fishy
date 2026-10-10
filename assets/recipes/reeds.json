@@ -20,10 +20,11 @@
     916
   ],
   "pixel": {
-    "height": 120,
+    "height": 46,
     "colors": 14,
     "alpha": "key",
-    "tol": 105
+    "tol": 105,
+    "trim": true
   },
   "out": "assets/layers/reeds.png",
   "picked": 914

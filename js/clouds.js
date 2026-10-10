@@ -120,7 +120,7 @@ const CLOUDS = {
       const c = this.items[i];
       c.m.visible = i < n;
       if (!c.m.visible) continue;
-      c.x += c.speed * dt;
+      c.x += c.speed * (0.6 + 0.8 * WIND.k) * dt;          // pushed along by the wind
       if (c.x - c.m.scale.x / 2 > W / 2 + 4) this._place(c, false);
       c.m.position.set(c.x - CAM.x * 0.02, c.y, 0);        // sub-pixel on purpose: see the header
     }

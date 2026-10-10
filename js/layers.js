@@ -17,10 +17,23 @@ precision mediump float;
 uniform sampler2D map;
 uniform vec3 uTint, uHaze;
 uniform float uHazeK, uAlpha, uSat, uCut;
+uniform vec2 uRepeat;            // tiling; ShaderMaterial ignores texture.repeat, so it is applied here
+uniform float uSway, uTexW, uTime;   // sway amplitude in texels, texture width, time
 varying vec2 vUv;
 void main() {
   if (vUv.y < uCut) discard;       // below the waterline: a floating sprite sits *in* the lake
-  vec4 c = texture2D(map, vUv);
+  // other users of this shader (boat, man, chest, catch) never set uRepeat; an unset uniform is 0,
+  // which would sample a single column — treat it as no tiling
+  float u = vUv.x * (uRepeat.x > 0.0 ? uRepeat.x : 1.0);
+  if (uSway > 0.0) {
+    // wind: each row shifts by whole texels, more towards the top, so the base stays planted and the
+    // grid never smears; the phase runs along the columns so stalks move as a wave, not in unison
+    float tx = u * uTexW;
+    float w = 0.7 * sin(uTime * 1.25 + tx * 0.19) + 0.3 * sin(uTime * 2.7 + tx * 0.43);
+    u -= floor(uSway * pow(vUv.y, 1.6) * w + 0.5) / uTexW;
+    if (uRepeat.x <= 1.0 && (u < 0.0 || u > 1.0)) discard;   // edge layers: nothing to wrap to
+  }
+  vec4 c = texture2D(map, vec2(u, vUv.y));
   if (c.a < 0.5) discard;          // hard edges: pixel art has no partial coverage
   vec3 rgb = c.rgb;
   // per-layer saturation: SD hands back assets at wildly different saturations, and one hot layer
@@ -45,6 +58,7 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
  * flip: mirror the texture horizontally.
  * haze: how far the day's fog colour washes it out at full distance.
  * sat: per-layer saturation, 1 = as generated.
+ * sway: how far the top of the layer moves in the wind, in texture pixels (rows shear, base fixed).
  * dim: per-layer brightness. Foreground foliage is lit by the sky, not by the sun, so at dusk it
  *    should fall towards silhouette while the water stays bright — without this the near layers
  *    read as cut-outs pasted over a darker scene. */
@@ -55,12 +69,12 @@ const LAYER_DEFS = [
   // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
   // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
   { id: 'bush_left',  url: 'assets/layers/bush_left.png',  depth: 0.74, bg: false,
-    fit: 'h', h: 0.40, anchor: 'bottom', dy: 2, x: 'left', inset: 0.34, haze: 0.06, sat: 0.55, dim: 0.55 },
+    fit: 'h', h: 0.40, anchor: 'bottom', dy: 2, x: 'left', inset: 0.34, haze: 0.06, sat: 0.55, dim: 0.55, sway: 1.5 },
   { id: 'reeds_right', url: 'assets/layers/reeds_right.png', depth: 0.70, bg: false,
-    fit: 'h', h: 0.70, anchor: 'bottom', dy: 2, x: 'right', inset: 0.34, haze: 0.04, sat: 0.55, dim: 0.58 },
+    fit: 'h', h: 0.70, anchor: 'bottom', dy: 2, x: 'right', inset: 0.34, haze: 0.04, sat: 0.55, dim: 0.58, sway: 3 },
   // tiled, not stretched: one clump blown up to frame width turns into corn
   { id: 'reeds',      url: 'assets/layers/reeds.png',      depth: 0.88, bg: false,
-    fit: 'tile', h: 0.17, over: 1.25, anchor: 'bottom', dy: -4, x: 'center', haze: 0.0, sat: 0.6, dim: 0.6 },
+    fit: 'tile', h: 'native', over: 1.25, anchor: 'bottom', dy: -2, x: 'center', haze: 0.0, sat: 0.6, dim: 0.6, sway: 2 },
 ];
 
 const LAYERS = {
@@ -89,6 +103,7 @@ const LAYERS = {
         uHaze: { value: new THREE.Color(1, 1, 1) },
         uHazeK: { value: 0 }, uAlpha: { value: 1 },
         uSat: { value: def.sat === undefined ? 1 : def.sat }, uCut: { value: 0 },
+        uRepeat: { value: new THREE.Vector2(1, 1) }, uSway: { value: 0 }, uTexW: { value: 1 }, uTime: { value: 0 },
       };
       const mat = new THREE.ShaderMaterial({
         vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,
@@ -116,10 +131,11 @@ const LAYERS = {
       let w, h;
       if (d.fit === 'coverW') { w = W * (d.over || 1); h = w / ar; }
       else if (d.fit === 'tile') {
-        h = H * d.h; w = W * (d.over || 1);
+        // 'native': the texture's own height at the 270-row scale, so each tile shows 1:1
+        h = d.h === 'native' ? img.height * H / 270 : H * d.h; w = W * (d.over || 1);
         it.tex.wrapS = THREE.RepeatWrapping;
-        it.tex.repeat.x = w / (h * ar);          // keep each tile at the asset's own aspect
         it.tex.needsUpdate = true;
+        it.uni.uRepeat.value.set(w / (h * ar), 1);   // keep each tile at the asset's own aspect
       } else { h = H * d.h; w = h * ar; }
       const bottom = d.anchor === 'horizon' ? horizonY : -H / 2;
       const y = bottom + h / 2 + (d.dy || 0);
@@ -136,7 +152,7 @@ const LAYERS = {
   },
 
   /* camX/camY: the camera's drift in pixels. pal: from dayPalette(). */
-  update(camX, camY, pal) {
+  update(camX, camY, pal, t) {
     for (const it of this.items) {
       const d = it.def;
       // near layers slide most; round so texels stay on the pixel grid
@@ -151,6 +167,9 @@ const LAYERS = {
       it.uni.uHaze.value.copy(pal.fog);
       it.uni.uHazeK.value = d.haze;
       it.uni.uSat.value = d.sat === undefined ? 1 : d.sat;
+      it.uni.uSway.value = (d.sway || 0) * WIND.k;
+      it.uni.uTexW.value = it.tex.image ? it.tex.image.width : 1;
+      it.uni.uTime.value = t || 0;
     }
   },
 };
