@@ -41,6 +41,7 @@ const CFG = {
   fireflies: 1,
   clouds: 1,
   birds: true,
+  train: true,
   reflections: true,
   parallax: 1,
   fpsLimit: 30,

@@ -47,7 +47,7 @@ function applyUserProperties(p) {
   const tm = str('timemode'); if (tm !== undefined) CFG.timeMode = tm;
   const ph = str('pixelheight'); if (ph !== undefined) CFG.pixelHeight = parseInt(ph, 10) || 270;
   for (const [c, k] of [['bite', 'bite'], ['showCatchLog', 'showcatchlog'], ['saveCatch', 'savecatch'],
-                        ['birds', 'birds'], ['reflections', 'reflections']]) {
+                        ['birds', 'birds'], ['train', 'train'], ['reflections', 'reflections']]) {
     const v = bool(k); if (v !== undefined) CFG[c] = v;
   }
   const sc = str('schemecolor');
@@ -66,6 +66,7 @@ function relayout() {
   FISHER.layout();
   if (CLOUDS.items.length) CLOUDS.layout();
   VILLAGE.layout();
+  TRAIN.layout();
 }
 
 window.wallpaperPropertyListener = {
@@ -98,6 +99,7 @@ function init() {
     CLOUDS.build(RENDER.cloudScene);
     BIRDS.build(RENDER.bgScene);
     VILLAGE.build(RENDER.bgScene);
+    TRAIN.build(RENDER.bgScene);
     FISHER.build(RENDER.fgScene);
     UI.init();
     step(0);
@@ -183,6 +185,7 @@ function step(dt) {
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);
   VILLAGE.update(PAL, clamp(SKYB.night, 0, 1), hour);
+  TRAIN.update(dt, PAL, clamp(SKYB.night, 0, 1));
   WATER.update(T, dt, PAL, SKYB, WORLD.swell * (0.88 + 0.3 * WIND.k));   // wind roughens the lake a little
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));

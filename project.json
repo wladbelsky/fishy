@@ -147,14 +147,20 @@
 				"type": "bool",
 				"value": true
 			},
-			"reflections": {
+			"train": {
 				"order": 33,
+				"text": "Mountain train",
+				"type": "bool",
+				"value": true
+			},
+			"reflections": {
+				"order": 34,
 				"text": "Water reflections",
 				"type": "bool",
 				"value": true
 			},
 			"parallax": {
-				"order": 34,
+				"order": 35,
 				"text": "Mouse parallax, %",
 				"type": "slider",
 				"min": 0,

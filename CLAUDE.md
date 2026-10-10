@@ -63,6 +63,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
 | `js/village.js` | procedural village on the far shore; windows light up one by one at dusk and thin out after midnight | **done** |
+| `js/train.js` | procedural mountain railway: a winding line with tunnels and a viaduct, a steam train every few minutes, lit windows, steam pool | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline, splash rings, fish shadows | **done** |
@@ -70,7 +71,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
 | `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
 | `js/settings.js` | browser-only drawer built from `WE_PROPERTIES`, + preview audio sources | **done** |
-| `project.json` | WE manifest + 17 user properties | **done** |
+| `project.json` | WE manifest + 18 user properties | **done** |
 | `js/audio.js` | `AudioAnalyzer` — copied verbatim from music-engine; `DemoSource` + `WebAudioSource` | **done** |
 | `js/world.js` | audio → `swell`/`rodLife`/`sparkle`/`energy` with non-zero idle floors, tagged beats | **done** |
 | `js/fx.js` | `Pool` of instanced quads; fireflies, water glints, splash droplets | **done** |
@@ -159,6 +160,9 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   in plane coordinates and squashed by `LAKE_SQ` (`water.js`) on the way to the screen, and a fish's
   heading is a direction on the water. A fish shape turned in screen space read as something
   spinning on a wall rather than swimming.
+- **The railway winds.** A straight line across the range read as a ruler laid over the picture; the
+  line climbs and drops along the slope (`TRACK_PTS` in `train.js`), ducks through two spurs and
+  crosses a viaduct. Each vehicle is its own quad on the curve, so the train bends a step at a time.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
   texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
 - SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target
@@ -278,6 +282,9 @@ the chest hover toggling and the cursor jumping for the parallax: geometries fla
 flat at 22 (26/19 before the village, its lights and the cloud target were added). Catching all 50
 species with time to decode adds exactly 50 textures (the fish sprite cache) and nothing on a second
 round. A full frame is 27 draw calls, ~400 triangles. Re-run after adding anything that spawns.
+The train (2026-10-10) brought it to 42 geometries / 26 textures, flat over many trips and relayouts
+(the track texture is repainted per layout and the old one disposed); with a train out and its steam
+rising a frame is ~52 draw calls — one per vehicle, lamp and puff.
 
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
