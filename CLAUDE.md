@@ -60,6 +60,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/render.js` | three-pass pipeline, ortho camera in RT pixel units, grade blit, `RENDER.resize()` | **done** |
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
+| `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline | **done** |
 | `js/fisher.js` | boat sitting in the water, the man in four poses by bite state, bending rod, line, float, the hung catch | **done** |

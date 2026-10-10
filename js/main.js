@@ -85,6 +85,7 @@ function init() {
     if (--waiting) return;
     LAYERS.build(RENDER.bgScene, RENDER.fgScene);
     CLOUDS.build(RENDER.bgScene);
+    BIRDS.build(RENDER.bgScene);
     FISHER.build(RENDER.fgScene);
     UI.init();
     step(0);
@@ -145,6 +146,7 @@ function step(dt) {
   CAM.y = Math.sin(T * 0.045 + 1.3) * 3 * CFG.parallax;
   LAYERS.update(CAM.x, CAM.y, PAL);
   CLOUDS.update(dt, PAL, SKYB);
+  BIRDS.update(dt, PAL, SKYB);
   WATER.update(T, dt, PAL, SKYB, WORLD.swell);
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife);
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
