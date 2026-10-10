@@ -116,6 +116,37 @@ function chestLidTex() {
   return pixTex(w, h, (x, y) => (y === 0 || x === 0 || x === w - 1) ? _O : y === 1 ? 0xa8703f : _P1);
 }
 
+/* The boat lantern, hung from a short pole at the stern: an iron frame round dark glass, and a
+ * separate overlay of just the glass and flame that adds light once it is dark. Native pixels — at
+ * 5x7 any scaling would smear it. */
+const LANTERN = { w: 5, h: 8, pole: 16, arm: 3 };
+const _LO = 0x23201f, _LI = 0x4a4540, _LG = 0x3a3f46;
+function lanternTex() {
+  return pixTex(LANTERN.w, LANTERN.h, (x, y) => {
+    if (y === 0) return x === 2 ? _LO : null;                          // the ring it hangs by
+    if (y === 1 || y === 6) return x >= 1 && x <= 3 ? _LI : null;      // cap and base
+    if (y === 7) return x === 2 ? _LO : null;
+    return x === 0 || x === 4 ? _LO : _LG;                             // frame round the glass
+  });
+}
+function lanternLitTex() {
+  return pixTex(LANTERN.w, LANTERN.h, (x, y) =>
+    y >= 2 && y <= 5 && x >= 1 && x <= 3 ? (x === 2 && (y === 3 || y === 4) ? 0xfff0b8 : 0xffb24e) : null);
+}
+/* additive: the overlay's colour times uK, alpha untouched */
+const LIT_FRAG = `
+precision mediump float;
+uniform sampler2D map;
+uniform float uK;
+varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(map, vUv);
+  if (c.a < 0.5) discard;
+  gl_FragColor = vec4(c.rgb * uK, 0.0);
+}`;
+// warmer than the flame: at night the grade takes saturation out, and a paler halo read as grey fog
+const _lamp = new THREE.Color(0xff9236);
+
 const FISHER = {
   group: null, parts: null, tex: {}, ready: false,
   /* where the boat floats: fraction of the way from the horizon to the bottom of the frame */
@@ -186,6 +217,7 @@ const FISHER = {
     for (const p of this.parts) { this.group.add(p.refl); this.group.add(p.mesh); }
     this._buildTackle();
     this._buildChest();
+    this._buildLantern();
     fgScene.add(this.group);
     this.ready = true;
     this.layout();
@@ -212,6 +244,7 @@ const FISHER = {
     this.footX = Math.round(this.bw * this.standX);
     this._placePose(this.pose);
     if (this.chest) this._layoutChest();
+    if (this.lantern) this._layoutLantern();
     const horizonY = (HORIZON_UV - 0.5) * H;
     this.baseY = horizonY - (horizonY + H / 2) * this.dist;
     this.baseX = Math.round(-W * 0.06);
@@ -313,6 +346,79 @@ const FISHER = {
     this.glowWater = mk(0.22, 36);    // its light on the lake, under the boat's reflection
   },
 
+  /* The lantern on its pole at the stern, behind him: the pole stands behind the hull like he does, so
+   * the gunwale hides its foot. A halo round it and a column of light on the water, both the
+   * posterised glow the legendary catches use, in lamplight. */
+  _buildLantern() {
+    const add = (o, order) => { o.frustumCulled = false; o.renderOrder = order; this.group.add(o); return o; };
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    this.pole = add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x3a2a1c, depthWrite: false })), 38.7);
+    const uni = { map: { value: lanternTex() }, uTint: this.parts[0].uni.uTint, uHaze: this.parts[0].uni.uHaze,
+                  uHazeK: { value: 0.04 }, uAlpha: { value: 1 }, uSat: { value: 0.9 }, uCut: { value: 0 } };
+    this.lantern = add(new THREE.Mesh(new THREE.PlaneGeometry(LANTERN.w, LANTERN.h), new THREE.ShaderMaterial({
+      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: layerUniforms(uni),
+      transparent: false, depthWrite: false, depthTest: false,
+    })), 38.8);
+    this.litUni = { map: { value: lanternLitTex() }, uK: { value: 0 } };
+    this.lanternLit = add(new THREE.Mesh(new THREE.PlaneGeometry(LANTERN.w, LANTERN.h), new THREE.ShaderMaterial({
+      vertexShader: LAYER_VERT, fragmentShader: LIT_FRAG, uniforms: this.litUni,
+      transparent: true, depthWrite: false, depthTest: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    })), 38.81);
+    const glow = (order) => {
+      const u = { uColor: { value: _lamp.clone() }, uK: { value: 0 }, uSquash: { value: 1 } };
+      const m = add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+        vertexShader: LAYER_VERT, fragmentShader: GLOW_FRAG, uniforms: u,
+        transparent: true, depthWrite: false, depthTest: false,
+        blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+        blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+      })), order);
+      return { m, uni: u };
+    };
+    this.lampHalo = glow(47);
+    this.lampWater = glow(36);           // on the lake, under the boat's reflection
+    this._lampK = 0;
+  },
+
+  /* A little behind his back, clear of the stern's curl; the pole rises to about his shoulder and the
+   * lantern hangs from a short arm reaching aft. */
+  _layoutLantern() {
+    const gun = Math.round(-this.bh / 2 + this.bh * 0.66);
+    this.poleX = Math.round(-this.bw * 0.33);
+    this.poleTop = gun + LANTERN.pole;
+    const pos = this.pole.geometry.attributes.position;
+    pos.setXYZ(0, this.poleX + 0.5, this.benchY, 0);
+    pos.setXYZ(1, this.poleX + 0.5, this.poleTop + 0.5, 0);
+    pos.setXYZ(2, this.poleX - LANTERN.arm + 0.5, this.poleTop + 0.5, 0);
+    pos.needsUpdate = true;
+    this.pole.geometry.computeBoundingSphere();
+  },
+
+  /* lit from dusk; a slow flame flicker, never music-driven — it is a lamp, not a meter */
+  _updateLantern(t, night) {
+    if (!this.lantern) return;
+    // it hangs from the arm's end and swings a pixel either way as the boat rolls
+    const sw = Math.round(Math.sin(t * 0.62 - 0.6) * 1.2);
+    const lx = this.poleX - LANTERN.arm + sw + 0.5, ly = this.poleTop - LANTERN.h / 2 + 1;
+    for (const m of [this.lantern, this.lanternLit]) m.position.set(lx, ly, 0);
+    const on = smoothstep(0.25, 0.7, night);
+    const flick = 0.88 + 0.07 * Math.sin(t * 7.3) + 0.05 * Math.sin(t * 13.1 + 1.7);
+    this._lampK = on * flick;
+    this.litUni.uK.value = this._lampK;
+    const h = this.lampHalo, w = this.lampWater, vis = this._lampK > 0.01;
+    h.m.visible = w.m.visible = vis;
+    if (!vis) return;
+    h.m.scale.set(46, 46, 1);
+    h.m.position.set(Math.round(lx), Math.round(ly), 0);
+    h.uni.uK.value = this._lampK * 0.55;
+    // a column of light under it on the rippled water, the way a lamp reflects
+    w.m.scale.set(12, 38, 1);
+    w.m.position.set(Math.round(lx), this.waterY - 17, 0);
+    w.uni.uK.value = this._lampK * 0.45 * (CFG.reflections ? 1 : 0);
+  },
+
   _layoutChest() {
     const k = this.k, w = Math.round(CHEST.w * k), bh = Math.round(CHEST.body * k), lh = Math.round(CHEST.lid * k);
     // on the forward thwart, just in front of him, where his hands are when he bends to stow
@@ -412,6 +518,7 @@ const FISHER = {
     // him once the butt is back in his hands, so it never vanishes into the hull on the way
     this.rod.renderOrder = R && Math.abs(q[0] - bx) + Math.abs(q[1] - by) < 3 ? 38.9 : 43;
     this.rod.material.color.setHex(0x3a2a1c).lerp(pal.amb, 0.25);
+    if (this.pole) this.pole.material.color.copy(this.rod.material.color);
     this._tip.set(q[4], q[5]);
   },
 
@@ -554,10 +661,12 @@ const FISHER = {
     this._updateRod(t, dt, pal, rodLife);
     this._updateTackle(t, pal, swell, rodLife);
     this._updateCatch(t, night || 0);
+    this._updateLantern(t, night || 0);
     if (this.glow) this.glow.m.visible = this.glowWater.m.visible = this._glowK > 0.001;
     for (const p of this.parts) {
       p.uni.uTint.value.copy(pal.amb).lerp(pal.sun, 0.45).lerp(WHITE, 0.30).multiplyScalar(1.35);
       if (this._glowK > 0.001) p.uni.uTint.value.lerp(_glow, 0.35 * this._glowK);   // lit by the catch
+      if (this._lampK > 0.01) p.uni.uTint.value.lerp(_lamp, 0.16 * this._lampK);     // and by the lantern
       p.uni.uHaze.value.copy(pal.fog);
       p.rUni.uTime.value = t;
       p.rUni.uTint.value.copy(p.uni.uTint.value);

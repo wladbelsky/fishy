@@ -67,7 +67,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline, splash rings, fish shadows | **done** |
-| `js/fisher.js` | boat sitting in the water, the man in four poses by bite state, bending rod, line, float, the hung catch | **done** |
+| `js/fisher.js` | boat sitting in the water, the man in four poses by bite state, bending rod, line, float, the hung catch, the stern lantern | **done** |
 | `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
 | `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
 | `js/settings.js` | browser-only drawer built from `WE_PROPERTIES`, + preview audio sources | **done** |
@@ -269,6 +269,10 @@ written, and getting it wrong looks like a model problem when it is not:
   must stay **opaque** — the first fix set the order on a transparent line, which three.js draws after
   every opaque mesh anyway (see "Rules"), so it still showed through his sleeve. Laid on the
   gunwale it goes back in front of the hull, and returns behind him only once it is in his hands.
+- **The lantern** hangs from a pole at the stern, behind him (the pole behind the hull like he is). It
+  lights from dusk with a slow flicker, never music: a halo and a column on the water in the
+  legendary glow's posterised style, and a little warmth in the boat's tint. The halo colour is
+  warmer than the flame because the night grade takes saturation out — a paler one read as grey fog.
 - **Pose changes are carried, not swapped**: the new sprite starts with its neck where the old pose's
   was and eases home over ~0.3 s (`_ease`, `_ox/_oy`); `joint()` includes that offset so the rod and the
   catch move with the body. The rod's drawn curve chases its target shape (slowly for 0.4 s after a
@@ -300,7 +304,8 @@ round. A full frame is 27 draw calls, ~400 triangles. Re-run after adding anythi
 Re-run 2026-10-10 after the lakeside train, the windmills and the band pipeline: geometries flat at 36,
 textures 26-27 (the +1 is the fish sprite cache filling), through catches, cursor jumps, hover and a
 relayout. A frame is 30 draw calls, 39 with a train out and its steam rising. With the train band
-(and no depth buffers on the canvas-sized targets) geometries are flat at 33, textures at 26.
+(and no depth buffers on the canvas-sized targets) geometries are flat at 33, textures at 26; the
+lantern adds 5 geometries and 2 textures (38 / 28).
 
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
