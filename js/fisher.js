@@ -131,7 +131,7 @@ const FISHER = {
    *   keel   the floor he stands on — *below* the waterline, as a real boat's floor is. With his
    *          feet at the waterline he seemed to stand on top of the gunwale. */
   water: 0.32, bench: 0.56, keel: 0.20, standX: -0.10,
-  pose: 'sit', _poseT: 9,
+  pose: 'sit', _poseT: 9, hover: false,
 
   load(onDone) {
     const srcs = { boat: 'assets/sprites/boat.png' };
@@ -494,12 +494,19 @@ const FISHER = {
     f.mesh.position.set(this._cx, this._cy + settle, 0);
     f.refl.position.set(this._cx, 2 * this.waterY - this._cy - settle, 0);
 
-    // the lid: open while the catch goes in, shut again before he sits down
+    // the lid: open while the catch goes in, shut again before he sits down. Otherwise it eases
+    // towards ajar while the chest is hovered (a hint that it can be clicked) and stays up while the
+    // catch log it opens is on screen.
     if (this.lidPivot) {
-      let open = 0;
+      let open;
       if (CATCH.state === 'stow') {
         const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);
         open = u < 0.2 ? u / 0.2 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2;
+        this._lid = open;
+      } else {
+        const want = UI.open ? 0.75 : this.hover ? 0.4 : 0;
+        this._lid = (this._lid || 0) + (want - (this._lid || 0)) * (1 - Math.exp(-dt * 10));
+        open = this._lid;
       }
       this.lidPivot.rotation.z = -open * 1.75;               // swings up and back towards him
     }
