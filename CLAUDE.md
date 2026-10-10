@@ -62,7 +62,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/render.js` | band pipeline (bg, clouds, lake, boat, near reeds) stacked in pass C with sub-pixel parallax, ortho camera in RT pixel units, grade, `RENDER.resize()` | **done** |
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
-| `js/village.js` | procedural village on the far shore with three windmills; windows light up one by one at dusk and thin out after midnight | **done** |
+| `js/village.js` | procedural alpine village on a meadow above the railway: three rows of houses, firs, an onion-domed church, three windmills; windows light up one by one at dusk and thin out after midnight | **done** |
 | `js/train.js` | procedural lakeside railway: an embankment at the waterline, a steam train every few minutes, lit windows, steam pool | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
@@ -174,6 +174,11 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   it has its own band (rendered before the lake, which reflects it from there). Windmill sails have 24
   frames per quarter turn, each painted by testing pixel centres against the arms: 8 frames drawn by
   stepping along the arms turned in jerks, and the rounding made the arms wobble.
+- **The village has no outlines.** The first one was a row of identical white boxes with dark outlines,
+  touching, on bare forest — a toy fence. Now the shade side of each wall and the roof's eave carry
+  the form, materials vary, houses stand in three rows up a meadow with trees between, and the
+  meadow is what grounds it against the forest. A house painted over another clears the lamps under
+  it, or back-row windows shone through front walls at night.
 - **The railway runs along the shore**, on an embankment at the waterline in front of the village.
   On the mountains it never sat in the picture: straight across the range it read as a ruler, and
   winding through tunnels and over a viaduct it still looked pasted on. The village stands on the

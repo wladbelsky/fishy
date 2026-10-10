@@ -30,6 +30,7 @@ void main() {
 
 const SAIL = 13;                  // windmill sail quad, px (odd: centred on the hub pixel)
 const SAIL_F = 24;                // frames per quarter turn
+const VIL_W = 140, VIL_H = 40;    // the village texture, px
 
 const VILLAGE = {
   depth: 0.06,                    // the far shore's depth (LAYER_DEFS), so they move together
@@ -37,74 +38,129 @@ const VILLAGE = {
 
   _rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; },
 
-  /* Houses back to front along a gentle slope; returns the two canvases. */
+  /* An alpine lake village on a meadow above the railway: houses in three rows up the slope, firs and
+   * round trees between them, a church with an onion dome, and the windmills at either end. Returns
+   * the two canvases (picture, light mask).
+   *
+   * The first version was a row of identical white boxes with dark outlines, touching, on bare forest:
+   * it read as a toy fence. So: no outlines — the shade side of a wall and the roof's eave carry the
+   * form, as pixel art at this distance does; walls and roofs from a few muted materials; gaps,
+   * trees and three depths; and a meadow under it all, so it stands on ground instead of floating on
+   * the forest. */
   _draw() {
-    const r = this._rng(4242), W = 128, H = 36;
+    const r = this._rng(4242), W = VIL_W, H = VIL_H;
     const cv = document.createElement('canvas'), lv = document.createElement('canvas');
     cv.width = lv.width = W; cv.height = lv.height = H;
     const g = cv.getContext('2d'), img = g.createImageData(W, H), d = img.data;
     const lg = lv.getContext('2d'), lim = lg.createImageData(W, H), ld = lim.data;
-    const put = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; d.set([c >> 16 & 255, c >> 8 & 255, c & 255, 255], (y * W + x) * 4); };
+    const inside = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+    // anything painted over a window also puts its lamp out, or a back row's windows shone through
+    // the houses in front of them at night
+    const put = (x, y, c) => { if (!inside(x, y)) return; d.set([c >> 16 & 255, c >> 8 & 255, c & 255, 255], (y * W + x) * 4); ld[(y * W + x) * 4 + 3] = 0; };
     const lamp = (x, y) => {
-      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      if (!inside(x, y)) return;
       // R: darkness needed to light (0.2-0.75); G: how late it goes out (0.35-1.1, above 1 = never)
       ld.set([Math.round((0.2 + r() * 0.55) * 255), Math.min(255, Math.round((0.35 + r() * 0.75) * 255)), 0, 255], (y * W + x) * 4);
     };
-    const walls = [0xb8b0a2, 0xa7a196, 0xc4bcae, 0x9d978c], roofs = [0x5e4a44, 0x4d4f57, 0x6b5546, 0x55463f];
-    const OUT = 0x2c2a2e, DOOR = 0x3a302a, GLASS = 0x4a4c56;
+    const pick = a => a[Math.floor(r() * a.length)];
+    const GLASS = 0x34363e, DOOR = 0x3e3028;
+    // [lit, shade] pairs
+    const WALLS = [[0xcbc2ad, 0xa69d89], [0xc2b59a, 0x9e927a], [0x86664a, 0x6b5039], [0xb9ab92, 0x968a74]];
+    const ROOFS = [[0x95513b, 0x76402f], [0x55535a, 0x423f46], [0x6f5040, 0x584032], [0x8a4a38, 0x6c3a2c]];
 
-    // windmills first, so nothing of theirs covers a house: one on the left, two up the slope on the
-    // right. A white tower narrowing at the top, a dark cap; the sails' hub is the cap's middle
-    this.mills = [];
-    for (const mx of [5, 106, 119]) {
-      const base = H - 2 - Math.round((mx / W) * 7) - (mx > 115 ? 3 : 0);
-      for (let k = 0; k < 10; k++) {
-        const hw = k < 5 ? 2 : 1;
-        for (let xx = mx - hw; xx <= mx + hw; xx++) put(xx, base - k, (xx === mx - hw || xx === mx + hw || k === 0) ? OUT : 0xd2cabb);
+    // the meadow: a low mound across the whole strip, its top edge broken by a pixel here and there
+    const meadowTop = x => Math.round(H - 4 - 9 * Math.sin(Math.PI * clamp((x + 6) / (W + 12), 0, 1)) - 4 * (x / W) + (r() < 0.25 ? 1 : 0));
+    const MEADOW = [0x627044, 0x5a6840, 0x697647];      // a shade under the forest's light greens
+    for (let x = 0; x < W; x++) {
+      const top = meadowTop(x);
+      for (let y = top; y < H; y++) put(x, y, y === top ? 0x6f7b4b : MEADOW[(x * 7 + y * 3) % 5 === 0 ? 1 + (x + y) % 2 : 0]);
+    }
+    const ground = x => meadowTop(Math.max(0, Math.min(W - 1, x)));   // (re-rolls the jitter: fine)
+
+    const fir = (x, base, h) => {
+      for (let k = 0; k < h; k++) {
+        const hw = Math.floor((k + 1) * 0.42);
+        for (let xx = x - hw; xx <= x + hw; xx++) put(xx, base - h + 1 + k, xx === x - hw && k > 1 ? 0x46664a : (xx > x ? 0x26402f : 0x31503a));
       }
-      for (let xx = mx - 2; xx <= mx + 2; xx++) put(xx, base - 10, xx === mx - 2 || xx === mx + 2 ? OUT : 0x5a4740);
-      for (let xx = mx - 1; xx <= mx + 1; xx++) put(xx, base - 11, OUT);
-      put(mx, base - 1, DOOR);
-      put(mx, base - 6, GLASS); lamp(mx, base - 6);
+      put(x, base + 1, 0x3a2c22);
+    };
+    const roundTree = (x, base) => {
+      const rows = [[-1, 1], [-2, 2], [-2, 2], [-1, 1]];
+      rows.forEach(([a, b], k) => { for (let xx = x + a; xx <= x + b; xx++) put(xx, base - 5 + k, xx > x ? 0x3d5a3a : (k === 0 ? 0x5d7a4e : 0x4c6b46)); });
+      put(x, base - 1, 0x4a3a2c); put(x, base, 0x4a3a2c);
+    };
+
+    // side-on: a wide low alpine roof with a deep eave; gable-on: narrow and tall, a steep triangle
+    const house = (x, base, w, wh, gableOn) => {
+      const [wl, ws] = pick(WALLS), [rl, rs] = pick(ROOFS);
+      const top = base - wh + 1;
+      for (let y = top; y <= base; y++) for (let xx = x; xx < x + w; xx++) put(xx, y, xx >= x + w - 1 ? ws : wl);
+      for (let xx = x; xx < x + w; xx++) put(xx, top, ws);                      // shadow under the eave
+      const step = gableOn ? 1 : 2, rh = gableOn ? Math.ceil((w + 2) / 2) : Math.max(2, Math.ceil((w + 2) / 4));
+      for (let k = 0; k < rh; k++) {
+        const x0 = x - 1 + k * step, x1 = x + w - k * step;
+        if (x1 < x0) break;
+        for (let xx = x0; xx <= x1; xx++) put(xx, top - 1 - k, xx > (x0 + x1) / 2 ? rs : rl);
+      }
+      if (r() < 0.6) { const cx = x + 1 + Math.floor(r() * (w - 2)); put(cx, top - 1 - Math.min(rh - 1, 1) - 1, 0x3a3434); }
+      // windows: every other pixel along each floor; a door on the ground floor
+      const floors = wh >= 6 ? [base - 1, base - 3] : [base - 1];
+      for (const fy of floors) for (let xx = x + 1; xx < x + w - 1; xx += 2) if (r() < 0.8) { put(xx, fy, GLASS); lamp(xx, fy); }
+      if (r() < 0.7) put(x + 1 + Math.floor(r() * (w - 2)), base, DOOR);
+    };
+
+    // the church, in the middle row: a nave, a bell tower and an onion dome in green copper
+    const church = (x, base) => {
+      house(x, base, 10, 5, false);
+      const tx = x - 2, top = base - 11;
+      for (let y = top; y <= base; y++) for (let xx = tx; xx < tx + 3; xx++) put(xx, y, xx === tx + 2 ? 0xa69d89 : 0xcbc2ad);
+      put(tx + 1, top + 2, GLASS); lamp(tx + 1, top + 2);                       // the belfry
+      put(tx + 1, top + 6, GLASS); lamp(tx + 1, top + 6);
+      for (const [dy, a, b] of [[-1, 0, 2], [-2, -1, 3], [-3, -1, 3], [-4, 0, 2]])
+        for (let xx = tx + a; xx <= tx + b; xx++) put(xx, top + dy, xx > tx + 1 ? 0x46604f : 0x5d7a68);
+      put(tx + 1, top - 5, 0x46604f); put(tx + 1, top - 6, 0x2c2a2e); put(tx + 1, top - 7, 0x2c2a2e);
+    };
+
+    // windmills at the ends of the meadow: a whitewashed tower narrowing at the top, a dark cap; the
+    // sails' hub is the cap's middle (the sails are their own quads, see _buildSails)
+    this.mills = [];
+    for (const mx of [6, 118, 133]) {
+      const base = ground(mx) + 1;
+      for (let k = 0; k < 10; k++) {
+        const hw = k < 4 ? 2 : 1;
+        for (let xx = mx - hw; xx <= mx + hw; xx++) put(xx, base - k, xx === mx + hw ? 0x9e9684 : 0xc4bca8);
+      }
+      for (let xx = mx - 2; xx <= mx + 2; xx++) put(xx, base - 10, xx > mx ? 0x3e3434 : 0x4f4240);
+      for (let xx = mx - 1; xx <= mx + 1; xx++) put(xx, base - 11, 0x3e3434);
+      put(mx, base, DOOR);
+      put(mx - 1, base - 5, GLASS); lamp(mx - 1, base - 5);
       this.mills.push({ hx: mx, hy: base - 10 });
     }
 
-    const houses = [];
-    let x = 20;
-    for (let i = 0; i < 9 && x < W - 37; i++) {          // clear of the right-hand mills
-      const church = i === 5;
-      const w = church ? 7 : 6 + Math.floor(r() * 4), wh = church ? 9 : 4 + Math.floor(r() * 3);
-      const base = H - 2 - Math.round((x / W) * 7 + r() * 2);        // the slope rises to the right
-      houses.push({ x, w, wh, base, church, wall: walls[i % 4], roof: roofs[(i * 3) % 4] });
-      x += w - 1 - Math.floor(r() * 2);                                 // touching or overlapping
-    }
-    // back rows first: higher on the slope means further away
-    houses.sort((a, b) => a.base - b.base);
-    for (const h of houses) {
-      const top = h.base - h.wh;
-      for (let yy = top; yy <= h.base; yy++) for (let xx = h.x; xx < h.x + h.w; xx++) {
-        const edge = xx === h.x || xx === h.x + h.w - 1 || yy === h.base;
-        put(xx, yy, edge ? OUT : h.wall);
+    // three rows, back to front: higher up the slope is further away, so smaller and drawn first
+    // t: where the row stands between the meadow's top edge (0) and its foot above the railway (1)
+    const rows = [{ t: 0.0, w: [5, 7], wh: [3, 4], gap: [3, 7] },
+                  { t: 0.5, w: [6, 9], wh: [4, 5], gap: [3, 6] },
+                  { t: 1.0, w: [7, 10], wh: [4, 6], gap: [4, 8] }];
+    rows.forEach((row, ri) => {
+      let x = 16 + Math.floor(r() * 6) + ri * 3;
+      while (x < W - 38) {                                  // clear of the right-hand mills
+        const base = Math.round(lerp(Math.min(H - 3, ground(x + 3) + 3), H - 3, row.t));
+        if (ri === 1 && x > 54 && !this._church) { this._church = true; church(x + 2, base); x += 15; continue; }
+        const roll = r();
+        if (roll < 0.22) { fir(x + 1, base, 6 + Math.floor(r() * 4)); x += 4 + Math.floor(r() * 3); continue; }
+        if (roll < 0.30) { roundTree(x + 2, base); x += 6; continue; }
+        const gableOn = r() < 0.35;
+        const w = gableOn ? 5 + Math.floor(r() * 2) : row.w[0] + Math.floor(r() * (row.w[1] - row.w[0] + 1));
+        const wh = row.wh[0] + Math.floor(r() * (row.wh[1] - row.wh[0] + 1)) + (gableOn ? 1 : 0);
+        house(x, base, w, wh, gableOn);
+        x += w + row.gap[0] + Math.floor(r() * (row.gap[1] - row.gap[0] + 1));
       }
-      // gable roof, one pixel of overhang
-      const rh = Math.ceil((h.w + 2) / 2);
-      for (let k = 0; k < rh; k++) for (let xx = h.x - 1 + k; xx <= h.x + h.w - k; xx++)
-        put(xx, top - k, (xx === h.x - 1 + k || xx === h.x + h.w - k) ? OUT : h.roof);
-      if (h.church) {                                                   // a steeple with a spire
-        const sx = h.x + 2;
-        for (let yy = top - rh - 5; yy < top - rh + 1; yy++) for (let xx = sx; xx < sx + 3; xx++) put(xx, yy, xx === sx + 1 ? h.wall : OUT);
-        put(sx + 1, top - rh - 6, OUT); put(sx + 1, top - rh - 7, OUT);
-        put(sx + 1, top - rh - 3, GLASS); lamp(sx + 1, top - rh - 3);
-      }
-      // a door and a window or two; every window is also a lamp
-      put(h.x + 1 + Math.floor(r() * (h.w - 3)), h.base - 1, DOOR);
-      const nwin = h.w >= 8 ? 2 : 1;
-      for (let k = 0; k < nwin; k++) {
-        const wx = h.x + 2 + (nwin === 1 ? Math.floor((h.w - 4) / 2) : k * (h.w - 4));
-        const wy = h.base - 2 - Math.floor(r() * Math.max(1, h.wh - 3));
-        put(wx, wy, GLASS); lamp(wx, wy);
-      }
-    }
+    });
+    this._church = false;
+    // a few firs on the meadow's shoulders, so its edges fade into the forest instead of ending flat
+    for (const fx of [11, 18, 108, 126]) fir(fx, ground(fx) + 2, 7 + Math.floor(r() * 4));
+
     g.putImageData(img, 0, 0);
     lg.putImageData(lim, 0, 0);
     return [cv, lv];
@@ -157,9 +213,9 @@ const VILLAGE = {
         const along = dx * ca + dy * sa, across = -dx * sa + dy * ca;
         if (along <= 0.5 || along > c + 0.4) continue;
         if (Math.abs(across) < 0.5) return 0x4a3a30;                    // spar
-        if (along > 2.5 && across > -1.6 && across <= -0.5) cloth = true;   // trailing side
+        if (along > 2.5 && across > -1.6 && across <= -0.5) cloth = true;   // trailing side, weathered canvas
       }
-      return cloth ? 0xd8d0c0 : null;
+      return cloth ? 0xbdb4a2 : null;
     });
     const mat = new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG,
