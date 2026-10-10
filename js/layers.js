@@ -68,8 +68,10 @@ const LAYER_DEFS = [
     fit: 'coverW', over: 1.10, anchor: 'horizon', dy: -16, x: 'center', haze: 0.40 },
   // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
   // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
-  { id: 'bush_left',  url: 'assets/layers/bush_left.png',  depth: 0.74, bg: false,
-    fit: 'h', h: 0.40, anchor: 'bottom', dy: 2, x: 'left', inset: 0.34, haze: 0.06, sat: 0.55, dim: 0.55, sway: 1.5 },
+  // a stand of rushes and cattails composed from several clumps (tools/reedband.py); it replaced a
+  // leafy bush the user found out of place on a lake shore. Shown 1:1 at the 270-row scale.
+  { id: 'shore_left', url: 'assets/layers/shore_left.png', depth: 0.74, bg: false,
+    fit: 'h', h: 'native', anchor: 'bottom', dy: 0, x: 'left', inset: 0.30, haze: 0.04, sat: 0.6, dim: 0.6, sway: 2.5 },
   { id: 'reeds_right', url: 'assets/layers/reeds_right.png', depth: 0.70, bg: false,
     fit: 'h', h: 0.70, anchor: 'bottom', dy: 2, x: 'right', inset: 0.34, haze: 0.04, sat: 0.55, dim: 0.58, sway: 3 },
   // tiled, not stretched: one clump blown up to frame width turns into corn. The strip is several
@@ -137,7 +139,7 @@ const LAYERS = {
         it.tex.wrapS = THREE.RepeatWrapping;
         it.tex.needsUpdate = true;
         it.uni.uRepeat.value.set(w / (h * ar), 1);   // keep each tile at the asset's own aspect
-      } else { h = H * d.h; w = h * ar; }
+      } else { h = d.h === 'native' ? img.height * H / 270 : H * d.h; w = h * ar; }
       const bottom = d.anchor === 'horizon' ? horizonY : -H / 2;
       const y = bottom + h / 2 + (d.dy || 0);
       const inset = d.inset || 0.3;
