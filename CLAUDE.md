@@ -81,6 +81,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `tools/snap.py` | receiver so the page can hand a rendered frame back to disk | **done** |
 | `tools/shot.py` | renders `index.html` over **file://** in headless Chromium (Docker), prints console errors | **done** |
 | `tools/gen_assets.py` | regenerates `js/assets.js` from `assets/` | **done** |
+| `tools/favicon.py` | draws the favicon (the float on the lake, 16x16 doubled) to `assets/favicon.png` and inlines it into `index.html` as a data: URI | **done** |
 | `tools/gen_properties.py` | regenerates `js/properties.js` from `project.json` | **done** |
 | `assets/recipes/*.json` | the prompt/LoRA/seed each committed asset came from (reproducibility) | **done** |
 | `assets/fish.json` | **one source of truth** for species: `tools/genfish.py` generates sprites from `subject`, `js/catch.js` reads the rest | **done** |
