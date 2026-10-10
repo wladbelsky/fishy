@@ -185,7 +185,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   picture), cut free of the rails and steam it adds, and shrunk to 10 and 8 px read better than the
   hand-placed pixels. Ask for "railroad car" and negate bus/truck/automobile, or every carriage comes
   back as a bus. The light mask is found, not drawn: car windows are the pixels clearly darker than
-  the coachwork along the window band.
+  the coachwork, in the one band row that has most of them (all dark pixels in the band also lit a
+  seam above the windows).
 - **The railway runs along the shore**, on an embankment at the waterline in front of the village.
   On the mountains it never sat in the picture: straight across the range it read as a ruler, and
   winding through tunnels and over a viaduct it still looked pasted on. The village stands on the

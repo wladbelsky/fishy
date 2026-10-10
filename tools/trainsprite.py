@@ -92,7 +92,11 @@ def main():
     lum = (ca[..., 0] * 3 + ca[..., 1] * 6 + ca[..., 2]) // 10
     band = [y for y in range(car.height) if 1 < y < car.height // 2 + 1]
     body = np.median([lum[y, x] for y in band for x in range(car.width) if ca[y, x, 3]])
-    windows = [(x, y) for y in band for x in range(2, car.width - 2) if ca[y, x, 3] and lum[y, x] < body * 0.82]
+    dark = {y: [x for x in range(1, car.width - 1) if ca[y, x, 3] and lum[y, x] < body * 0.82] for y in band}
+    # one row of windows: the band row with the most dark pixels. Taking every dark pixel in the band
+    # also lit a seam in the coachwork above them, a pair of stray lights over the windows
+    wy = max(dark, key=lambda y: len(dark[y]))
+    windows = [(x, wy) for x in dark[wy]]
 
     x = 0
     for _ in range(CARS):
