@@ -124,12 +124,28 @@ function answerBeats() {
     CATCH.onBeat(b.strength);
     if (b.band === 'high' || b.strength < 0.15) continue;
     if (b.band === 'mid' && FISHER.floatPos) {
-      WATER.splash(FISHER.floatPos.x + rand(-6, 6), FISHER.floatPos.y - 2, b.strength * 0.8);
+      const x = FISHER.floatPos.x + rand(-6, 6), y = FISHER.floatPos.y - 2;
+      WATER.splash(x, y, b.strength * 0.8);
+      FX.splash(x, y, b.strength * 0.5);
     } else {
       const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
-      WATER.splash(rand(-W * 0.45, W * 0.45), rand(-H * 0.46, horizonY - 6), b.strength);
+      const x = rand(-W * 0.45, W * 0.45), y = rand(-H * 0.46, horizonY - 6);
+      WATER.splash(x, y, b.strength);
+      FX.splash(x, y, b.strength * 0.7);
     }
   }
+}
+
+/* The bite's own splashes: the strike, and the fish coming out of the water. */
+let _lastCatchState = 'idle';
+function catchSplashes() {
+  const st = CATCH.state;
+  if (st !== _lastCatchState && FISHER.floatPos) {
+    const { x, y } = FISHER.floatPos;
+    if (st === 'hooked') { WATER.splash(x, y, 0.7); FX.splash(x, y, 0.6); }
+    if (st === 'show') { WATER.splash(x, y, 1.0); FX.splash(x, y, 1.0); }
+  }
+  _lastCatchState = st;
 }
 
 function step(dt) {
@@ -151,6 +167,7 @@ function step(dt) {
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
   CATCH.update(dt, clamp(SKYB.night, 0, 1));
+  catchSplashes();
   answerBeats();
   RENDER.setGrade(PAL, clamp(SKYB.night, 0, 1));
 }

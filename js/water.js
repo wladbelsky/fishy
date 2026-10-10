@@ -19,6 +19,9 @@ uniform vec2 uGlint;          // the lit body's uv; glitter rides a column under
 uniform float uHorizon, uTime, uSwell, uGlintK, uReflect, uNight, uAspect;
 /* splash rings: xy = centre in uv, z = age in seconds (negative = slot unused), w = strength */
 uniform vec4 uRings[RING_N];
+/* fish under the surface: xy = centre in uv, z = heading, w = length in uv-y units (0 = none) */
+uniform vec4 uFish[FISH_N];
+uniform float uFishK;
 varying vec2 vUv;
 
 void main() {
@@ -47,6 +50,19 @@ void main() {
   vec3 body = mix(uWater, uDeep, near);
   float k = uReflect * (0.70 - 0.40 * near);        // never a full mirror, and fades as the angle opens
   vec3 col = mix(body, refl * 0.80 + body * 0.20, k);
+
+  // fish under the surface: dark elongated shapes, two flat steps (body, then a darker core), tested
+  // on the pixel grid so they move in whole pixels like everything else
+  vec2 pu = (floor(vUv / uTexel) + 0.5) * uTexel;
+  for (int i = 0; i < FISH_N; i++) {
+    float len = uFish[i].w;
+    if (len <= 0.0) continue;
+    vec2 dv = (pu - uFish[i].xy) * vec2(uAspect, 1.0);
+    float c = cos(uFish[i].z), s = sin(uFish[i].z);
+    vec2 q = vec2(c * dv.x + s * dv.y, -s * dv.x + c * dv.y);
+    float e = (q.x * q.x) / (len * len) + (q.y * q.y) / (len * len * 0.09);
+    if (e < 1.0) col *= 1.0 - uFishK * (e < 0.35 ? 0.46 : 0.26);
+  }
 
   // crests catch the light
   float crest = smoothstep(0.75, 1.0, wave) * (0.05 + 0.10 * near);
@@ -79,6 +95,7 @@ void main() {
 /* A fixed pool: rings are overwritten oldest-first, so a dense track cannot grow the uniform
  * array or the per-fragment loop. */
 const RING_N = 4;
+const FISH_N = 4;
 
 const WATER = {
   mesh: null, uni: null, _ring: 0,
@@ -93,10 +110,17 @@ const WATER = {
       uGlintK: { value: 0.5 }, uReflect: { value: 1 }, uNight: { value: 0 },
       uAspect: { value: 16 / 9 },
       uRings: { value: Array.from({ length: RING_N }, () => new THREE.Vector4(0, 0, -1, 0)) },
+      uFish: { value: Array.from({ length: FISH_N }, () => new THREE.Vector4(0, 0, 0, 0)) },
+      uFishK: { value: 1 },
     };
+    // fish swim in render-target pixels; the shader gets them as uv. Fish 0 is the one that takes
+    // the bait: it drifts to the float as a bite builds, thrashes under it while hooked, and is gone
+    // (it is in the chest) until it respawns.
+    this.fish = Array.from({ length: FISH_N }, (_, i) => ({ x: 0, y: 0, h: Math.random() * 6.28, turn: 0,
+                                                             away: 0, born: false }));
     const m = new THREE.ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: '#define RING_N ' + RING_N + '\n' + WATER_FRAG,
+      fragmentShader: '#define RING_N ' + RING_N + '\n#define FISH_N ' + FISH_N + '\n' + WATER_FRAG,
       uniforms: this.uni, depthWrite: false, depthTest: false,
     });
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
@@ -113,6 +137,51 @@ const WATER = {
     r.set(0.5 + x / RENDER.W, 0.5 + y / RENDER.H, 0, clamp(strength, 0, 1));
   },
 
+  /* Fish under the surface wander on their own; the mids make them livelier (CLAUDE.md: mid ->
+   * fish movement). They keep to the open water and turn back from its edges. */
+  _swim(dt, rodLife, night) {
+    const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
+    const x0 = -W / 2 + 12, x1 = W / 2 - 12, y0 = -H / 2 + 10, y1 = horizonY - 10;
+    const fp = FISHER.floatPos, st = CATCH.state;
+    this.fish.forEach((f, i) => {
+      if (!f.born) {
+        f.x = rand(x0, x1); f.y = rand(y0, y1 - 20); f.born = true;
+      }
+      if (f.away > 0) { f.away -= dt; if (f.away <= 0) { f.x = Math.random() < 0.5 ? x0 : x1; f.y = rand(y0, y1 - 20); } return; }
+      let speed = (4 + 5 * rodLife) * (i === 0 ? 1 : 0.8 + 0.1 * i);
+      let tx = null, ty = null;
+      if (i === 0 && fp && (st === 'nibble' || st === 'hooked' || (st === 'idle' && CATCH.charge > 8))) {
+        tx = fp.x - 4; ty = fp.y - 5;                      // drawn to the bait, just under the float
+        speed *= 1.8;
+        if (st === 'hooked') { speed = 22; tx += Math.sin(T * 13) * 5; ty += Math.cos(T * 9) * 2; }
+      }
+      // steer: towards the bait if there is one, away from the edges, otherwise a slow random walk
+      let want = f.h;
+      if (tx !== null) want = Math.atan2(ty - f.y, tx - f.x);
+      else {
+        f.turn += (Math.random() - 0.5) * dt * 2.2;
+        f.turn = clamp(f.turn, -0.8, 0.8);
+        want = f.h + f.turn * dt * 4;
+        if (f.x < x0 + 8) want = 0; else if (f.x > x1 - 8) want = Math.PI;
+        if (f.y < y0 + 6) want = Math.PI / 2; else if (f.y > y1 - 6) want = -Math.PI / 2;
+      }
+      let dh = ((want - f.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      f.h += clamp(dh, -2.5 * dt, 2.5 * dt);
+      const near = tx !== null && Math.hypot(tx - f.x, ty - f.y) < 3;
+      if (!near || st === 'hooked') { f.x += Math.cos(f.h) * speed * dt; f.y += Math.sin(f.h) * speed * dt; }
+      f.x = clamp(f.x, x0, x1); f.y = clamp(f.y, y0, y1);
+    });
+    if (st === 'show' && this.fish[0].away <= 0) this.fish[0].away = 20 + Math.random() * 20;   // landed
+    const u = this.uni.uFish.value;
+    this.fish.forEach((f, i) => {
+      // a fish deeper towards the horizon is smaller; at night they are barely there
+      const depth = clamp((horizonY - f.y) / (horizonY + H / 2), 0, 1);
+      const len = f.away > 0 ? 0 : (8 + 10 * depth) / H;
+      u[i].set(0.5 + Math.round(f.x) / W, 0.5 + Math.round(f.y) / H, f.h, len);
+    });
+    this.uni.uFishK.value = 1 - 0.75 * night;
+  },
+
   /* swell: never below WORLD.FLOOR.swell, so the lake is alive in silence. */
   update(t, dt, pal, sk, swell) {
     const u = this.uni;
@@ -125,6 +194,7 @@ const WATER = {
     u.uDeep.value.copy(pal.water).multiplyScalar(0.62);
     u.uNight.value = sk.night;
     u.uReflect.value = CFG.reflections ? 1 : 0;
+    this._swim(dt, WORLD.rodLife, sk.night);
     // the glitter follows whichever body is lit, and dies when neither is up
     const lit = sk.sun.vis >= sk.moon.vis ? sk.sun : sk.moon;
     const vis = Math.max(sk.sun.vis, sk.moon.vis);

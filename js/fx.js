@@ -91,15 +91,29 @@ class Pool {
 }
 
 const FX = {
-  flies: null, glints: null,
+  flies: null, glints: null, drops: null,
+  GRAV: 95,                           // px/s^2: droplets arc up and fall back into the lake
   _flyAcc: 0, _glintAcc: 0,
   _col: null,
 
   init(fgScene) {
     this.flies = new Pool(70, fgScene, 70);
     this.glints = new Pool(48, fgScene, 46);
+    this.drops = new Pool(64, fgScene, 48);
+    this._dropCol = new THREE.Color();
     this._col = new THREE.Color();
     return this;
+  },
+
+  /* Water thrown up by a splash. Each droplet lives exactly as long as its arc takes to come back
+   * down to where it left, so it vanishes as it meets the surface instead of falling through it. */
+  splash(x, y, strength) {
+    const n = 3 + Math.round(clamp(strength, 0, 1) * 8);
+    for (let i = 0; i < n; i++) {
+      const vy = rand(16, 34) * (0.6 + strength * 0.6), vx = rand(-16, 16);
+      const big = strength > 0.6 && Math.random() < 0.35 ? 2 : 1;   // a hard splash throws some fat drops
+      this.drops.spawn(x + rand(-2, 2), y + 1, vx, vy, 2 * vy / this.GRAV, big, big);
+    }
   },
 
   /* night: 0..1 from skyBodies(). */
@@ -134,6 +148,14 @@ const FX = {
     this._col.copy(sk.sun.vis >= sk.moon.vis ? pal.sun : MOON_COLOR);
     this.glints.update(dt, (i, u) => {
       this.glints.setTint(i, this._col, Math.sin(u * Math.PI) * 0.75);
+    });
+
+    // droplets: lit like the surface they came from, a little brighter
+    this._dropCol.copy(pal.water).lerp(WHITE, 0.55).lerp(this._col, 0.2);
+    const g = this.GRAV * dt;
+    this.drops.update(dt, i => {
+      this.drops.vy[i] -= g;
+      this.drops.setTint(i, this._dropCol, 0.85);
     });
   },
 };

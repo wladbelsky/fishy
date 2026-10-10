@@ -62,7 +62,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
-| `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline | **done** |
+| `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline, splash rings, fish shadows | **done** |
 | `js/fisher.js` | boat sitting in the water, the man in four poses by bite state, bending rod, line, float, the hung catch | **done** |
 | `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
 | `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
@@ -70,7 +70,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `project.json` | WE manifest + 17 user properties | **done** |
 | `js/audio.js` | `AudioAnalyzer` — copied verbatim from music-engine; `DemoSource` + `WebAudioSource` | **done** |
 | `js/world.js` | audio → `swell`/`rodLife`/`sparkle`/`energy` with non-zero idle floors, tagged beats | **done** |
-| `js/fx.js` | `Pool` of instanced quads; fireflies and water glints | **done** |
+| `js/fx.js` | `Pool` of instanced quads; fireflies, water glints, splash droplets | **done** |
 | `js/catch.js` | 50 species from `assets/fish.json`, bite state machine, log persistence | **done** |
 | `js/ui.js` | paged catch-log panel; works inside WE too, unlike `settings.js` | **done** |
 | `tools/sdgen.py` | SD asset pipeline: recipe → txt2img → pixel pass → `assets/` | **done** |
@@ -239,6 +239,10 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - **A village or small settlement in the hills**, with lit windows at night.
 - **Splash rings**: at 1x they look odd, and they cut out abruptly at full diameter instead of fading.
 - **Catch log order**: caught species first, uncaught after.
+- **Chest opens on hover** so it reads as clickable (WE forwards mouse movement, not just clicks).
+- **Mouse parallax**: layers shift with the cursor. What exists now (`CAM` in `main.js`, the "Camera
+  drift / parallax" property) is only a slow automatic drift — ~90 s period, ~9 px at the nearest
+  layer, under a pixel on the far shore — which is why it looks like it does nothing in a browser.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;
