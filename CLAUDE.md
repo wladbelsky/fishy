@@ -63,7 +63,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
 | `js/village.js` | procedural alpine village on a meadow above the railway: three rows of houses, firs, an onion-domed church, three windmills; windows light up one by one at dusk and thin out after midnight | **done** |
-| `js/train.js` | procedural lakeside railway: an embankment at the waterline, a steam train every few minutes, lit windows, steam pool | **done** |
+| `js/train.js` | lakeside railway: an embankment at the waterline, the SD train every few minutes in its own band, lit windows, steam pool | **done** |
+| `tools/trainsprite.py` | composes `assets/sprites/train.png` + `train_lamps.png` + `train.json` from two SD pictures (engine, car): cut, shrink, couple, find the windows | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline, splash rings, fish shadows | **done** |
@@ -179,6 +180,12 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   the form, materials vary, houses stand in three rows up a meadow with trees between, and the
   meadow is what grounds it against the forest. A house painted over another clears the lamps under
   it, or back-row windows shone through front walls at night.
+- **The train is an SD sprite after all.** It was drawn in code on the theory that SD at this size is
+  mush — true at 7 px, but an engine and a car generated *apart* (SD cannot draw a 9:1 train in one
+  picture), cut free of the rails and steam it adds, and shrunk to 10 and 8 px read better than the
+  hand-placed pixels. Ask for "railroad car" and negate bus/truck/automobile, or every carriage comes
+  back as a bus. The light mask is found, not drawn: car windows are the pixels clearly darker than
+  the coachwork along the window band.
 - **The railway runs along the shore**, on an embankment at the waterline in front of the village.
   On the mountains it never sat in the picture: straight across the range it read as a ruler, and
   winding through tunnels and over a viaduct it still looked pasted on. The village stands on the

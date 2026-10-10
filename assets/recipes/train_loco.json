@@ -1,0 +1,34 @@
+{
+  "lora": {
+    "pixel-art-style-illustrious-by-skormino": 0.8
+  },
+  "steps": 26,
+  "cfg": 5.0,
+  "sampler": "Euler a",
+  "scheduler": "normal",
+  "negative": "people, human, character, 1girl, 1boy, animal, scenery, landscape, station, platform, building, smoke, steam cloud, sky, clouds, multiple trains, front view, perspective, text, watermark, blurry, photorealistic, 3d render, frame, border, shadow",
+  "pixel": {
+    "height": 9,
+    "colors": 12,
+    "alpha": "key",
+    "tol": 105,
+    "trim": true
+  },
+  "id": "train_loco",
+  "width": 1216,
+  "height": 640,
+  "seeds": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+  ],
+  "prompt": "no humans, simple background, white background, steam locomotive, black locomotive, tender, vintage train, from side, side view, full body, centered, pixel art, flat colors, limited palette",
+  "out": "assets/sprites/train.png",
+  "picked": 12,
+  "note": "composed with the other half of the train by tools/trainsprite.py (cut, shrink, couple, light mask)"
+}

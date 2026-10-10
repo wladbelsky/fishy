@@ -2,9 +2,11 @@
 /* A lakeside railway on the far shore: a steam train with passenger cars runs along the water's edge
  * every few minutes, in either direction, and its windows are lit after dark.
  *
- * Drawn in code like the village, and for the same reason: at this distance a carriage is a dozen
- * pixels, where a generated sprite would downsample to mush. It lives in pass A at the far shore's
- * depth, so it shares its parallax and haze, and the lake reflects it — lit windows included — for free.
+ * The train itself is a Stable Diffusion sprite (tools/trainsprite.py): it was drawn in code at first,
+ * on the theory that a generated sprite this small turns to mush — at 7 px it does, but an engine and
+ * a car generated apart and shrunk to 8-10 px read better than the hand-placed pixels did. The track
+ * and the steam are still drawn here. It moves at the far shore's depth, so it shares its parallax
+ * and haze, and the lake reflects it — lit windows included.
  *
  * The line runs on a stone embankment right at the waterline, in front of the village, and leaves the
  * frame at both edges, so the train simply rolls in and out. It used to wind along the mountainside
@@ -12,68 +14,30 @@
  *
  * Steam is a fixed pool of puffs left where they were blown, so they trail behind the engine. */
 
-const TRAIN_W = 65, TRAIN_H = 7;
+const TRAIN_W = TRAIN_DATA.w, TRAIN_H = TRAIN_DATA.h;
 const PUFF_N = 14;
 
 const TRAIN = {
   depth: 0.06,                    // the far shore's depth (LAYER_DEFS), so they move together
   speed: 10,                      // px/s: slow, it is far away
-  body: null, lights: null, track: null, puffs: [],
+  body: null, lights: null, track: null, puffs: [], tex: {},
+  // the chimney, behind the nose and above the rail (the sprite faces right)
+  chimney: TRAIN_DATA.w - TRAIN_DATA.chimney[0], stackTop: TRAIN_DATA.h - TRAIN_DATA.chimney[1],
   uni: null, lUni: null, tUni: null,
   x: 0, dir: 1, running: false, wait: 0, _puffAcc: 0,
 
-  _rng(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; },
-
-  /* Facing right: three cars, tender, engine. Returns [sprite, light mask]. */
-  _draw() {
-    const r = this._rng(777), W = TRAIN_W, H = TRAIN_H;
-    const cv = document.createElement('canvas'), lv = document.createElement('canvas');
-    cv.width = lv.width = W; cv.height = lv.height = H;
-    const g = cv.getContext('2d'), img = g.createImageData(W, H), d = img.data;
-    const lg = lv.getContext('2d'), lim = lg.createImageData(W, H), ld = lim.data;
-    const put = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; d.set([c >> 16 & 255, c >> 8 & 255, c & 255, 255], (y * W + x) * 4); };
-    // R: darkness needed to light; G above 1 = never goes out (a train runs lit all night)
-    const lamp = (x, y, on) => ld.set([Math.round(on * 255), 255, 0, 255], (y * W + x) * 4);
-    const IRON = 0x2a2a2e, IRON2 = 0x3c3c42, TRIM = 0x8a3326, WHEEL = 0x1c1c1f, GLASS = 0x4a4c56,
-          ROOF = 0x3a3634, CARS = [0x6b3530, 0x2f5a42, 0x6b3530];
-
-    // three cars from the back, a one-pixel coupler between everything
-    let x = 0;
-    for (let c = 0; c < 3; c++) {
-      const w = 13, col = CARS[c];
-      for (let xx = x + 1; xx < x + w - 1; xx++) put(xx, 1, ROOF);         // roof, rounded ends
-      for (let yy = 2; yy <= 4; yy++) for (let xx = x; xx < x + w; xx++) put(xx, yy, col);
-      for (let xx = x + 2; xx < x + w - 2; xx += 2) { put(xx, 3, GLASS); lamp(xx, 3, 0.15 + r() * 0.45); }
-      for (let xx = x; xx < x + w; xx++) put(xx, 5, IRON);                 // underframe
-      for (const wx of [x + 2, x + 3, x + w - 4, x + w - 3]) put(wx, 6, WHEEL);  // two bogies
-      put(x + w, 4, IRON);                                                // coupler
-      x += w + 1;
-    }
-    // tender: coal heaped on top
-    for (let yy = 2; yy <= 5; yy++) for (let xx = x; xx < x + 7; xx++) put(xx, yy, yy === 5 ? IRON : IRON2);
-    for (let xx = x + 1; xx < x + 6; xx++) put(xx, 1, 0x1a1a1c);
-    put(x + 1, 6, WHEEL); put(x + 5, 6, WHEEL);
-    put(x + 7, 4, IRON);
-    x += 8;
-    // engine: cab at the back, boiler, chimney and dome, headlamp at the front
-    const e = x;
-    for (let yy = 0; yy <= 5; yy++) for (let xx = e; xx < e + 5; xx++) put(xx, yy, yy === 0 ? ROOF : IRON2);
-    put(e + 2, 2, GLASS); lamp(e + 2, 2, 0.25);                          // the driver's lamp
-    for (let yy = 2; yy <= 5; yy++) for (let xx = e + 5; xx < e + 14; xx++) put(xx, yy, IRON);
-    for (let xx = e + 5; xx < e + 14; xx++) put(xx, 5, TRIM);            // red running board
-    put(e + 8, 1, IRON); put(e + 12, 1, IRON); put(e + 12, 0, IRON);      // dome, chimney
-    put(e + 13, 0, IRON);
-    put(e + 14, 5, IRON2); put(e + 14, 4, 0xd8cfa0); lamp(e + 14, 4, 0.10);   // headlamp
-    for (const wx of [e + 1, e + 4, e + 7, e + 10, e + 13]) put(wx, 6, WHEEL);
-    g.putImageData(img, 0, 0);
-    lg.putImageData(lim, 0, 0);
-    this.chimney = W - (e + 12.5);       // behind the nose
-    return [cv, lv];
+  /* The sprite and its light mask come from Stable Diffusion via tools/trainsprite.py (an engine and a
+   * car generated apart, cut out and coupled), bundled like every other asset. */
+  load(onDone) {
+    const loader = new THREE.TextureLoader();
+    let left = 2;
+    const done = () => { if (--left === 0 && onDone) onDone(); };
+    for (const [k, url] of [['body', 'assets/sprites/train.png'], ['lamps', 'assets/sprites/train_lamps.png']])
+      loader.load(asset(url), t => { t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; this.tex[k] = t; done(); }, undefined, done);
+    return this;
   },
 
   build(bgScene, trainScene) {
-    const [cv, lv] = this._draw();
-    const tex = c => { const t = new THREE.CanvasTexture(c); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; return t; };
     const lit = () => ({ uTint: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: new THREE.Color(1, 1, 1) },
                          uHazeK: { value: 0.30 }, uAlpha: { value: 1 }, uSat: { value: 0.75 }, uCut: { value: 0 } });
     const solid = uni => new THREE.ShaderMaterial({
@@ -89,9 +53,10 @@ const TRAIN = {
     // drawn at a whole pixel and slid by the rest there, so the train glides instead of stepping a
     // block at a time — at 10 px/s it used to jerk ten times a second. The track and the steam stay in
     // the background, which the train covers anyway: the line runs in front of the village
-    this.uni = Object.assign(lit(), { map: { value: tex(cv) } });
+    if (!this.tex.body) return this;
+    this.uni = Object.assign(lit(), { map: { value: this.tex.body } });
     this.body = add(new THREE.PlaneGeometry(TRAIN_W, TRAIN_H), solid(this.uni), 1, trainScene);
-    this.lUni = { map: { value: tex(lv) }, uNight: { value: 0 }, uLate: { value: 0 }, uK: { value: 0.9 } };
+    this.lUni = { map: { value: this.tex.lamps }, uNight: { value: 0 }, uLate: { value: 0 }, uK: { value: 0.9 } };
     this.lights = add(new THREE.PlaneGeometry(TRAIN_W, TRAIN_H), new THREE.ShaderMaterial({
       vertexShader: LAYER_VERT, fragmentShader: VILLAGE_LIGHT_FRAG, uniforms: this.lUni,
       transparent: true, depthWrite: false, depthTest: false,
@@ -179,7 +144,7 @@ const TRAIN = {
         this._puffAcc = 0;
         if (Math.abs(chx) < this.span) {
           const p = this.puffs.find(q => !q.m.visible) || this.puffs.reduce((a, b) => (a.age / a.life > b.age / b.life ? a : b));
-          p.x = chx; p.y = this.railY + TRAIN_H + 2; p.age = 0; p.life = 2.6 + Math.random() * 1.2;
+          p.x = chx; p.y = this.railY + 1 + this.stackTop + 1; p.age = 0; p.life = 2.6 + Math.random() * 1.2;
           p.drift = (Math.random() - 0.3) * 1.2; p.m.visible = true;
         }
       }

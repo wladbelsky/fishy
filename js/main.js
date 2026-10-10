@@ -92,7 +92,7 @@ function init() {
 
   // the splash covers both loaders; the scene is built only once *both* have finished, or the
   // sprites silently miss their build and never appear
-  let waiting = 3;
+  let waiting = 4;
   const ready = () => {
     if (--waiting) return;
     LAYERS.build(RENDER.bgScene, RENDER.nearScene);
@@ -109,6 +109,7 @@ function init() {
     window.__ready = true;     // tools/snap.py and the harness wait on this, not on a timer
   };
   FISHER.load(ready);
+  TRAIN.load(ready);
   CATCH.load(ready);
   LAYERS.load(p => splash(p * 0.85), ready);
 
