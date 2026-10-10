@@ -275,9 +275,10 @@ written, and getting it wrong looks like a model problem when it is not:
   warmer than the flame because the night grade takes saturation out — a paler one read as grey fog.
 - **Pose changes are carried, not swapped**: the new sprite starts with its neck where the old pose's
   was and eases home over ~0.3 s (`_ease`, `_ox/_oy`); `joint()` includes that offset so the rod and the
-  catch move with the body. The rod's drawn curve chases its target shape (slowly for 0.4 s after a
-  pose change, then fast enough for the fight's shaking), and while the catch is shown it lies along
-  the gunwale instead of vanishing.
+  catch move with the body. The rod's **grip is pinned to his fists** every frame and only its shape
+  relative to the grip eases (slowly for 0.4 s after a pose change, then fast enough for the fight's
+  shaking): when the whole curve chased its target, the butt trailed his hands on every pose change.
+  Laid along the gunwale while the catch is shown, it travels between hands and gunwale in ~0.45 s.
 - A zero-size window makes `RENDER.W` NaN, which used to poison every layout until the next resize
   (an old music-engine trap too). `RENDER.resize()` keeps the last good size instead.
 

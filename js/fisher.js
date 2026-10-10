@@ -448,7 +448,8 @@ const FISHER = {
     // after all the opaque ones, so a transparent rod at 38.9 still landed on top of his arm.
     this.rod = line(14); this.rod.renderOrder = 38.9; this.rod.material.transparent = false;
     this.rod.material.depthWrite = false;
-    this._rodQ = new Float32Array(6);                     // butt, control, tip: the drawn rod
+    this._rodQ = new Float32Array(6);                     // butt, control, tip, relative to the anchor
+    this._anc = new THREE.Vector2(); this._ancFrom = new THREE.Vector2();   // the grip, or the laid butt
     this.line = line(14); this.line.renderOrder = 44; this.line.material.opacity = 0.75;
 
     this.float = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
@@ -479,10 +480,10 @@ const FISHER = {
   _updateRod(t, dt, pal, rodLife) {
     const R = ROD[this.pose];
     const L = POSE_DATA.poses.fight.h * this.k * 1.3;          // ~1.3x his height: a real rod
-    let bx, by, cx, cy, tx, ty;
+    let bx, by, cx, cy, tx, ty, gx = 0, gy = 0;
     if (R) {
       const a = this.joint('r_wri').clone(), b = this.joint('l_wri');
-      const gx = (a.x + b.x) / 2, gy = (a.y + b.y) / 2;
+      gx = (a.x + b.x) / 2; gy = (a.y + b.y) / 2;
       const th = R.ang * Math.PI / 180, dx = Math.cos(th), dy = Math.sin(th);
       let bend = R.bend + 0.04 * Math.sin(t * 1.3) + 0.03 * rodLife * Math.sin(t * 5.1);
       if (CATCH.state === 'nibble') bend += CATCH.floatDip() * 0.30;
@@ -499,27 +500,42 @@ const FISHER = {
       tx = bx + L * 0.98; ty = gun + 3;
       cx = (bx + tx) / 2; cy = (by + ty) / 2 + 0.5;
     }
-    // the drawn rod chases that shape, so changing grip, laying it down and picking it up all move
-    // rather than jump: slowly for the first moments of a new pose (laying it down took two frames at
-    // the fast rate), then fast enough that a fight's shaking still reads
+    // The grip is pinned to his fists every frame; only the rod's shape *relative to the grip* eases.
+    // When the whole curve chased its target, the butt trailed his hands whenever he changed pose —
+    // the body moves in ~0.3 s, the chase took longer — and the rod floated beside him. Between held
+    // and laid down (no fists to pin to) the anchor itself travels, over ~0.45 s.
+    const held = !!R, ax = held ? gx : bx, ay = held ? gy : by;
+    if (this._rodHeld === undefined) { this._rodHeld = held; this._ancT = 9; }
+    if (held !== this._rodHeld) {
+      this._rodHeld = held; this._ancT = 0;
+      this._ancFrom.set(this._anc.x, this._anc.y);
+    }
+    this._ancT += dt;
+    const k = smoothstep(0, 0.45, this._ancT);
+    this._anc.set(lerp(this._ancFrom.x, ax, k), lerp(this._ancFrom.y, ay, k));
+    if (k >= 1) this._ancFrom.set(ax, ay);
+    // the shape: slowly for the first moments of a new pose (laying it down took two frames at the fast
+    // rate), then fast enough that a fight's shaking still reads
     const rate = this._poseT < 0.4 ? 6 : 16;
     const q = this._rodQ, e = this._rodInit ? 1 - Math.exp(-dt * rate) : 1;
     this._rodInit = true;
-    q[0] += (bx - q[0]) * e; q[1] += (by - q[1]) * e; q[2] += (cx - q[2]) * e;
-    q[3] += (cy - q[3]) * e; q[4] += (tx - q[4]) * e; q[5] += (ty - q[5]) * e;
+    q[0] += (bx - ax - q[0]) * e; q[1] += (by - ay - q[1]) * e; q[2] += (cx - ax - q[2]) * e;
+    q[3] += (cy - ay - q[3]) * e; q[4] += (tx - ax - q[4]) * e; q[5] += (ty - ay - q[5]) * e;
+    const ox = this._anc.x, oy = this._anc.y;
+    const p0x = ox + q[0], p0y = oy + q[1], p1x = ox + q[2], p1y = oy + q[3], p2x = ox + q[4], p2y = oy + q[5];
     const pos = this.rod.geometry.attributes.position, n = pos.count - 1;
     for (let i = 0; i <= n; i++) {
       const u = i / n, v = 1 - u;
-      pos.setXYZ(i, v * v * q[0] + 2 * v * u * q[2] + u * u * q[4], v * v * q[1] + 2 * v * u * q[3] + u * u * q[5], 0);
+      pos.setXYZ(i, v * v * p0x + 2 * v * u * p1x + u * u * p2x, v * v * p0y + 2 * v * u * p1y + u * u * p2y, 0);
     }
     pos.needsUpdate = true;
     this.rod.geometry.computeBoundingSphere();
     // laid on the gunwale it must be in front of the hull, or the boat hides it; it only slips behind
     // him once the butt is back in his hands, so it never vanishes into the hull on the way
-    this.rod.renderOrder = R && Math.abs(q[0] - bx) + Math.abs(q[1] - by) < 3 ? 38.9 : 43;
+    this.rod.renderOrder = R && Math.abs(p0x - bx) + Math.abs(p0y - by) < 3 ? 38.9 : 43;
     this.rod.material.color.setHex(0x3a2a1c).lerp(pal.amb, 0.25);
     if (this.pole) this.pole.material.color.copy(this.rod.material.color);
-    this._tip.set(q[4], q[5]);
+    this._tip.set(p2x, p2y);
   },
 
   /* The line hangs from the rod tip to the float in a slack catenary; the float rides the same swell
