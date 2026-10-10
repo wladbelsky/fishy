@@ -62,6 +62,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/render.js` | three-pass pipeline, ortho camera in RT pixel units, grade blit, `RENDER.resize()` | **done** |
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
 | `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
+| `js/village.js` | procedural village on the far shore; windows light up one by one at dusk and thin out after midnight | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline, splash rings, fish shadows | **done** |
@@ -247,7 +248,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
   far hand) and picked up again on `stow`.
 - **Pixel size 180/360**: assets are pixelated for 270 rows only (see "Art direction"); the user chose
   to leave it as is for now.
-- **A village or small settlement in the hills**, with lit windows at night.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;

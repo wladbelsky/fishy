@@ -65,6 +65,7 @@ function relayout() {
   LAYERS.layout();
   FISHER.layout();
   if (CLOUDS.items.length) CLOUDS.layout();
+  VILLAGE.layout();
 }
 
 window.wallpaperPropertyListener = {
@@ -96,6 +97,7 @@ function init() {
     LAYERS.build(RENDER.bgScene, RENDER.fgScene);
     CLOUDS.build(RENDER.cloudScene);
     BIRDS.build(RENDER.bgScene);
+    VILLAGE.build(RENDER.bgScene);
     FISHER.build(RENDER.fgScene);
     UI.init();
     step(0);
@@ -180,6 +182,7 @@ function step(dt) {
   LAYERS.update(CAM.x, CAM.y, PAL, T);
   CLOUDS.update(dt, PAL, SKYB);
   BIRDS.update(dt, PAL, SKYB);
+  VILLAGE.update(PAL, clamp(SKYB.night, 0, 1), hour);
   WATER.update(T, dt, PAL, SKYB, WORLD.swell * (0.88 + 0.3 * WIND.k));   // wind roughens the lake a little
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
