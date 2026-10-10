@@ -212,6 +212,11 @@ written, and getting it wrong looks like a model problem when it is not:
 - The catch hangs from the raised fist **by its head**, which needs `face` per species in
   `fish.json` (which end is the head). It was guessed from the silhouette — the taller end is the
   tail fin — and checked by eye; the guess missed 2 of 42.
+- The **chest** on the forward thwart is drawn in code (`pixTex`, a dozen pixels is too small for an SD
+  sprite) with a separate lid in a pivot at its far hinge. On `stow` the lid opens, the catch is
+  carried over and lowered in behind the chest's front wall, and the lid shuts. The fish has its own
+  shader that clips below the chest floor in world space: lowered past the waterline it otherwise
+  showed in the lake under the boat, where the hull is cut away.
 - A zero-size window makes `RENDER.W` NaN, which used to poison every layout until the next resize
   (an old music-engine trap too). `RENDER.resize()` keeps the last good size instead.
 
@@ -228,8 +233,6 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - **Wind**: a shared wind field driving reed sway, cloud drift and ripples together.
 - **Replace the left bush** with reeds or a similar shoreline plant.
 - **A village or small settlement in the hills**, with lit windows at night.
-- **Stowing the catch**: on `stow` he currently lowers the fish down out of the frame, which reads as
-  throwing it away. It should go into the chest (plan item, see below) or simply vanish.
 - **Splash rings**: at 1x they look odd, and they cut out abruptly at full diameter instead of fading.
 - **Catch log order**: caught species first, uncaught after.
 

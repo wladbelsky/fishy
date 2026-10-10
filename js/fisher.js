@@ -42,6 +42,61 @@ const POSES_ALL = ['sit', 'rise', 'fight', 'show'];
 const ROD = { sit: { ang: 38, bend: 0.08 }, rise: { ang: 46, bend: 0.12 }, fight: { ang: 64, bend: 0.55 } };
 
 const _p = new THREE.Vector2();   // scratch: a joint in group space
+const _w = new THREE.Vector3();   // scratch: a group-space point taken to world space
+
+/* The caught fish's own shader: the layer shader plus a clip below a world-space height. On `stow`
+ * the fish is lowered into the chest; the chest's front wall and the hull hide it, except where it
+ * reached below the waterline — there the hull is cut away and the fish showed in the lake under
+ * the boat. The clip line is the chest's floor. */
+const FISH_VERT = `
+varying vec2 vUv;
+varying float vY;
+void main() {
+  vUv = uv;
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vY = w.y;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const FISH_FRAG = LAYER_FRAG
+  .replace('varying vec2 vUv;', 'varying vec2 vUv;\nvarying float vY;\nuniform float uClipY;')
+  .replace('void main() {', 'void main() {\n  if (vY < uClipY) discard;');
+
+/* A tiny texture painted pixel by pixel: fn(x, y) returns a 0xRRGGBB colour or null for clear.
+ * Used for props too small for SD — at a dozen pixels a generated sprite downsamples to mush. */
+function pixTex(w, h, fn) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = fn(x, y);
+    if (c === null) continue;
+    img.data.set([c >> 16 & 255, c >> 8 & 255, c & 255, 255], (y * w + x) * 4);
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* The tackle chest on the forward thwart: planked body with brass clasp and iron corners, and a
+ * separate lid so it can swing open on its hinge. Texture pixels; the boat's scale applies. */
+const CHEST = { w: 16, body: 8, lid: 3 };
+const _O = 0x2b1b10, _P1 = 0x8b5a33, _P2 = 0x7b4d2b, _SEAM = 0x5c3920, _IRON = 0x8e959c, _BRASS = 0xc8a24a;
+function chestBodyTex() {
+  const { w, body: h } = CHEST;
+  return pixTex(w, h, (x, y) => {
+    if (x === 0 || x === w - 1 || y === h - 1) return _O;
+    if ((x <= 2 || x >= w - 3) && y >= h - 3) return _IRON;          // corner brackets
+    if (y <= 1 && (x === 7 || x === 8)) return _BRASS;               // the clasp
+    if (y === 3) return _SEAM;
+    return y < 4 ? _P1 : _P2;
+  });
+}
+function chestLidTex() {
+  const { w, lid: h } = CHEST;
+  return pixTex(w, h, (x, y) => (y === 0 || x === 0 || x === w - 1) ? _O : y === 1 ? 0xa8703f : _P1);
+}
 
 const FISHER = {
   group: null, parts: null, tex: {}, ready: false,
@@ -111,6 +166,7 @@ const FISHER = {
     this.parts = [this._part('boat', 'boat', 40, 35), this._part('fisher', 'sit', 39, 34)];
     for (const p of this.parts) { this.group.add(p.refl); this.group.add(p.mesh); }
     this._buildTackle();
+    this._buildChest();
     fgScene.add(this.group);
     this.ready = true;
     this.layout();
@@ -136,6 +192,7 @@ const FISHER = {
     b.refl.position.set(0, 2 * this.waterY, 0);         // mirrored about the waterline
     this.footX = Math.round(this.bw * this.standX);
     this._placePose(this.pose);
+    if (this.chest) this._layoutChest();
     const horizonY = (HORIZON_UV - 0.5) * H;
     this.baseY = horizonY - (horizonY + H / 2) * this.dist;
     this.baseX = Math.round(-W * 0.06);
@@ -189,6 +246,42 @@ const FISHER = {
     }, undefined, () => {});
   },
 
+  /* The chest stands behind the hull like the man does (the gunwale hides its foot) but in front
+   * of him; the lid hangs in a pivot at its far hinge, so rotating the pivot swings it open towards
+   * him. The catch is lowered in behind the chest's front wall on `stow`. */
+  _buildChest() {
+    const mk = (tex, order) => {
+      const uni = { map: { value: tex }, uTint: this.parts[0].uni.uTint, uHaze: this.parts[0].uni.uHaze,
+                    uHazeK: { value: 0.04 }, uAlpha: { value: 1 }, uSat: { value: 0.9 }, uCut: { value: 0 } };
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+        vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,
+        transparent: false, depthWrite: false, depthTest: false,
+      }));
+      m.frustumCulled = false;
+      m.renderOrder = order;
+      return m;
+    };
+    this.chest = mk(chestBodyTex(), 39.5);
+    this.lidPivot = new THREE.Group();
+    this.lid = mk(chestLidTex(), 39.5);
+    this.lidPivot.add(this.lid);
+    this.group.add(this.chest);
+    this.group.add(this.lidPivot);
+  },
+
+  _layoutChest() {
+    const k = this.k, w = Math.round(CHEST.w * k), bh = Math.round(CHEST.body * k), lh = Math.round(CHEST.lid * k);
+    // on the forward thwart, just in front of him, where his hands are when he bends to stow
+    const cx = Math.round(this.footX + 26 * k), bottom = this.benchY;
+    this.chest.scale.set(w, bh, 1);
+    this.chest.position.set(cx, bottom + bh / 2, 0);
+    this.chestTop = bottom + bh;
+    this.chestX = cx;
+    this.lidPivot.position.set(cx + w / 2, this.chestTop, 0);     // the hinge, at the far end
+    this.lid.scale.set(w, lh, 1);
+    this.lid.position.set(-w / 2, lh / 2, 0);
+  },
+
   /* Rod, line and float are geometry, not sprites: at this scale they are one or two pixels wide,
    * where a texture would only quantise worse. */
   _buildTackle() {
@@ -210,10 +303,10 @@ const FISHER = {
     this.fishUni = {
       map: { value: null }, uTint: { value: new THREE.Color(1, 1, 1) },
       uHaze: { value: new THREE.Color(1, 1, 1) }, uHazeK: { value: 0 },
-      uAlpha: { value: 1 }, uSat: { value: 0.95 }, uCut: { value: 0 },
+      uAlpha: { value: 1 }, uSat: { value: 0.95 }, uCut: { value: 0 }, uClipY: { value: -1e6 },
     };
     this.fish = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: this.fishUni,
+      vertexShader: FISH_VERT, fragmentShader: FISH_FRAG, uniforms: this.fishUni,
       transparent: false, depthWrite: false, depthTest: false,
     }));
     this.fish.frustumCulled = false;
@@ -302,18 +395,30 @@ const FISHER = {
     this.fish.scale.set(len, thick, 1);
 
     const fist = this.joint('r_wri').clone();
-    let drop = 0, alpha = 1;
-    if (CATCH.state === 'stow') {
-      const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);
-      drop = u * (fist.y - this.benchY);                     // lowered into the boat
-      alpha = 1 - u * 0.9;
-    }
-    const swing = Math.sin(t * 2.6) * 0.14 * (CATCH.state === 'show' ? 1 : 0.4);
     const base = (c.sp.face === 'left' ? -1 : 1) * Math.PI / 2;    // head end up
-    this.fish.rotation.z = base + swing;
-    this.fish.position.set(Math.round(fist.x + Math.sin(swing) * len / 2),
-                           Math.round(fist.y - drop - Math.cos(swing) * len / 2), 0);
-    this.fishUni.uAlpha.value = alpha;
+    if (CATCH.state === 'show') {
+      const swing = Math.sin(t * 2.6) * 0.14;
+      this.fish.rotation.z = base + swing;
+      this.fish.position.set(Math.round(fist.x + Math.sin(swing) * len / 2),
+                             Math.round(fist.y - Math.cos(swing) * len / 2), 0);
+      this.fish.renderOrder = 46;                               // held up in front of him
+      this.fishUni.uClipY.value = -1e6;
+    } else {
+      // stow: carried over to the open chest, then lowered in behind its front wall — the chest and
+      // the hull hide it as it goes. Before the chest existed it was lowered out of the frame, which
+      // read as him throwing the catch away.
+      const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);
+      const over = smoothstep(0, 0.3, u), down = smoothstep(0.3, 0.75, u);
+      const hx = lerp(fist.x, this.chestX, over);
+      const hy = lerp(fist.y, this.chestTop + len, over) - down * (len + 4);
+      this.fish.rotation.z = base;
+      this.fish.position.set(Math.round(hx), Math.round(hy - len / 2), 0);
+      this.fish.renderOrder = 39.45;                            // behind the chest, in front of him
+      _w.set(this.chestX, this.benchY, 0);
+      this.group.localToWorld(_w);
+      this.fishUni.uClipY.value = _w.y;                         // nothing of it below the chest floor
+    }
+    this.fishUni.uAlpha.value = 1;
     this.fishUni.uTint.value.copy(this.parts[0].uni.uTint.value);
     this.fish.visible = true;
   },
@@ -336,6 +441,16 @@ const FISHER = {
     const settle = this._poseT < 0.25 ? Math.round(Math.sin(this._poseT / 0.25 * Math.PI)) : 0;
     f.mesh.position.set(this._cx, this._cy + settle, 0);
     f.refl.position.set(this._cx, 2 * this.waterY - this._cy - settle, 0);
+
+    // the lid: open while the catch goes in, shut again before he sits down
+    if (this.lidPivot) {
+      let open = 0;
+      if (CATCH.state === 'stow') {
+        const u = clamp(CATCH.t / CATCH.T.stow, 0, 1);
+        open = u < 0.2 ? u / 0.2 : u < 0.8 ? 1 : 1 - (u - 0.8) / 0.2;
+      }
+      this.lidPivot.rotation.z = -open * 1.75;               // swings up and back towards him
+    }
 
     this._updateRod(t, pal, rodLife);
     this._updateTackle(t, pal, swell, rodLife);
