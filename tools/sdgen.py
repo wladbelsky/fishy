@@ -180,14 +180,36 @@ def _seeds(mode, w, h):
                + [(1, y) for y in range(1, h, step)] + [(w - 2, y) for y in range(1, h, step)]
 
 
-def pixelate(img, target_h, colors=0, alpha_mode="none", tol=42, keep=None, trim=False):
+def _enclosed(clear):
+    """Transparent pixels not connected to the border: holes inside the subject."""
+    h, w = clear.shape
+    out = clear.copy()
+    stack = [(y, x) for y in range(h) for x in (0, w - 1) if clear[y, x]] + \
+            [(y, x) for x in range(w) for y in (0, h - 1) if clear[y, x]]
+    while stack:
+        y, x = stack.pop()
+        if not out[y, x]:
+            continue
+        out[y, x] = False
+        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= ny < h and 0 <= nx < w and out[ny, nx]:
+                stack.append((ny, nx))
+    return out
+
+
+def pixelate(img, target_h, colors=0, alpha_mode="none", tol=42, keep=None, trim=False, fill_holes=False):
     """Full-res SD output -> honest pixel art at `target_h` rows.
 
     alpha_mode: none | skyline (cut the sky off a scenery band) | key (isolate a subject)
                 | edges (flood from every edge)
                 | top (flood from the top edge, for a genuinely flat backdrop)
     keep: [top, bottom] fractions of the source to keep, e.g. drop the water under a treeline.
-    trim: crop to the alpha bounding box (sprites; never bands, whose width must stay framed)."""
+    trim: crop to the alpha bounding box (sprites; never bands, whose width must stay framed).
+    fill_holes: after the cut, close every transparent region the subject encloses, with the source's
+      own colour there. The global key cuts anything backdrop-coloured — and a white backdrop is the
+      colour of a fish's belly, a clock's dial: 45 of 50 fish sprites came out with see-through
+      bellies. Off for subjects with real holes (a net, a key's ring)."""
+    src = img.convert("RGB")
     cut = alpha_mode in ("top", "edges", "skyline", "key")
     if alpha_mode == "key":
         img = _key_alpha(img, thresh=tol)
@@ -197,12 +219,18 @@ def pixelate(img, target_h, colors=0, alpha_mode="none", tol=42, keep=None, trim
         img = _flood_alpha(img, _seeds(alpha_mode, img.width, img.height), thresh=tol)
     if keep:
         img = img.crop((0, int(img.height * keep[0]), img.width, int(img.height * keep[1])))
+        src = src.crop((0, int(src.height * keep[0]), src.width, int(src.height * keep[1])))
     img = img.convert("RGBA")
     w = max(1, round(img.width * target_h / img.height))
     small = img.resize((w, target_h), Image.BOX)          # area average = clean downscale
     arr = np.asarray(small).copy()
     if cut:
         arr[..., 3] = np.where(arr[..., 3] >= 128, 255, 0)  # pixel art wants hard alpha
+        if fill_holes:
+            holes = _enclosed(arr[..., 3] == 0)
+            plain = np.asarray(src.resize((w, target_h), Image.BOX))
+            arr[holes, :3] = plain[holes]
+            arr[holes, 3] = 255
     if colors:
         rgb = Image.fromarray(arr[..., :3], "RGB")
         q = rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
@@ -238,7 +266,8 @@ def variants(r):
     for seed in r.get("seeds", DEFAULTS["seeds"]):
         raw, cached = txt2img(payload(r, seed))
         out.append((seed, raw, pixelate(raw, px.get("height", 180), px.get("colors", 0),
-                                        px.get("alpha", "none"), px.get("tol", 42), px.get("keep"), px.get("trim"))))
+                                        px.get("alpha", "none"), px.get("tol", 42), px.get("keep"), px.get("trim"),
+                                        px.get("fill_holes", False))))
     return out
 
 

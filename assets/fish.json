@@ -509,7 +509,8 @@
    "neg": "lizard, reptile, dinosaur, skeleton with legs, standing",
    "seed": 2001,
    "face": "left",
-   "glow": "b8ffcf"
+   "glow": "b8ffcf",
+   "holes": true
   },
   {
    "id": "dragonloach",
@@ -638,7 +639,8 @@
    "night": 0.0,
    "subject": "a crumpled bundle of dark green fishing net, knotted rope mesh, an orange float tangled in it",
    "neg": "spider web, cobweb, spider",
-   "seed": 2005
+   "seed": 2005,
+   "holes": true
   },
   {
    "id": "horseshoe",
@@ -651,7 +653,8 @@
    "night": 0.0,
    "subject": "a rusty iron horseshoe with nail holes, u shape, flaking orange rust",
    "neg": "horse, animal, hoof, magnet",
-   "seed": 2005
+   "seed": 2005,
+   "holes": true
   },
   {
    "id": "key",
@@ -663,7 +666,8 @@
    ],
    "night": 0.2,
    "subject": "a large ornate rusted iron key",
-   "seed": 2003
+   "seed": 2003,
+   "holes": true
   }
  ]
 }

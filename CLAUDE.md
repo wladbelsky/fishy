@@ -234,6 +234,12 @@ written, and getting it wrong looks like a model problem when it is not:
   full run needed four redos: pike (legs, then a crocodile from "long flat jaws"), the bone fish
   (lizard skeletons), the net (too faint to read) and the tyre — which came back as a yellow car
   every time, then as snakes and mud, and was replaced by a horseshoe.
+- **The colour key cuts bellies.** The backdrop is white, and so is a fish's belly or a clock's dial:
+  the global key made 45 of 50 sprites see-through in places, up to 40 % of the body. The pixel pass
+  now closes every hole the subject encloses with the source's own colour (`fill_holes`), and a
+  species whose holes are real — the net, the key's ring, the horseshoe's nail holes, the bone
+  fish's ribs — sets `"holes": true` in `fish.json`. All sprites rebuild from the SD cache with
+  `tools/genfish.py --pick` and the recorded seeds, without a single new generation.
 - **Species ids are permanent once a build ships.** The tyre swap was only safe because no
   collection existed yet; after that, rename `name`, never `id`.
 - The caught sprite starts loading on `hooked` (~3 s before it surfaces), and is held out in front

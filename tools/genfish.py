@@ -38,7 +38,7 @@ NEGATIVE = ("legs, paws, claws, feet, arms, hands, limbs, standing, walking, qua
             "blurry, photorealistic, 3d render, frame, border")
 
 LORA = {"pixel-art-style-illustrious-by-skormino": 0.8}
-PX = {"height": 72, "colors": 14, "alpha": "key", "tol": 105, "trim": True}
+PX = {"height": 72, "colors": 14, "alpha": "key", "tol": 105, "trim": True, "fill_holes": True}
 
 
 JUNK_TEMPLATE = ("no humans, simple background, white background, solid background, {subject}, "
@@ -60,7 +60,8 @@ def recipe(sp, seeds):
         "width": 1024, "height": 768, "steps": 26, "cfg": 5.0,
         "sampler": "Euler a", "scheduler": "normal",
         "seeds": seeds,
-        "pixel": dict(PX),
+        # a species with real holes (net, key ring, horseshoe nail holes) keeps them: "holes": true
+        "pixel": dict(PX, fill_holes=not sp.get("holes")),
         "out": f"assets/fish/{sp['id']}.png",
     }
 
@@ -82,7 +83,7 @@ def main():
             r = recipe(sp, [seed])
             raw, _ = sdgen.txt2img(sdgen.payload(r, seed))
             px = r["pixel"]
-            img = sdgen.pixelate(raw, px["height"], px["colors"], px["alpha"], px["tol"], None, px["trim"])
+            img = sdgen.pixelate(raw, px["height"], px["colors"], px["alpha"], px["tol"], None, px["trim"], px["fill_holes"])
             img.save(OUT / f"{sid}.png")
             sp["seed"] = seed
             print(f"{sid} s={seed} -> assets/fish/{sid}.png ({img.width}x{img.height})")
