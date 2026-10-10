@@ -338,7 +338,10 @@ const FISHER = {
     };
     // held, the rod is drawn behind him (38.9 < 39): it runs between his hands, so from the side his
     // near fist and body hide the grip. Drawn over him it read as a stick laid across his arm.
-    this.rod = line(14); this.rod.renderOrder = 38.9;
+    // It must be opaque for that order to mean anything: three.js draws every transparent material
+    // after all the opaque ones, so a transparent rod at 38.9 still landed on top of his arm.
+    this.rod = line(14); this.rod.renderOrder = 38.9; this.rod.material.transparent = false;
+    this.rod.material.depthWrite = false;
     this._rodQ = new Float32Array(6);                     // butt, control, tip: the drawn rod
     this.line = line(14); this.line.renderOrder = 44; this.line.material.opacity = 0.75;
 

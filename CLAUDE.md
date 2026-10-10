@@ -242,7 +242,9 @@ written, and getting it wrong looks like a model problem when it is not:
   copy lies on the lake, and the boat, chest and man are tinted towards its colour. Faint by day,
   full at night.
 - The held rod is drawn **behind** him (order 38.9 < 39): it runs between his hands, so from the side
-  his near fist and body hide the grip. Over him it read as a stick laid across his arm. Laid on the
+  his near fist and body hide the grip. Over him it read as a stick laid across his arm. Its material
+  must stay **opaque** — the first fix set the order on a transparent line, which three.js draws after
+  every opaque mesh anyway (see "Rules"), so it still showed through his sleeve. Laid on the
   gunwale it goes back in front of the hull, and returns behind him only once it is in his hands.
 - **Pose changes are carried, not swapped**: the new sprite starts with its neck where the old pose's
   was and eases home over ~0.3 s (`_ease`, `_ox/_oy`); `joint()` includes that offset so the rod and the
