@@ -131,7 +131,7 @@ const FISHER = {
    *   keel   the floor he stands on — *below* the waterline, as a real boat's floor is. With his
    *          feet at the waterline he seemed to stand on top of the gunwale. */
   water: 0.32, bench: 0.56, keel: 0.20, standX: -0.10,
-  pose: 'sit', _poseT: 9, hover: false,
+  pose: 'sit', _poseT: 9, hover: false, _ox: 0, _oy: 0, _ease: new THREE.Vector2(),
   depth: 0.40,                     // parallax depth, like LAYER_DEFS: 0 horizon .. 1 in your lap
 
   load(onDone) {
@@ -220,7 +220,7 @@ const FISHER = {
   /* A pose anchor (texture pixels, from the top-left) -> group space, for the current pose. */
   joint(name, out) {
     const d = POSE_DATA.poses[this.pose], j = d[name], k = this.k;
-    return (out || _p).set(this._cx + (j[0] - d.w / 2) * k, this._cy + (d.h / 2 - j[1]) * k);
+    return (out || _p).set(this._cx + this._ox + (j[0] - d.w / 2) * k, this._cy + this._oy + (d.h / 2 - j[1]) * k);
   },
 
   /* Seated, his hips are on the bench; otherwise his feet are on the floor. Horizontally the ankles
@@ -240,11 +240,18 @@ const FISHER = {
     f.uni.map.value = f.rUni.map.value = this.tex[name];
   },
 
+  /* Sprites cannot be morphed, but the body can be carried: the new pose starts with its neck where
+   * the old one's was and eases to its own place. Getting up then reads as rising, not a swap — and
+   * the legs, briefly lower than the floor, are behind the hull anyway. Replaced a 1 px "settle". */
   _setPose(name) {
     if (name === this.pose) return;
+    const was = this.joint('neck').clone();
     this.pose = name;
     this._poseT = 0;
     this._placePose(name);
+    this._ox = this._oy = 0;
+    const now = this.joint('neck');
+    this._ease.set(was.x - now.x, was.y - now.y);
   },
 
   /* The caught fish is one mesh with a swapped map. Textures are cached by species id and never
@@ -330,6 +337,7 @@ const FISHER = {
       return l;
     };
     this.rod = line(14); this.rod.renderOrder = 43;
+    this._rodQ = new Float32Array(6);                     // butt, control, tip: the drawn rod
     this.line = line(14); this.line.renderOrder = 44; this.line.material.opacity = 0.75;
 
     this.float = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
@@ -357,38 +365,52 @@ const FISHER = {
   /* The rod as a quadratic curve from the butt (just behind the fists) to the tip. Bending pulls the
    * tip down towards the line and a little back, the middle stays put, so the rod bows instead of
    * pivoting; the tip is shortened as it drops so the rod keeps roughly its length. */
-  _updateRod(t, pal, rodLife) {
+  _updateRod(t, dt, pal, rodLife) {
     const R = ROD[this.pose];
-    this.rod.visible = !!R;
-    if (!R) return;
-    const a = this.joint('r_wri').clone(), b = this.joint('l_wri');
-    const gx = (a.x + b.x) / 2, gy = (a.y + b.y) / 2;
     const L = POSE_DATA.poses.fight.h * this.k * 1.3;          // ~1.3x his height: a real rod
-    const th = R.ang * Math.PI / 180, dx = Math.cos(th), dy = Math.sin(th);
-
-    let bend = R.bend + 0.04 * Math.sin(t * 1.3) + 0.03 * rodLife * Math.sin(t * 5.1);
-    if (CATCH.state === 'nibble') bend += CATCH.floatDip() * 0.30;
-    if (CATCH.state === 'hooked') bend += 0.12 * Math.sin(t * 9.0) + 0.08 * Math.sin(t * 14.3);
-    bend = clamp(bend, 0, 0.95);
-
-    const bx = gx - dx * L * 0.18, by = gy - dy * L * 0.18;      // butt, tucked behind the grip
-    const cx = bx + dx * L * 0.55, cy = by + dy * L * 0.55;      // control point: the straight midpoint
-    const tx = bx + dx * L * (1 - 0.18 * bend), ty = by + dy * L - bend * L * 0.55;
+    let bx, by, cx, cy, tx, ty;
+    if (R) {
+      const a = this.joint('r_wri').clone(), b = this.joint('l_wri');
+      const gx = (a.x + b.x) / 2, gy = (a.y + b.y) / 2;
+      const th = R.ang * Math.PI / 180, dx = Math.cos(th), dy = Math.sin(th);
+      let bend = R.bend + 0.04 * Math.sin(t * 1.3) + 0.03 * rodLife * Math.sin(t * 5.1);
+      if (CATCH.state === 'nibble') bend += CATCH.floatDip() * 0.30;
+      if (CATCH.state === 'hooked') bend += 0.12 * Math.sin(t * 9.0) + 0.08 * Math.sin(t * 14.3);
+      bend = clamp(bend, 0, 0.95);
+      bx = gx - dx * L * 0.18; by = gy - dy * L * 0.18;          // butt, tucked behind the grip
+      cx = bx + dx * L * 0.55; cy = by + dy * L * 0.55;          // control point: the straight midpoint
+      tx = bx + dx * L * (1 - 0.18 * bend); ty = by + dy * L - bend * L * 0.55;
+    } else {
+      // showing the catch: the rod is laid along the gunwale, its tip out over the bow; it used to
+      // simply vanish and reappear
+      const gun = -this.bh / 2 + this.bh * 0.66;
+      bx = this.footX - this.bw * 0.20; by = gun + 1;
+      tx = bx + L * 0.98; ty = gun + 3;
+      cx = (bx + tx) / 2; cy = (by + ty) / 2 + 0.5;
+    }
+    // the drawn rod chases that shape, so changing grip, laying it down and picking it up all move
+    // rather than jump: slowly for the first moments of a new pose (laying it down took two frames at
+    // the fast rate), then fast enough that a fight's shaking still reads
+    const rate = this._poseT < 0.4 ? 6 : 16;
+    const q = this._rodQ, e = this._rodInit ? 1 - Math.exp(-dt * rate) : 1;
+    this._rodInit = true;
+    q[0] += (bx - q[0]) * e; q[1] += (by - q[1]) * e; q[2] += (cx - q[2]) * e;
+    q[3] += (cy - q[3]) * e; q[4] += (tx - q[4]) * e; q[5] += (ty - q[5]) * e;
     const pos = this.rod.geometry.attributes.position, n = pos.count - 1;
     for (let i = 0; i <= n; i++) {
       const u = i / n, v = 1 - u;
-      pos.setXYZ(i, v * v * bx + 2 * v * u * cx + u * u * tx, v * v * by + 2 * v * u * cy + u * u * ty, 0);
+      pos.setXYZ(i, v * v * q[0] + 2 * v * u * q[2] + u * u * q[4], v * v * q[1] + 2 * v * u * q[3] + u * u * q[5], 0);
     }
     pos.needsUpdate = true;
     this.rod.geometry.computeBoundingSphere();
     this.rod.material.color.setHex(0x3a2a1c).lerp(pal.amb, 0.25);
-    this._tip.set(tx, ty);
+    this._tip.set(q[4], q[5]);
   },
 
   /* The line hangs from the rod tip to the float in a slack catenary; the float rides the same swell
    * as the water. While the catch is held up the rod is down and the line and float are reeled in. */
   _updateTackle(t, pal, swell, rodLife) {
-    const holding = !this.rod.visible;
+    const holding = this.pose === 'show';                 // the line is reeled in with the catch
     this.line.visible = this.float.visible = !holding;
     if (holding) return;
     const bw = this.bw, bh = this.bh;
@@ -491,11 +513,13 @@ const FISHER = {
                             Math.round(this.baseY + roll * 1.6 * swell - CAM.y * this.depth * 0.4), 0);
     this.group.rotation.z = roll * 0.016 * swell;
 
-    // the man: a one-pixel settle as a new pose lands, so the swap reads as weight shifting
-    const f = this.parts[1];
-    const settle = this._poseT < 0.25 ? Math.round(Math.sin(this._poseT / 0.25 * Math.PI)) : 0;
-    f.mesh.position.set(this._cx, this._cy + settle, 0);
-    f.refl.position.set(this._cx, 2 * this.waterY - this._cy - settle, 0);
+    // the man, carried from the last pose towards this one's place (see _setPose)
+    const f = this.parts[1], e = 1 - smoothstep(0, 0.28, this._poseT);
+    this._ox = Math.round(this._ease.x * e); this._oy = Math.round(this._ease.y * e);
+    const fx = this._cx + this._ox, fy = this._cy + this._oy, mh = f.mesh.scale.y;
+    f.mesh.position.set(fx, fy, 0);
+    f.refl.position.set(fx, 2 * this.waterY - fy, 0);
+    f.uni.uCut.value = f.rUni.uCut.value = clamp((this.waterY - (fy - mh / 2)) / mh, 0, 1);
 
     // the lid: open while the catch goes in, shut again before he sits down. Otherwise it eases
     // towards ajar while the chest is hovered (a hint that it can be clicked) and stays up while the
@@ -514,7 +538,7 @@ const FISHER = {
       this.lidPivot.rotation.z = -open * 1.75;               // swings up and back towards him
     }
 
-    this._updateRod(t, pal, rodLife);
+    this._updateRod(t, dt, pal, rodLife);
     this._updateTackle(t, pal, swell, rodLife);
     this._updateCatch(t, night || 0);
     if (this.glow) this.glow.m.visible = this.glowWater.m.visible = this._glowK > 0.001;

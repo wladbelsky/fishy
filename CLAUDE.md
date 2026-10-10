@@ -237,15 +237,17 @@ written, and getting it wrong looks like a model problem when it is not:
   radial halo (four flat steps, so a light still reads as pixel art) sits around the fish, a squashed
   copy lies on the lake, and the boat, chest and man are tinted towards its colour. Faint by day,
   full at night.
+- **Pose changes are carried, not swapped**: the new sprite starts with its neck where the old pose's
+  was and eases home over ~0.3 s (`_ease`, `_ox/_oy`); `joint()` includes that offset so the rod and the
+  catch move with the body. The rod's drawn curve chases its target shape (slowly for 0.4 s after a
+  pose change, then fast enough for the fight's shaking), and while the catch is shown it lies along
+  the gunwale instead of vanishing.
 - A zero-size window makes `RENDER.W` NaN, which used to poison every layout until the next resize
   (an old music-engine trap too). `RENDER.resize()` keeps the last good size instead.
 
 ## Backlog
-Agreed with the user and deferred until the original plan is done (2026-10-10).
-- **Pose transitions**: poses swap instantly with a 1 px settle; no in-between frames. Candidates: a
-  `rise` frame on the way down from `fight`, or a short vertical ease between ankle/hip anchors.
-- **The rod during `show`** simply disappears; it should be set down in the boat (or held low in the
-  far hand) and picked up again on `stow`.
+Agreed with the user and deferred until the original plan was done (2026-10-10). Everything else
+that was listed here has been done; what remains:
 - **Pixel size 180/360**: assets are pixelated for 270 rows only (see "Art direction"); the user chose
   to leave it as is for now.
 
@@ -257,11 +259,12 @@ Agreed with the user and deferred until the original plan is done (2026-10-10).
 - The main loop keeps cadence with an FPS limit; simulation runs in capped sub-steps so a stall
   (WE pause, monitor sleep) does not integrate a huge `dt`.
 
-## Soak baseline (2026-10-10)
-Six simulated hours through the whole day cycle with a catch every 40 s (539 catches), splashes every
-1.5 s and birds forced: geometries flat at 26, textures flat at 19. Catching all 50 species twice
-with time to decode adds exactly 50 textures (the fish sprite cache) and nothing on the second
-round. A full frame is 26 draw calls, ~400 triangles. Re-run after adding anything that spawns.
+## Soak baseline (2026-10-10, re-run after the backlog)
+Three simulated hours through the whole day cycle with a catch every 40 s, splashes every 1.5 s,
+the chest hover toggling and the cursor jumping for the parallax: geometries flat at 28, textures
+flat at 22 (26/19 before the village, its lights and the cloud target were added). Catching all 50
+species with time to decode adds exactly 50 textures (the fish sprite cache) and nothing on a second
+round. A full frame is 27 draw calls, ~400 triangles. Re-run after adding anything that spawns.
 
 ## Testing
 See `CLAUDE_ENV.md` for what is actually installed on this machine (npm is broken here; Docker is
