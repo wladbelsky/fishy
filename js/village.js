@@ -95,7 +95,7 @@ const VILLAGE = {
       uHazeK: { value: 0.32 }, uAlpha: { value: 1 }, uSat: { value: 0.7 }, uCut: { value: 0 },
     };
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(cv.width, cv.height), new THREE.ShaderMaterial({
-      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: this.uni,
+      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: layerUniforms(this.uni),
       transparent: false, depthWrite: false, depthTest: false,
     }));
     this.lUni = { map: { value: tex(lv) }, uNight: { value: 0 }, uLate: { value: 0 }, uK: { value: 1 } };

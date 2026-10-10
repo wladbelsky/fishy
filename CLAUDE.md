@@ -107,6 +107,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 - **`ShaderMaterial` ignores `texture.repeat`** (and every other map transform). The reed band's
   "tiling" set `repeat` for months of commits while the shader stretched one clump ~7x across the
   frame. Tiling is the `uRepeat` uniform in `LAYER_FRAG` (0 = unset = no tiling, for its other users).
+- **Every material on `LAYER_FRAG` passes all its uniforms** — build them through `layerUniforms()`.
+  Materials sharing a shader share one GL program, and three.js does not upload a uniform the material
+  leaves out: it keeps the last material's value. The boat once inherited the far shore's `uRepeat`
+  on ultrawide and its stern smeared into a black bar.
 - **Wind** (`WIND` in `world.js`) is the one field for everything that blows: layer `sway` (rows shift
   by whole texels, more towards the top, phase along the columns), cloud speed, a little lake roughness.
 - **Translucent meshes ignore `renderOrder` against opaque ones**: three.js draws every opaque mesh
@@ -237,6 +241,9 @@ written, and getting it wrong looks like a model problem when it is not:
   radial halo (four flat steps, so a light still reads as pixel art) sits around the fish, a squashed
   copy lies on the lake, and the boat, chest and man are tinted towards its colour. Faint by day,
   full at night.
+- The held rod is drawn **behind** him (order 38.9 < 39): it runs between his hands, so from the side
+  his near fist and body hide the grip. Over him it read as a stick laid across his arm. Laid on the
+  gunwale it goes back in front of the hull, and returns behind him only once it is in his hands.
 - **Pose changes are carried, not swapped**: the new sprite starts with its neck where the old pose's
   was and eases home over ~0.3 s (`_ease`, `_ox/_oy`); `joint()` includes that offset so the rod and the
   catch move with the body. The rod's drawn curve chases its target shape (slowly for 0.4 s after a

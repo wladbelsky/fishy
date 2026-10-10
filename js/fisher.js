@@ -161,7 +161,7 @@ const FISHER = {
       uSat: { value: 0.9 }, uCut: { value: 0 },
     };
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,
+      vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: layerUniforms(uni),
       transparent: false, depthWrite: false, depthTest: false,
     }));
     const rUni = {
@@ -280,7 +280,7 @@ const FISHER = {
       const uni = { map: { value: tex }, uTint: this.parts[0].uni.uTint, uHaze: this.parts[0].uni.uHaze,
                     uHazeK: { value: 0.04 }, uAlpha: { value: 1 }, uSat: { value: 0.9 }, uCut: { value: 0 } };
       const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-        vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: uni,
+        vertexShader: LAYER_VERT, fragmentShader: LAYER_FRAG, uniforms: layerUniforms(uni),
         transparent: false, depthWrite: false, depthTest: false,
       }));
       m.frustumCulled = false;
@@ -336,7 +336,9 @@ const FISHER = {
       l.frustumCulled = false;
       return l;
     };
-    this.rod = line(14); this.rod.renderOrder = 43;
+    // held, the rod is drawn behind him (38.9 < 39): it runs between his hands, so from the side his
+    // near fist and body hide the grip. Drawn over him it read as a stick laid across his arm.
+    this.rod = line(14); this.rod.renderOrder = 38.9;
     this._rodQ = new Float32Array(6);                     // butt, control, tip: the drawn rod
     this.line = line(14); this.line.renderOrder = 44; this.line.material.opacity = 0.75;
 
@@ -351,7 +353,7 @@ const FISHER = {
       uAlpha: { value: 1 }, uSat: { value: 0.95 }, uCut: { value: 0 }, uClipY: { value: -1e6 },
     };
     this.fish = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-      vertexShader: FISH_VERT, fragmentShader: FISH_FRAG, uniforms: this.fishUni,
+      vertexShader: FISH_VERT, fragmentShader: FISH_FRAG, uniforms: layerUniforms(this.fishUni),
       transparent: false, depthWrite: false, depthTest: false,
     }));
     this.fish.frustumCulled = false;
@@ -403,6 +405,9 @@ const FISHER = {
     }
     pos.needsUpdate = true;
     this.rod.geometry.computeBoundingSphere();
+    // laid on the gunwale it must be in front of the hull, or the boat hides it; it only slips behind
+    // him once the butt is back in his hands, so it never vanishes into the hull on the way
+    this.rod.renderOrder = R && Math.abs(q[0] - bx) + Math.abs(q[1] - by) < 3 ? 38.9 : 43;
     this.rod.material.color.setHex(0x3a2a1c).lerp(pal.amb, 0.25);
     this._tip.set(q[4], q[5]);
   },

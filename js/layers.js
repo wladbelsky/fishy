@@ -24,7 +24,8 @@ void main() {
   if (vUv.y < uCut) discard;       // below the waterline: a floating sprite sits *in* the lake
   // other users of this shader (boat, man, chest, catch) never set uRepeat; an unset uniform is 0,
   // which would sample a single column — treat it as no tiling
-  float u = vUv.x * (uRepeat.x > 0.0 ? uRepeat.x : 1.0);
+  // centred, so a layer widened past its texture (maxH) grows evenly at both edges
+  float u = (vUv.x - 0.5) * (uRepeat.x > 0.0 ? uRepeat.x : 1.0) + 0.5;
   if (uSway > 0.0) {
     // wind: each row shifts by whole texels, more towards the top, so the base stays planted and the
     // grid never smears; the phase runs along the columns so stalks move as a wave, not in unison
@@ -44,12 +45,25 @@ void main() {
   gl_FragColor = vec4(col, uAlpha);
 }`;
 
+/* Every material on LAYER_FRAG must pass *all* its uniforms. They share one GL program, and three.js
+ * does not upload a uniform the material leaves out — it keeps whatever the last material set. The
+ * boat, man and chest once left out uRepeat and inherited the far shore's mirrored widening on
+ * ultrawide: the hull's stern smeared into a black bar. Fills in the neutral values for the rest. */
+function layerUniforms(u) {
+  if (!u.uRepeat) u.uRepeat = { value: new THREE.Vector2(1, 1) };
+  if (!u.uSway) u.uSway = { value: 0 };
+  if (!u.uTexW) u.uTexW = { value: 1 };
+  if (!u.uTime) u.uTime = { value: 0 };
+  return u;
+}
+
 const LAYER_VERT = `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 /* fit: how the layer is sized and anchored.
- *   coverW   width spans the frame (times `over`, to leave room to slide)
+ *   coverW   width spans the frame (times `over`, to leave room to slide); `maxH` caps the height as
+ *            a fraction of the frame, and the width left over is the texture mirrored at the edges
  *   h        fraction of frame height, width follows the texture's aspect
  * anchor: where its bottom edge sits — 'horizon' or 'bottom'.
  * x: 'center' | 'left' | 'right'. An edge layer is placed so that most of it hangs off the frame
@@ -63,9 +77,11 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
  *    should fall towards silhouette while the water stays bright — without this the near layers
  *    read as cut-outs pasted over a darker scene. */
 const LAYER_DEFS = [
-  // dy is negative on far_shore so its hard bottom crop ends up under the waterline
+  // dy is negative on far_shore so its hard bottom crop (and a strip of beach) ends up under the
+  // waterline. maxH keeps the peak inside the frame: scaled to the frame width alone it touched the
+  // top at 16:9 and left it entirely on ultrawide; the extra width is the range mirrored at the edges
   { id: 'far_shore',  url: 'assets/layers/far_shore.png',  depth: 0.06, bg: true,
-    fit: 'coverW', over: 1.10, anchor: 'horizon', dy: -16, x: 'center', haze: 0.40 },
+    fit: 'coverW', over: 1.02, maxH: 0.62, anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
   // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
   // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
   // a stand of rushes and cattails composed from several clumps (tools/reedband.py); it replaced a
@@ -132,7 +148,15 @@ const LAYERS = {
       if (!img || !img.width) continue;              // not decoded yet; laid out again on load
       const ar = img.width / img.height;
       let w, h;
-      if (d.fit === 'coverW') { w = W * (d.over || 1); h = w / ar; }
+      if (d.fit === 'coverW') {
+        w = W * (d.over || 1); h = w / ar;
+        if (d.maxH && h > H * d.maxH) {
+          h = H * d.maxH;
+          it.tex.wrapS = THREE.MirroredRepeatWrapping;
+          it.tex.needsUpdate = true;
+        }
+        it.uni.uRepeat.value.set(w / (h * ar), 1);
+      }
       else if (d.fit === 'tile') {
         // 'native': the texture's own height at the 270-row scale, so each tile shows 1:1
         h = d.h === 'native' ? img.height * H / 270 : H * d.h; w = W * (d.over || 1);
