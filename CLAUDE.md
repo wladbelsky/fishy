@@ -59,6 +59,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/core.js` | utils, `asset()` (bundle lookup), `CFG` defaults, day-cycle palettes, `skyBodies()` | **done** |
 | `js/render.js` | three-pass pipeline, ortho camera in RT pixel units, grade blit, `RENDER.resize()` | **done** |
 | `js/sky.js` | procedural sky: gradient, hashed stars, sun and moon discs; `HORIZON_UV` | **done** |
+| `js/clouds.js` | procedural pixel clouds (canvas textures at start-up), drifting pool in pass A | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
 | `js/water.js` | water shader: rtBG reflection, ripples, crests, glitter path, shoreline | **done** |
 | `js/fisher.js` | boat sitting in the water, the man in four poses by bite state, bending rod, line, float, the hung catch | **done** |
@@ -91,6 +92,9 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   texture requests and `fetch()` are refused — the wallpaper once showed only the procedural sky —
   and WebGL refuses cross-origin images even when they do load. data: URIs are not cross-origin.
   (This replaced an `ASSET_V` cache-buster for texture URLs; the bundle's own `?v=N` covers it now.)
+- **Translucent meshes ignore `renderOrder` against opaque ones**: three.js draws every opaque mesh
+  first, then the transparent ones. Background pieces that must sit *behind* an opaque layer (clouds
+  behind the far shore) have to be opaque too — fade them by colour, not alpha.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`). The
   sibling projects never hit this because they draw everything procedurally.
 - **New WE property**: add it to `project.json`, read it in `applyUserProperties` (`main.js`) into `CFG`,
@@ -209,6 +213,24 @@ written, and getting it wrong looks like a model problem when it is not:
   tail fin — and checked by eye; the guess missed 2 of 42.
 - A zero-size window makes `RENDER.W` NaN, which used to poison every layout until the next resize
   (an old music-engine trap too). `RENDER.resize()` keeps the last good size instead.
+
+## Backlog
+Agreed with the user and deferred until the original plan is done (2026-10-10).
+- **Pose transitions**: poses swap instantly with a 1 px settle; no in-between frames. Candidates: a
+  `rise` frame on the way down from `fight`, or a short vertical ease between ankle/hip anchors.
+- **The rod during `show`** simply disappears; it should be set down in the boat (or held low in the
+  far hand) and picked up again on `stow`.
+- **Pixel size 180/360**: assets are pixelated for 270 rows only (see "Art direction"); the user chose
+  to leave it as is for now.
+- **Reeds band** is one clump tiled, which reads repetitive; two or three variants alternated.
+- **Foreground reeds sway** (added by the user 2026-10-10, with the rest of this list).
+- **Wind**: a shared wind field driving reed sway, cloud drift and ripples together.
+- **Replace the left bush** with reeds or a similar shoreline plant.
+- **A village or small settlement in the hills**, with lit windows at night.
+- **Stowing the catch**: on `stow` he currently lowers the fish down out of the frame, which reads as
+  throwing it away. It should go into the chest (plan item, see below) or simply vanish.
+- **Splash rings**: at 1x they look odd, and they cut out abruptly at full diameter instead of fading.
+- **Catch log order**: caught species first, uncaught after.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry or textures per spawn and drop them. Particles are pools / `InstancedMesh`;

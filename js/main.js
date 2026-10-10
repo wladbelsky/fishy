@@ -54,6 +54,7 @@ function relayout() {
   RENDER.resize();
   LAYERS.layout();
   FISHER.layout();
+  if (CLOUDS.items.length) CLOUDS.layout();
 }
 
 window.wallpaperPropertyListener = {
@@ -83,6 +84,7 @@ function init() {
   const ready = () => {
     if (--waiting) return;
     LAYERS.build(RENDER.bgScene, RENDER.fgScene);
+    CLOUDS.build(RENDER.bgScene);
     FISHER.build(RENDER.fgScene);
     UI.init();
     step(0);
@@ -142,6 +144,7 @@ function step(dt) {
   CAM.x = Math.sin(T * 0.07) * 9 * CFG.parallax;
   CAM.y = Math.sin(T * 0.045 + 1.3) * 3 * CFG.parallax;
   LAYERS.update(CAM.x, CAM.y, PAL);
+  CLOUDS.update(dt, PAL, SKYB);
   WATER.update(T, dt, PAL, SKYB, WORLD.swell);
   FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife);
   FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
