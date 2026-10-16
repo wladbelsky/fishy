@@ -38,9 +38,9 @@
   "out": "assets/layers/far_shore.png",
   "picked": 25,
   "img2img": {
-    "note": "tools/farshore.py: the picked txt2img picture, blurred, sky painted flat blue, repainted without the LoRA",
-    "prompt": "scenery, no humans, landscape, lake, across the lake, far shore, mountain range, rocky mountain, cliff, ridge, snow on peak, pine forest along the shore, treeline, highly detailed, intricate details, matte painting, clear sky, blue sky, flat blue sky, simple background",
-    "negative": "1girl, 1boy, people, character, animal, deer, bird, boat, house, building, castle, tower, bridge, road, moon, stars, sunset, text, watermark, blurry, photorealistic, 3d render, vignette, frame, border, foreground branches, close-up, valley, river, close-up trees, pixel art, pixelated, blocky, low resolution, clouds, white sky, overcast, gradient sky, sun",
+    "note": "tools/farshore.py: the picked txt2img picture, blurred, sky painted flat blue, repainted without the LoRA. The sky is painted blue only to cut against; the light is asked for as overcast and muted, or the blue made the rock cold and saturated and the day cycle could not tint it",
+    "prompt": "scenery, no humans, landscape, lake, across the lake, far shore, mountain range, rocky mountain, cliff, ridge, snow on peak, pine forest along the shore, treeline, highly detailed, intricate details, matte painting, clear sky, blue sky, flat blue sky, simple background, overcast lighting, muted colors, soft diffuse light",
+    "negative": "1girl, 1boy, people, character, animal, deer, bird, boat, house, building, castle, tower, bridge, road, moon, stars, sunset, text, watermark, blurry, photorealistic, 3d render, vignette, frame, border, foreground branches, close-up, valley, river, close-up trees, pixel art, pixelated, blocky, low resolution, clouds, white sky, gradient sky, sun",
     "seed": 2,
     "denoise": 0.5,
     "steps": 30,

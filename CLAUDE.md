@@ -264,7 +264,9 @@ written, and getting it wrong looks like a model problem when it is not:
 - **Never cut a snowy peak against a white sky.** Snow and overcast white are the same colour: the
   skyline walk ran down into the snow and left slots, and smoothing the slots left a sheer cliff by
   the peak. The far shore's img2img input has its sky painted one flat blue (through the LoRA
-  picture's clean cut) and is cut with a tight tolerance. It is the one exception to the overcast
+  picture's clean cut) and is cut with a tight tolerance. The blue is only for the cut: the prompt
+  still asks for overcast, muted light (and the negative no longer bans "overcast"), or the blue sky
+  lit the rock cold and saturated and the day cycle could no longer tint it warm at golden hour. It is the one exception to the overcast
   rule above, and it costs a little: the rock comes back cooler and more saturated than the old
   overcast asset. The img2img pass has its own negative — inheriting the txt2img one negated the
   blue sky and the snow it asks for — and blurs the cut's bled colour, never the white sky, or the
