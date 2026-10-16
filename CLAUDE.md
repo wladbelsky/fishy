@@ -165,7 +165,9 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 
 ## Art direction
 - **Pixel art + 2.5D.** Everything must survive being snapped to a pixel grid: no soft gradients that
-  turn to mush, no 1px detail that aliases when the camera moves.
+  turn to mush, no 1px detail that aliases when the camera moves. **The one agreed exception is the
+  lake's mirror** (the user chose the picture over the rule, 2026-10-16): it wavers at screen
+  resolution and opens into trapezoids towards the viewer, see below.
 - Inside a band everything moves in **whole pixels of that band's grid**, otherwise the grid shimmers;
   smooth parallax comes from sliding whole bands (see "Rules"). Textures are `NearestFilter`, no
   mipmaps for sprite layers. The boat's bob on the swell stays in whole pixels on purpose.
@@ -214,7 +216,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   own pixel art, but pass C shifts each *screen* row by a fraction of a target pixel, so it wavers
   smoothly instead of tearing in 4 px blocks, and the lake holds more of it (`0.90 - 0.32 near`). The
   boat, the man and the lantern are mirrored by pass C too, about the boat's waterline
-  (`uBoatWater`); their 270-row flipped sprites only draw with the mirror off. The surface detail —
+  (`uBoatWater`); their 270-row flipped sprites only draw with the mirror off. Towards the viewer
+  the mirror is magnified about the middle of the frame and stretched down (`uFan`, 0.3), so its
+  texels open into trapezoids as in Two Crowns; the boat's opens about its own centre, from square at
+  the waterline. At 0.55 the stern's reflection flared away from the hull. The surface detail —
   crests, glitter, rings, fish — stays on the 270-row grid: crisp pixel highlights on a smooth mirror
   is the look.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer

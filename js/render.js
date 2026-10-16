@@ -66,6 +66,8 @@ uniform float uSat;      // 0 = grey, 1 = as rendered
 uniform vec2 uRT;        // render-target size, px
 uniform float uHorizon, uTime, uSwell, uMirror;
 uniform float uBoatWater;   // the boat's waterline as shown, uv y
+uniform float uBoatX;       // the boat's centre as shown, uv x
+uniform float uFan;         // perspective of the mirror: how much wider its texels get towards the viewer
 varying vec2 vUv;
 
 /* everything behind the lake, as it shows at p: background, sky, clouds, train */
@@ -94,7 +96,11 @@ void main() {
     float y = vUv.y * uRT.y, ph = uTime * (0.9 + 0.8 * near);
     dx = (sin(y * (2.1 - 1.3 * near) + ph * 2.3) * 0.55 + sin(y * (0.7 - 0.4 * near) - ph * 1.4 + vUv.x * 5.0) * 0.45)
        * (0.25 + 1.6 * near) * uSwell / uRT.x;
-    c = scene(clamp(vec2(vUv.x + dx, uHorizon + below * 0.82), 0.0, 1.0));
+    // perspective, after Two Crowns: towards the viewer the mirror is magnified about the middle of the
+    // frame and stretched down, so its texels open into trapezoids, wider and taller the nearer they are
+    // — the lake reads as a plane going away rather than a picture flipped onto a wall
+    float sx = 1.0 + uFan * near, sy = 0.82 - 0.12 * uFan / 0.3 * near;
+    c = scene(clamp(vec2(0.5 + (vUv.x - 0.5) / sx + dx, uHorizon + below * sy), 0.0, 1.0));
   } else c = scene(vUv);
   // the rest is premultiplied (drawn over a transparent clear), so "over" is c * (1 - a) + rgb;
   // additive light (fireflies, the legendary glow) leaves alpha 0 and simply adds
@@ -104,7 +110,9 @@ void main() {
   // and fading with depth
   float bd = uBoatWater - vUv.y;
   if (uMirror > 0.5 && bd > 0.0 && bd < 40.0 / uRT.y) {
-    vec4 r = texture2D(tBoat, vec2(vUv.x + dx, uBoatWater + bd) - uBoatShift);
+    // the same opening, about the boat's own centre, from square at the waterline
+    float bs = 1.0 + uFan * 0.6 * bd * uRT.y / 40.0;
+    vec4 r = texture2D(tBoat, vec2(uBoatX + (vUv.x - uBoatX) / bs + dx, uBoatWater + bd) - uBoatShift);
     float f = (1.0 - m.a) * (1.0 - smoothstep(0.0, 40.0 / uRT.y, bd));
     c = c * (1.0 - r.a * f) + r.rgb * f;
   }
@@ -156,7 +164,7 @@ RENDER.init = function (canvas) {
       uGain: { value: new THREE.Vector3(1, 1, 1) },
       uSat: { value: 1 },
       uRT: { value: new THREE.Vector2(480, 270) }, uHorizon: { value: HORIZON_UV },
-      uTime: { value: 0 }, uSwell: { value: 1 }, uMirror: { value: 0 }, uBoatWater: { value: -1 },
+      uTime: { value: 0 }, uSwell: { value: 1 }, uMirror: { value: 0 }, uBoatWater: { value: -1 }, uBoatX: { value: 0.5 }, uFan: { value: 0.3 },
     }, depthWrite: false, depthTest: false,
   });
   this._blitScene = new THREE.Scene();
