@@ -1,7 +1,7 @@
 {
   "id": "fisher_poses_openpose_pre",
-  "prompt": "reference sheet, multiple views, same character, 1boy, solo, old fisherman, grey beard, human face, bucket hat, olive jacket, brown trousers, rubber boots, four poses side by side, one pose with a raised fist, facing right, from side, profile, full body, simple background, white background, pixel art, flat colors, limited palette, muted earth tones",
-  "negative": "text, english text, letters, title, label, logo, character name, bucket, cup, mug, bag, fishing rod, rod, pole, stick, fish, holding object, fish head, animal head, anthro, furry, mask, monster, water, boat, scenery, background detail, gradient, shadow, text, watermark, speech bubble, close-up, portrait, different characters, multiple boys, blurry, photorealistic, 3d render, frame, border, nsfw",
+  "prompt": "reference sheet, multiple views, same character, 1boy, solo, old fisherman, old man, elderly, wrinkles, visible face, weathered tan skin, eyes, nose, short grey beard, grey eyebrows, bucket hat, olive jacket, dark brown trousers, rubber boots, four poses side by side, one pose with a raised fist, facing right, from side, profile, full body, simple background, white background, pixel art, flat colors, limited palette, muted earth tones",
+  "negative": "text, english text, letters, title, label, logo, character name, bucket, cup, mug, bag, fishing rod, rod, pole, stick, fish, holding object, fish head, animal head, anthro, furry, mask, monster, water, boat, scenery, background detail, gradient, shadow, text, watermark, speech bubble, close-up, portrait, different characters, multiple boys, blurry, photorealistic, 3d render, frame, border, nsfw, young, boy, teenager, long beard, white beard, face covered, hidden face, pale skin, orange pants, orange trousers",
   "lora": {
     "pixel-art-style-illustrious-by-skormino": 0.8
   },
@@ -18,10 +18,8 @@
   "sampler": "Euler a",
   "scheduler": "normal",
   "seeds": [
-    1511,
-    1512,
     1513,
-    1514
+    1602
   ],
   "pixel": {
     "height": 150,

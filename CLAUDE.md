@@ -315,6 +315,10 @@ written, and getting it wrong looks like a model problem when it is not:
   carries them through the same scale and crop as the pixels into `POSE_DATA`. The game plants the
   feet (or, seated, the hips) and hangs the rod and the catch from the fists by anchor — nothing is
   placed by eye. Moving a joint in `poses.py` means regenerating the sheet.
+- **His face must be asked for.** `grey beard, human face` gave a white mask: beard and face one pale
+  blob, no skin. `visible face, weathered tan skin, eyes, nose, short grey beard` with `long beard,
+  white beard, pale skin` negated draws a face — and `old man, elderly, wrinkles` must stay, or he
+  comes back a young man. Some seeds also seat him on a stool or a bucket: skip those.
 - Pose prompts must leave the hands empty (`fishing rod, fish, holding object` negated): the rod is
   drawn as a curve so it can bend, and the catch is a separate sprite that changes per species.
 - He is drawn **behind** the hull, and both are cut at the waterline (`uCut`). The boat sprite had

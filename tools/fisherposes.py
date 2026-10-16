@@ -16,7 +16,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import sdgen, poses
 from PIL import Image, ImageDraw
 
-RECIPE, SEED = "fisher_poses_openpose_pre", 1513
+RECIPE, SEED = "fisher_poses_openpose_pre", 1602
 STAND_PX = 70          # the standing figure's height in texture pixels: about 1:1 on a 16:9, 270-row target
 ANCHORS = ["neck", "r_hip", "r_ank", "l_ank", "r_wri", "l_wri"]
 
