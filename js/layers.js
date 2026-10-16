@@ -85,7 +85,7 @@ const LAYER_DEFS = [
   // at 16:9 and left it on ultrawide, and on 16:10 or 4:3 the pixel pass's exact height (farshore.py)
   // was thinned by a non-integer factor — and the mountains shrank under a village that does not
   { id: 'far_shore',  url: 'assets/layers/far_shore.png',  depth: 0.06, bg: true,
-    fit: 'coverW', over: 1.02, h: 'native', anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
+    fit: 'coverW', over: 1.02, h: 'native', focus: 0.31, anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
   // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
   // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
   // a stand of rushes and cattails composed from several clumps (tools/reedband.py); it replaced a
@@ -152,9 +152,17 @@ const LAYERS = {
       const d = it.def, img = it.tex.image;
       if (!img || !img.width) continue;              // not decoded yet; laid out again on load
       const ar = img.width / img.height;
-      let w, h;
+      let w, h, fx = 0;
       if (d.fit === 'coverW') {
         w = W * (d.over || 1); h = d.h === 'native' ? img.height * H / 270 : w / ar;
+        // focus: where the subject sits across the texture (0..1). A frame much narrower than the
+        // texture (portrait) cropped round the middle and showed a bare slope; slide the texture just
+        // far enough that the subject stays in the middle half of the frame
+        if (d.focus != null && w < h * ar) {
+          const full = h * ar, px = (d.focus - 0.5) * full, keep = 0.25 * w;
+          fx = Math.round(clamp(px < -keep ? -keep - px : px > keep ? keep - px : 0, -(full - w) / 2, (full - w) / 2));
+          w = full;
+        }
         if (w > h * ar && it.tex.wrapS !== THREE.MirroredRepeatWrapping) {
           it.tex.wrapS = THREE.MirroredRepeatWrapping;
           it.tex.needsUpdate = true;
@@ -172,7 +180,7 @@ const LAYERS = {
       const y = bottom + h / 2 + (d.dy || 0);
       const inset = d.inset || 0.3;
       const x = d.x === 'left' ? -W / 2 + w * inset
-              : d.x === 'right' ? W / 2 - w * inset : 0;
+              : d.x === 'right' ? W / 2 - w * inset : fx;
       for (const m of it.meshes) {
         m.scale.set(w * (d.flip ? -1 : 1), h, 1);
         m.userData.baseX = Math.round(x);

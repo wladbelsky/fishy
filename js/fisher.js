@@ -557,11 +557,14 @@ const FISHER = {
     this.floatPos = { x: this.group.position.x + fx + RENDER.boatShift.x, y: this.group.position.y + fy + RENDER.boatShift.y };
 
     const tip = this._tip, pos = this.line.geometry.attributes.position, n = pos.count - 1;
-    // a lively line pulls taut, and a hooked fish pulls it straight
-    const sag = (2.0 + 1.6 * swell - 0.9 * rodLife) * (CATCH.state === 'hooked' ? 0.1 : 1);
+    // slack, in proportion to its length: a fixed 2-3 px over a line ~80 px long read as a wire. It
+    // hangs lowest towards the float, a lively line pulls taut, a nibble tightens it and a hooked fish
+    // pulls it straight
+    const len = Math.hypot(fx - tip.x, fy - tip.y), st = CATCH.state;
+    const sag = len * (0.075 + 0.03 * swell - 0.025 * rodLife) * (st === 'hooked' ? 0.1 : st === 'nibble' ? 0.5 : 1);
     for (let i = 0; i <= n; i++) {
       const u = i / n;
-      pos.setXYZ(i, lerp(tip.x, fx, u), lerp(tip.y, fy, u) - Math.sin(u * Math.PI) * sag, 0);
+      pos.setXYZ(i, lerp(tip.x, fx, u), lerp(tip.y, fy, u) - 5.2 * u * u * (1 - u) * sag, 0);
     }
     pos.needsUpdate = true;
     this.line.geometry.computeBoundingSphere();

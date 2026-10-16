@@ -192,6 +192,20 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   On the mountains it never sat in the picture: straight across the range it read as a ruler, and
   winding through tunnels and over a viaduct it still looked pasted on. The village stands on the
   rail row (`VILLAGE.layout`), so moving either means moving both.
+- **Light on the water is streaks, not dots.** The glitter path was single pixels over a wide band,
+  all flipping at 7 Hz together — TV static. Now it is short level streaks (longer up close), each
+  twinkling on its own phase, densest in a narrow column under the body, in flat density steps. The
+  crests were a smoothstep of the swell and drew soft round ovals in rows; they are short dashes in
+  two flat steps. Keep both sparse: a lake covered in dashes reads as rain.
+- **Composition clashes are checked against the rod tip.** The village's west mill once stood at the
+  very edge of the meadow, right under the tip of his rod, and the line ran through its sails; the
+  meadow now starts `M0` in. The line's slack is proportional to its length (a fixed 2-3 px over
+  ~80 px read as a wire).
+- **The embankment is overgrown.** A bare even stone wall the width of the frame read as a concrete
+  dam; a 200 px tile with scrub hanging over the wall, and darker stones, keeps it quiet.
+- **Golden hour has its own key frame (18:00).** Between noon blue and the 19:00 dusk only the clouds
+  warmed up. Night clouds carry a moonlit crown (`uRim`), or they read as dark plates cut out of the
+  stars.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
   texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
 - SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target

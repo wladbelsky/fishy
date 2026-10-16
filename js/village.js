@@ -68,14 +68,18 @@ const VILLAGE = {
     const WALLS = [[0xcbc2ad, 0xa69d89], [0xc2b59a, 0x9e927a], [0x86664a, 0x6b5039], [0xb9ab92, 0x968a74]];
     const ROOFS = [[0x95513b, 0x76402f], [0x55535a, 0x423f46], [0x6f5040, 0x584032], [0x8a4a38, 0x6c3a2c]];
 
-    // the meadow: a low mound across the whole strip, its top edge broken by a pixel here and there
-    const meadowTop = x => Math.round(H - 4 - 9 * Math.sin(Math.PI * clamp((x + 6) / (W + 12), 0, 1)) - 4 * (x / W) + (r() < 0.25 ? 1 : 0));
+    // the meadow: a low mound across the strip, its top edge broken by a pixel here and there. It
+    // starts M0 in, and the west mill stands back from its end: at the strip's edge that mill sat
+    // right under the tip of the fisherman's rod, and the line ran through its sails
+    const M0 = 14;
+    const meadowTop = x => Math.round(H - 4 - 9 * Math.sin(Math.PI * clamp((x - M0 + 6) / (W - M0 + 12), 0, 1)) - 4 * ((x - M0) / (W - M0)) + (r() < 0.25 ? 1 : 0));
     const MEADOW = [0x627044, 0x5a6840, 0x697647];      // a shade under the forest's light greens
     for (let x = 0; x < W; x++) {
-      const top = meadowTop(x);
+      const top = meadowTop(x);                   // (rolled for every column, so the rng stays in step)
+      if (x < M0) continue;
       for (let y = top; y < H; y++) put(x, y, y === top ? 0x6f7b4b : MEADOW[(x * 7 + y * 3) % 5 === 0 ? 1 + (x + y) % 2 : 0]);
     }
-    const ground = x => meadowTop(Math.max(0, Math.min(W - 1, x)));   // (re-rolls the jitter: fine)
+    const ground = x => meadowTop(Math.max(M0, Math.min(W - 1, x)));   // (re-rolls the jitter: fine)
 
     const fir = (x, base, h) => {
       for (let k = 0; k < h; k++) {
@@ -124,7 +128,7 @@ const VILLAGE = {
     // windmills at the ends of the meadow: a whitewashed tower narrowing at the top, a dark cap; the
     // sails' hub is the cap's middle (the sails are their own quads, see _buildSails)
     this.mills = [];
-    for (const mx of [6, 118, 133]) {
+    for (const mx of [M0 + 8, 118, 133]) {
       const base = ground(mx) + 1;
       for (let k = 0; k < 10; k++) {
         const hw = k < 4 ? 2 : 1;
@@ -143,7 +147,7 @@ const VILLAGE = {
                   { t: 0.5, w: [6, 9], wh: [4, 5], gap: [3, 6] },
                   { t: 1.0, w: [7, 10], wh: [4, 6], gap: [4, 8] }];
     rows.forEach((row, ri) => {
-      let x = 16 + Math.floor(r() * 6) + ri * 3;
+      let x = M0 + 16 + Math.floor(r() * 6) + ri * 3;
       while (x < W - 38) {                                  // clear of the right-hand mills
         const base = Math.round(lerp(Math.min(H - 3, ground(x + 3) + 3), H - 3, row.t));
         if (ri === 1 && x > 54 && !this._church) { this._church = true; church(x + 2, base); x += 15; continue; }

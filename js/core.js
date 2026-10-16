@@ -64,6 +64,9 @@ const DAY_KEYS = [
   { h: 10.0, skyTop: 0x4e8ad6, skyHor: 0xbcdcf0, sun: 0xfff2d0, amb: 0x9fb2c8, fog: 0xc2d4e4, water: 0x3f6fa8, star: 0.00, fly: 0.00 },
   { h: 13.0, skyTop: 0x4a90e2, skyHor: 0xcfe6f5, sun: 0xffffee, amb: 0xaec0d4, fog: 0xcfe0ee, water: 0x3a74b4, star: 0.00, fly: 0.00 },
   { h: 16.5, skyTop: 0x5a92d2, skyHor: 0xe8d8bc, sun: 0xffe9bc, amb: 0xa8aec0, fog: 0xc8c4c8, water: 0x45709e, star: 0.00, fly: 0.00 },
+  // golden hour: without it 16:30 -> 19:00 was one blend of noon blue into dusk, and at 17:30 only
+  // the clouds were warm while the mountains and the lake still read as midday
+  { h: 18.0, skyTop: 0x587cbc, skyHor: 0xf2c28c, sun: 0xffc278, amb: 0xae9a94, fog: 0xd2b29c, water: 0x4a6290, star: 0.00, fly: 0.05 },
   { h: 19.0, skyTop: 0x44497e, skyHor: 0xef8f63, sun: 0xff9e62, amb: 0x6a5a74, fog: 0x8c6e78, water: 0x3a3f70, star: 0.05, fly: 0.25 },
   { h: 20.5, skyTop: 0x20244c, skyHor: 0x8a5a76, sun: 0xd88a86, amb: 0x3c3a5e, fog: 0x4a3f60, water: 0x1c2244, star: 0.45, fly: 0.75 },
   { h: 22.0, skyTop: 0x0a0f26, skyHor: 0x1d2748, sun: 0xaebee0, amb: 0x202848, fog: 0x1e2644, water: 0x0d1332, star: 0.95, fly: 1.00 },

@@ -65,12 +65,22 @@ const TRAIN = {
     }), 2, trainScene);
 
     // the embankment, tiled: rail, ballast with a sleeper now and then, two courses of stone wall
-    // down to the water. Low contrast — at full width a busy pattern reads as a ruler
-    // and a 40 px tile of unevenly shaded stones, so the repeat does not show
-    const STONES = [0x5e5a52, 0x56524b, 0x666157, 0x4f4c46], MORTAR = 0x403d39;
+    // down to the water. Low contrast — at full width a busy pattern reads as a ruler — and a
+    // 200 px tile of unevenly shaded stones, overgrown here and there with scrub hanging over the
+    // wall from the bank: a bare even wall the width of the frame read as a concrete dam
+    const STONES = [0x56534b, 0x4e4b45, 0x5d5950, 0x48453f], MORTAR = 0x3a3834;
+    const SCRUB = [0x36422c, 0x2e3926, 0x3f4b32], TW = 200;
     const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
-    this.tUni = Object.assign(lit(), { map: { value: pixTex(40, 4, (x, y) => {
+    const scrub = new Array(TW).fill(0);                     // rows of scrub per column, from the ballast down
+    for (let i = 0, x = 7; x < TW - 6; i++) {
+      const hw = 2 + hash(i, 1) % 6, hgt = 1 + hash(i, 2) % 3;
+      for (let dx = -hw; dx <= hw; dx++) scrub[x + dx] = Math.max(scrub[x + dx] || 0,
+        Math.round(hgt * (1 - (dx / (hw + 1)) ** 2) + (hash(x + dx, 9) % 3 === 0 ? 1 : 0)));
+      x += hw * 2 + 6 + hash(i, 3) % 22;
+    }
+    this.tUni = Object.assign(lit(), { map: { value: pixTex(TW, 4, (x, y) => {
       if (y === 0) return 0x34302e;
+      if (y <= scrub[x]) return SCRUB[hash(x, y) % SCRUB.length];
       if (y === 1) return x % 4 ? 0x554f47 : 0x46413a;
       const sx = x + (y === 3 ? 3 : 0), block = Math.floor(sx / 6);
       return sx % 6 === 0 ? MORTAR : STONES[hash(block, y) % STONES.length];
@@ -102,7 +112,7 @@ const TRAIN = {
     this.railY = this.base + 3;
     this.span = Math.round(W / 2) + 24;               // past the frame edges, parallax included
     this.track.scale.set(this.span * 2, 1, 1);
-    this.tUni.uRepeat.value.set(this.span * 2 / 40, 1);
+    this.tUni.uRepeat.value.set(this.span * 2 / 200, 1);
   },
 
   update(dt, pal, night) {

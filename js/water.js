@@ -79,15 +79,28 @@ void main() {
     if (e < 1.0 || fin > 0.5) col *= 1.0 - uFishK * (e < 0.3 ? 0.46 : 0.26);
   }
 
-  // crests catch the light
-  float crest = smoothstep(0.75, 1.0, wave) * (0.05 + 0.10 * near);
+  // crests catch the light: short level dashes in two flat steps. A smoothstep of the swell drew
+  // soft round ovals in rows, which read as stamped blobs rather than wavelets.
+  vec2 gp = floor(vUv / uTexel);
+  float cw = sin(vUv.y * (420.0 - 250.0 * near) + ph * 5.0 + sin(vUv.x * 23.0 - ph * 1.3) * 1.6);
+  float cm = sin(vUv.x * (160.0 - 90.0 * near) + vUv.y * 60.0 + ph * 2.0 + sin(vUv.x * 9.0 + ph) * 2.0);
+  float crest = step(0.96, cw) * step(0.72, cm) * (0.6 + 0.4 * step(0.9, cm)) * (0.05 + 0.10 * near) * (0.6 + 0.4 * uSwell);
   col += crest * mix(uGlintCol, vec3(1.0), 0.35) * (1.0 - 0.5 * uNight);
 
-  // glitter path under the sun or moon
-  float gx = 1.0 - smoothstep(0.0, 0.07 + 0.13 * near, abs(vUv.x - uGlint.x));
-  float sparkle = step(0.86, fract(sin((floor(vUv.x / uTexel.x) * 7.3 + floor(vUv.y / uTexel.y) * 3.1
-                  + floor(uTime * 7.0)) * 0.37) * 43758.5453));
-  col += uGlintCol * gx * sparkle * uGlintK * (0.25 + 0.75 * near);
+  // glitter path under the sun or moon: short level streaks, each twinkling on its own phase, densest
+  // straight under the body and wavering with the swell. Single pixels flipping all at once at 7 Hz
+  // over a wide band read as TV static, not light on water.
+  float sl = floor(2.0 + 3.0 * near);                      // streak length in px, longer up close
+  float row = fract(sin(gp.y * 0.1197) * 4375.85);
+  float cell = floor((gp.x + floor(row * sl)) / sl);       // rows staggered, so streaks never stack
+  float h1 = fract(sin(dot(vec2(cell, gp.y), vec2(0.0713, 0.1197))) * 43758.5453);
+  float h2 = fract(h1 * 17.31 + row * 3.7);
+  float gd = abs(vUv.x + wave * a * 2.0 - uGlint.x) / (0.03 + 0.08 * near);
+  float dens = gd < 0.35 ? 0.55 : gd < 1.0 ? 0.22 : 0.0;   // two flat steps, no soft edge
+  float on = step(fract(uTime * (0.35 + 0.6 * h2) + h2 * 7.0), 0.4);
+  float gap = step(mod(gp.x + floor(row * sl), sl), sl - 1.5);   // one dark pixel closes each streak
+  float glit = step(h1, dens) * on * gap;
+  col += uGlintCol * glit * uGlintK * (0.6 + 1.4 * near) * (h1 < dens * 0.3 ? 1.5 : 1.0);
 
   // splash rings: crisp one-pixel ellipses on the pixel grid, not a blurred glow — a soft gaussian
   // band read as a smudge in a pixel-art scene. A second ring trails inside the first. Brightness

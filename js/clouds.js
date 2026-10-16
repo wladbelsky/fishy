@@ -16,13 +16,17 @@
 const CLOUD_FRAG = `
 precision mediump float;
 uniform sampler2D map;
-uniform vec3 uLight, uShade;
+uniform vec3 uLight, uShade, uRim;
+uniform float uRimK;
 varying vec2 vUv;
 void main() {
   vec4 c = texture2D(map, vUv);
   if (c.a < 0.5) discard;
   // the texture's grey is a light level: 0 = the shaded underside, 1 = the lit top
-  gl_FragColor = vec4(mix(uShade, uLight, c.r), 1.0);
+  vec3 col = mix(uShade, uLight, c.r);
+  // moonlight on the crown: at night a cloud sunk into the sky was a dark plate cut out of the stars
+  if (c.r > 0.9) col = mix(col, uRim, uRimK);
+  gl_FragColor = vec4(col, 1.0);
 }`;
 
 const CLOUDS = {
@@ -76,6 +80,7 @@ const CLOUDS = {
     for (let v = 0; v < this.VARIANTS; v++) this.tex.push(this._make(9173 + v * 131));
     this.uni = {
       map: { value: null }, uLight: { value: new THREE.Color() }, uShade: { value: new THREE.Color() },
+      uRim: { value: new THREE.Color() }, uRimK: { value: 0 },
     };
     for (let i = 0; i < this.MAX; i++) {
       const uni = { ...this.uni, map: { value: this.tex[i % this.VARIANTS] } };
@@ -129,5 +134,7 @@ const CLOUDS = {
     u.uLight.value.copy(pal.skyHor).lerp(WHITE, 0.55).lerp(pal.sun, 0.35 * (1 - sk.night))
       .lerp(pal.skyTop, 0.45 * sk.night);              // at night they sink into the sky
     u.uShade.value.copy(pal.skyTop).lerp(pal.amb, 0.5).multiplyScalar(0.9);
+    u.uRim.value.copy(MOON_COLOR).lerp(pal.skyTop, 0.35);
+    u.uRimK.value = 0.6 * sk.moon.vis * sk.night;
   },
 };
