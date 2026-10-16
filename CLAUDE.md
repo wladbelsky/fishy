@@ -225,12 +225,18 @@ written, and getting it wrong looks like a model problem when it is not:
   the far shore's height one block was 3-4 rows, so the mountains read three times coarser than the
   rest of the scene. The far shore keeps the LoRA picture for its composition and repaints it with
   img2img *without* the LoRA (`tools/farshore.py`), then the pixel pass makes it exactly its
-  on-screen height. Small sprites (fish, the train) are fine with the LoRA: there one block is about
+  on-screen height (`h: 'native'` in `layers.js`: narrower screens crop it, wider ones mirror it —
+  a cap that only held from 16:9 up thinned it by a non-integer factor on 16:10 and 4:3).
+  `sdgen.py pick far_shore <seed>` hands over to `farshore.py`, so the LoRA-only cut never ships. Small sprites (fish, the train) are fine with the LoRA: there one block is about
   one pixel anyway.
 - **Never cut a snowy peak against a white sky.** Snow and overcast white are the same colour: the
   skyline walk ran down into the snow and left slots, and smoothing the slots left a sheer cliff by
   the peak. The far shore's img2img input has its sky painted one flat blue (through the LoRA
-  picture's clean cut) and is cut with a tight tolerance.
+  picture's clean cut) and is cut with a tight tolerance. It is the one exception to the overcast
+  rule above, and it costs a little: the rock comes back cooler and more saturated than the old
+  overcast asset. The img2img pass has its own negative — inheriting the txt2img one negated the
+  blue sky and the snow it asks for — and blurs the cut's bled colour, never the white sky, or the
+  ridges keep a pale outline.
 
 ## The catch
 - **`assets/fish.json` is the one source of truth** for species. `tools/genfish.py` builds the

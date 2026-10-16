@@ -40,7 +40,7 @@
   "img2img": {
     "note": "tools/farshore.py: the picked txt2img picture, blurred, sky painted flat blue, repainted without the LoRA",
     "prompt": "scenery, no humans, landscape, lake, across the lake, far shore, mountain range, rocky mountain, cliff, ridge, snow on peak, pine forest along the shore, treeline, highly detailed, intricate details, matte painting, clear sky, blue sky, flat blue sky, simple background",
-    "negative_extra": "pixel art, pixelated, blocky, low resolution, clouds, white sky, overcast, gradient sky, sun",
+    "negative": "1girl, 1boy, people, character, animal, deer, bird, boat, house, building, castle, tower, bridge, road, moon, stars, sunset, text, watermark, blurry, photorealistic, 3d render, vignette, frame, border, foreground branches, close-up, valley, river, close-up trees, pixel art, pixelated, blocky, low resolution, clouds, white sky, overcast, gradient sky, sun",
     "seed": 2,
     "denoise": 0.5,
     "steps": 30,

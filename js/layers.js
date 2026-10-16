@@ -8,8 +8,8 @@
  * rest; the near layers are drawn at canvas resolution and take the exact offset (see render.js).
  * Either way a layer keeps its own pixel grid, which is the whole reason the camera is orthographic.
  *
- * Assets are authored palette-neutral under a flat overcast sky (see CLAUDE.md), so the day cycle
- * tints them here rather than each hour needing its own art. */
+ * Assets are authored palette-neutral under a flat overcast sky (see CLAUDE.md; the far shore is cut
+ * against blue instead), so the day cycle tints them here rather than each hour needing its own art. */
 
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -25,7 +25,8 @@ void main() {
   if (vUv.y < uCut) discard;       // below the waterline: a floating sprite sits *in* the lake
   // other users of this shader (boat, man, chest, catch) never set uRepeat; an unset uniform is 0,
   // which would sample a single column — treat it as no tiling
-  // centred, so a layer widened past its texture (maxH) grows evenly at both edges
+  // centred, so a layer wider than its texture (coverW at its native height) grows evenly at both
+  // edges, and a narrower one crops evenly
   float u = (vUv.x - 0.5) * (uRepeat.x > 0.0 ? uRepeat.x : 1.0) + 0.5;
   if (uSway > 0.0) {
     // wind: each row shifts by whole texels, more towards the top, so the base stays planted and the
@@ -63,8 +64,9 @@ varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 /* fit: how the layer is sized and anchored.
- *   coverW   width spans the frame (times `over`, to leave room to slide); `maxH` caps the height as
- *            a fraction of the frame, and the width left over is the texture mirrored at the edges
+ *   coverW   width spans the frame (times `over`, to leave room to slide); with `h: 'native'` the
+ *            texture keeps its own height at the 270-row scale, so it shows 1:1 at any aspect: a wider
+ *            frame gets the texture mirrored at the edges, a narrower one crops it evenly
  *   h        fraction of frame height, width follows the texture's aspect
  * anchor: where its bottom edge sits — 'horizon' or 'bottom'.
  * x: 'center' | 'left' | 'right'. An edge layer is placed so that most of it hangs off the frame
@@ -79,11 +81,11 @@ void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(
  *    read as cut-outs pasted over a darker scene. */
 const LAYER_DEFS = [
   // dy is negative on far_shore so its hard bottom crop (and a strip of beach) ends up under the
-  // waterline. maxH keeps the peak inside the frame: scaled to the frame width alone it touched the
-  // top at 16:9 and left it entirely on ultrawide; the extra width is the range mirrored at the edges.
-  // 168 rows is the texture's own height (tools/farshore.py), so at 270 rows it shows 1:1
+  // waterline. Native height, not the frame width: scaled to the width alone the peak touched the top
+  // at 16:9 and left it on ultrawide, and on 16:10 or 4:3 the pixel pass's exact height (farshore.py)
+  // was thinned by a non-integer factor — and the mountains shrank under a village that does not
   { id: 'far_shore',  url: 'assets/layers/far_shore.png',  depth: 0.06, bg: true,
-    fit: 'coverW', over: 1.02, maxH: 168 / 270, anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
+    fit: 'coverW', over: 1.02, h: 'native', anchor: 'horizon', dy: -24, x: 'center', haze: 0.40 },
   // framing only: most of it hangs off the edge, so it reads as "we are standing among the trees".
   // Left and right are different plants on purpose — one asset mirrored reads as a mistake.
   // a stand of rushes and cattails composed from several clumps (tools/reedband.py); it replaced a
@@ -152,9 +154,8 @@ const LAYERS = {
       const ar = img.width / img.height;
       let w, h;
       if (d.fit === 'coverW') {
-        w = W * (d.over || 1); h = w / ar;
-        if (d.maxH && h > H * d.maxH) {
-          h = H * d.maxH;
+        w = W * (d.over || 1); h = d.h === 'native' ? img.height * H / 270 : w / ar;
+        if (w > h * ar && it.tex.wrapS !== THREE.MirroredRepeatWrapping) {
           it.tex.wrapS = THREE.MirroredRepeatWrapping;
           it.tex.needsUpdate = true;
         }

@@ -15,48 +15,37 @@ snowy peak is nearly the white of an overcast sky: cutting against white, column
 into the snow and left slots — and smoothing the slots out left a sheer cliff beside the peak.
 Against blue the skyline walk needs a tight tolerance (the blue is close to the shadowed rock) and
 then cuts the silhouette cleanly."""
-import base64, hashlib, io, json, sys, time, urllib.request, pathlib
+import hashlib, json, sys, pathlib
 
-import numpy as np
 from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import sdgen
 
 
-def b64(im):
-    b = io.BytesIO(); im.save(b, "PNG"); return base64.b64encode(b.getvalue()).decode()
-
-
 def init_image(r):
+    """The LoRA picture with its blocks blurred away and its sky painted flat blue. Blurred from the
+    sky cut's bled colour, not from the raw picture: blurring the white sky into the ridges left a
+    pale fringe, which the tight cut after img2img kept as a dotted outline along every dark ridge."""
     raw, _ = sdgen.txt2img(sdgen.payload(r, r["picked"]))
     i2 = r["img2img"]
-    w, h = i2["width"], i2["height"]
-    cut = np.asarray(sdgen._skyline_alpha(raw, thresh=r["pixel"]["tol"]))[..., 3] == 0
-    src = raw.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(i2["blur"]))
-    mask = Image.fromarray((cut * 255).astype(np.uint8)).resize((w, h), Image.NEAREST)
-    return Image.composite(Image.new("RGB", (w, h), tuple(i2["sky"])), src, mask)
+    size = (i2["width"], i2["height"])
+    cut = sdgen._skyline_alpha(raw, thresh=r["pixel"]["tol"])
+    src = cut.convert("RGB").resize(size, Image.LANCZOS).filter(ImageFilter.GaussianBlur(i2["blur"]))
+    return Image.composite(src, Image.new("RGB", size, tuple(i2["sky"])),
+                           cut.getchannel("A").resize(size, Image.NEAREST))
 
 
 def img2img(r, init):
+    """Its own prompt and negative: the txt2img negative was written against the LoRA pass's white
+    sky and negates the blue sky and the snow this pass asks for."""
     i2 = r["img2img"]
-    p = dict(init_images=[b64(init)], denoising_strength=i2["denoise"], prompt=i2["prompt"],
-             negative_prompt=r["negative"] + ", " + i2["negative_extra"], width=i2["width"], height=i2["height"],
-             steps=i2["steps"], cfg_scale=r["cfg"], sampler_name=r["sampler"], scheduler=r["scheduler"],
-             seed=i2["seed"], save_images=False)
-    key = hashlib.sha1(json.dumps(p, sort_keys=True).encode()).hexdigest()
-    hit = sdgen.CACHE / f"i2i_{key}.png"
-    if hit.exists():
-        return Image.open(hit).convert("RGB")
-    t0 = time.time()
-    req = urllib.request.Request(sdgen.API + "/sdapi/v1/img2img", data=json.dumps(p).encode(),
-                                 headers={"Content-Type": "application/json"})
-    d = json.load(urllib.request.urlopen(req, timeout=sdgen.FIRST_TIMEOUT))
-    img = Image.open(io.BytesIO(base64.b64decode(d["images"][0]))).convert("RGB")
-    sdgen.CACHE.mkdir(parents=True, exist_ok=True)
-    img.save(hit)
-    print(f"    img2img {time.time() - t0:5.1f}s  seed={i2['seed']}")
-    return img
+    pass2 = dict(r, lora=None, **{k: i2[k] for k in ("prompt", "negative", "width", "height", "steps")})
+    p = dict(sdgen.payload(pass2, i2["seed"]), init_images=[sdgen.b64png(init)], denoising_strength=i2["denoise"])
+    # keyed on the init's pixels, not on its PNG bytes (see sdgen.generate)
+    key = hashlib.sha1(json.dumps(dict(p, init_images=[hashlib.sha1(init.tobytes()).hexdigest(), init.size]),
+                                  sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return sdgen.generate(p, "img2img", key)[0]
 
 
 def main():

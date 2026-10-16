@@ -37,24 +37,37 @@ def _post(path, payload, timeout):
         return json.load(r)
 
 
-def txt2img(p):
-    """p: the exact API payload. Cached by its sha1, so re-runs cost nothing."""
+def b64png(im):
+    b = io.BytesIO(); im.save(b, "PNG"); return base64.b64encode(b.getvalue()).decode()
+
+
+def generate(p, api="txt2img", key=None):
+    """p: the exact API payload for /sdapi/v1/<api>. Cached by its sha1, so re-runs cost nothing.
+    key replaces the hash for a payload whose bytes are not stable: an img2img init is a PNG, and its
+    deflate stream changes with the zlib Pillow was built against even when the pixels do not."""
     global _warm
-    key = hashlib.sha1(json.dumps(p, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    hit = CACHE / f"{key}.png"
+    key = key or hashlib.sha1(json.dumps(p, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    hit = CACHE / f"{'' if api == 'txt2img' else 'i2i_'}{key}.png"
     if hit.exists():
         return Image.open(hit).convert("RGB"), True
     CACHE.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     try:
-        d = _post("/sdapi/v1/txt2img", p, TIMEOUT if _warm else FIRST_TIMEOUT)
+        d = _post(f"/sdapi/v1/{api}", p, TIMEOUT if _warm else FIRST_TIMEOUT)
+    except urllib.error.HTTPError as e:      # A1111 explains itself in the body (out of memory, ...)
+        sys.exit(f"SD request failed ({e}): {e.read()[:400].decode(errors='replace')}")
     except urllib.error.URLError as e:
         sys.exit(f"SD request failed ({e}). Is {API} up? See CLAUDE_ENV.md.")
     _warm = True
     img = Image.open(io.BytesIO(base64.b64decode(d["images"][0]))).convert("RGB")
-    img.save(hit)
-    print(f"    gen {time.time() - t0:5.1f}s  seed={p['seed']}")
+    part = hit.with_suffix(".part.png")      # an interrupted save must not leave a "hit" behind
+    img.save(part); part.replace(hit)
+    print(f"    {'gen' if api == 'txt2img' else api} {time.time() - t0:5.1f}s  seed={p['seed']}")
     return img, False
+
+
+def txt2img(p):
+    return generate(p)
 
 
 def payload(r, seed):
@@ -333,6 +346,13 @@ def cmd_sheet(args):
 
 def cmd_pick(args):
     r = load(args.recipe)
+    if "img2img" in r:
+        # a two-pass layer: the seed only picks the composition, and the pixel pass of the LoRA
+        # picture alone would overwrite the committed asset with the coarse art it replaced
+        r["picked"] = args.seed
+        (RECIPES / f"{r['id']}.json").write_text(json.dumps(r, indent=2, ensure_ascii=False) + "\n")
+        import farshore
+        return farshore.main()
     px = r.get("pixel", {})
     raw, _ = txt2img(payload(r, args.seed))
     img = pixelate(raw, px.get("height", 180), px.get("colors", 0),
