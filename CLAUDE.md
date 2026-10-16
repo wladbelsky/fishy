@@ -101,6 +101,8 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
   texture requests and `fetch()` are refused — the wallpaper once showed only the procedural sky —
   and WebGL refuses cross-origin images even when they do load. data: URIs are not cross-origin.
   (This replaced an `ASSET_V` cache-buster for texture URLs; the bundle's own `?v=N` covers it now.)
+  The bundle carries every PNG re-encoded as an indexed PNG (all assets have at most 256 colours),
+  verified to decode to the same pixels: ~273 KB became ~108 KB. The files in `assets/` stay RGBA.
 - **rtBG's alpha is a sky mask**, not transparency: the sky writes 0 and everything in front of it 1.
   Pass C lays the canvas-resolution clouds (rtCloud) in only where it is 0, and the water reflects
   clouds the same way. Anything new in pass A that should hide the sky must write alpha 1. Pass C

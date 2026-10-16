@@ -7,18 +7,41 @@ refuses to upload those into a texture. data: URIs are not cross-origin, so one 
 same on file://, inside Wallpaper Engine and over http, with no server and no build step.
 
 Run after adding or changing any asset, then bump the ?v=N on the <script> tags."""
-import base64, json, os
+import base64, io, json, os
+
+import numpy as np
+from PIL import Image
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 dirs = ['assets/layers', 'assets/sprites', 'assets/fish']
+
+
+def packed(path):
+    """The PNG as an indexed one (palette + tRNS) when it has at most 256 RGBA colours — every
+    asset does, the pixel pass quantises to 12-20 — and only if it decodes to exactly the same pixels.
+    RGBA PNGs spend 4 bytes a pixel before deflate; indexed ones 1, which took the bundle from ~280 KB
+    to ~105 KB. The committed files stay as they are: this is the bundle's encoding, not the art."""
+    raw = open(path, 'rb').read()
+    im = Image.open(io.BytesIO(raw)).convert('RGBA')
+    px = np.asarray(im)
+    cols, idx = np.unique(px.reshape(-1, 4), axis=0, return_inverse=True)
+    if len(cols) > 256:
+        return raw
+    p = Image.fromarray(idx.reshape(px.shape[:2]).astype(np.uint8), 'P')
+    p.putpalette(cols.astype(np.uint8).tobytes(), rawmode='RGBA')
+    out = io.BytesIO(); p.save(out, 'PNG', optimize=True)
+    back = np.asarray(Image.open(io.BytesIO(out.getvalue())).convert('RGBA'))
+    if not np.array_equal(back, px):
+        return raw
+    return min(raw, out.getvalue(), key=len)
+
 
 files = {}
 for d in dirs:
     for name in sorted(os.listdir(os.path.join(root, d))):
         if name.endswith('.png'):
             rel = d + '/' + name
-            with open(os.path.join(root, rel), 'rb') as f:
-                files[rel] = 'data:image/png;base64,' + base64.b64encode(f.read()).decode('ascii')
+            files[rel] = 'data:image/png;base64,' + base64.b64encode(packed(os.path.join(root, rel))).decode('ascii')
 
 fish = json.load(open(os.path.join(root, 'assets/fish.json'), encoding='utf-8'))
 # the runtime needs no prompt text; keep the bundle lean
