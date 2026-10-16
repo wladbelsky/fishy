@@ -47,7 +47,7 @@ function applyUserProperties(p) {
   const tm = str('timemode'); if (tm !== undefined) CFG.timeMode = tm;
   const ph = str('pixelheight'); if (ph !== undefined) CFG.pixelHeight = parseInt(ph, 10) || 270;
   for (const [c, k] of [['bite', 'bite'], ['showCatchLog', 'showcatchlog'], ['saveCatch', 'savecatch'],
-                        ['birds', 'birds'], ['train', 'train'], ['reflections', 'reflections']]) {
+                        ['birds', 'birds'], ['train', 'train'], ['reflections', 'reflections'], ['mirror', 'mirror']]) {
     const v = bool(k); if (v !== undefined) CFG[c] = v;
   }
   const sc = str('schemecolor');

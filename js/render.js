@@ -63,21 +63,51 @@ uniform vec2 uBGShift, uTrainShift, uBoatShift;   // the bands' sub-pixel offset
 uniform vec3 uLift;      // additive, pushes shadows towards the night/haze colour
 uniform vec3 uGain;      // multiplicative, the overall light colour
 uniform float uSat;      // 0 = grey, 1 = as rendered
+uniform vec2 uRT;        // render-target size, px
+uniform float uHorizon, uTime, uSwell, uMirror;
+uniform float uBoatWater;   // the boat's waterline as shown, uv y
 varying vec2 vUv;
-void main() {
-  vec4 b = texture2D(tBG, vUv - uBGShift);
+
+/* everything behind the lake, as it shows at p: background, sky, clouds, train */
+vec3 scene(vec2 p) {
+  vec4 b = texture2D(tBG, p - uBGShift);
   vec3 c = b.rgb;
   if (b.a < 0.5) {
     // the sky is at infinity: take it unslid, or the stars, sun and moon crept with the far shore and
     // jumped back a whole target pixel each time it stepped
-    vec4 s = texture2D(tBG, vUv);
+    vec4 s = texture2D(tBG, p);
     if (s.a < 0.5) c = s.rgb;
-    vec4 k = texture2D(tCloud, vUv); c = mix(c, k.rgb, k.a);
+    vec4 k = texture2D(tCloud, p); c = mix(c, k.rgb, k.a);
   }
+  vec4 t = texture2D(tTrain, p - uTrainShift);
+  return c * (1.0 - t.a) + t.rgb;
+}
+
+void main() {
+  vec3 c;
+  float below = uHorizon - vUv.y, dx = 0.0;
+  if (uMirror > 0.5 && below > 0.0) {
+    // the lake's mirror, at screen resolution: the background is still its own pixel art, but each
+    // screen row shifts by a fraction of a target pixel, so the reflection wavers like a mirror instead
+    // of tearing in whole blocks. The lake (rtMain) lets it through by 1 - alpha.
+    float near = pow(clamp(below / max(uHorizon, 0.001), 0.0, 1.0), 0.65);
+    float y = vUv.y * uRT.y, ph = uTime * (0.9 + 0.8 * near);
+    dx = (sin(y * (2.1 - 1.3 * near) + ph * 2.3) * 0.55 + sin(y * (0.7 - 0.4 * near) - ph * 1.4 + vUv.x * 5.0) * 0.45)
+       * (0.25 + 1.6 * near) * uSwell / uRT.x;
+    c = scene(clamp(vec2(vUv.x + dx, uHorizon + below * 0.82), 0.0, 1.0));
+  } else c = scene(vUv);
   // the rest is premultiplied (drawn over a transparent clear), so "over" is c * (1 - a) + rgb;
   // additive light (fireflies, the legendary glow) leaves alpha 0 and simply adds
-  vec4 t = texture2D(tTrain, vUv - uTrainShift);  c = c * (1.0 - t.a) + t.rgb;
   vec4 m = texture2D(tMain, vUv);                 c = c * (1.0 - m.a) + m.rgb;
+  // the boat, the man and his rod mirrored about his own waterline (the boat band rides the swell, so
+  // the lake's mirror cannot show them), with the same waver, as strongly as the lake reflects there
+  // and fading with depth
+  float bd = uBoatWater - vUv.y;
+  if (uMirror > 0.5 && bd > 0.0 && bd < 40.0 / uRT.y) {
+    vec4 r = texture2D(tBoat, vec2(vUv.x + dx, uBoatWater + bd) - uBoatShift);
+    float f = (1.0 - m.a) * (1.0 - smoothstep(0.0, 40.0 / uRT.y, bd));
+    c = c * (1.0 - r.a * f) + r.rgb * f;
+  }
   vec4 o = texture2D(tBoat, vUv - uBoatShift);    c = c * (1.0 - o.a) + o.rgb;
   vec4 n = texture2D(tNear, vUv);                 c = c * (1.0 - n.a) + n.rgb;
   vec3 col = c * uGain + uLift;
@@ -125,6 +155,8 @@ RENDER.init = function (canvas) {
       uLift: { value: new THREE.Vector3(0, 0, 0) },
       uGain: { value: new THREE.Vector3(1, 1, 1) },
       uSat: { value: 1 },
+      uRT: { value: new THREE.Vector2(480, 270) }, uHorizon: { value: HORIZON_UV },
+      uTime: { value: 0 }, uSwell: { value: 1 }, uMirror: { value: 0 }, uBoatWater: { value: -1 },
     }, depthWrite: false, depthTest: false,
   });
   this._blitScene = new THREE.Scene();
@@ -186,6 +218,7 @@ RENDER.draw = function () {
   g.uBGShift.value.set(this.bgShift.x / this.W, this.bgShift.y / this.H);
   g.uTrainShift.value.set(this.trainShift.x / this.W, this.trainShift.y / this.H);
   g.uBoatShift.value.set(this.boatShift.x / this.W, this.boatShift.y / this.H);
+  g.uRT.value.set(this.W, this.H);
 
   r.setRenderTarget(null);
   r.clear(true, true, false);

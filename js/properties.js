@@ -146,8 +146,14 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
- "parallax": {
+ "mirror": {
   "order": 35,
+  "text": "Mirror-smooth reflections",
+  "type": "bool",
+  "value": true
+ },
+ "parallax": {
+  "order": 36,
   "text": "Mouse parallax, %",
   "type": "slider",
   "min": 0,

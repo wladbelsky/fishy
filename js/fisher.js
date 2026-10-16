@@ -691,7 +691,8 @@ const FISHER = {
       p.rUni.uTint.value.copy(p.uni.uTint.value);
       p.rUni.uWater.value.copy(pal.water);
       p.rUni.uAmp.value = 0.006 + 0.012 * swell;
-      p.refl.visible = CFG.reflections;
+      p.refl.visible = CFG.reflections && !CFG.mirror;      // with the mirror, pass C reflects the boat band
     }
+    RENDER._grade.uniforms.uBoatWater.value = 0.5 + (this.group.position.y + this.waterY + RENDER.boatShift.y) / RENDER.H;
   },
 };

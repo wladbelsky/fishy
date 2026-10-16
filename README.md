@@ -85,6 +85,7 @@ wallpaper's local storage — in WE that storage is per monitor and is wiped in 
 | Birds | `birds` | on |
 | Lakeside train | `train` | on |
 | Water reflections | `reflections` | on |
+| Mirror-smooth reflections | `mirror` | on |
 | Mouse parallax, % | `parallax` | 100 (0–200) |
 | FPS limit | `fpslimit` | 30 (15–60) |
 

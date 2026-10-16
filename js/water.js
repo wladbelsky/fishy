@@ -17,6 +17,7 @@ uniform vec2 uTexel;          // 1 / render target size, for snapping
 uniform vec3 uWater, uDeep, uGlintCol;
 uniform vec2 uGlint;          // the lit body's uv; glitter rides a column under it
 uniform float uHorizon, uTime, uSwell, uGlintK, uReflect, uNight, uAspect;
+uniform float uMirror;        // 1: pass C draws the reflection at screen resolution (render.js)
 /* splash rings: xy = centre in uv, z = age in seconds (negative = slot unused), w = strength */
 uniform vec4 uRings[RING_N];
 /* fish under the surface: xy = centre in uv, z = heading on the lake plane, w = half-length in uv-y
@@ -55,8 +56,14 @@ void main() {
 
   // water body colour: deeper and darker towards the viewer
   vec3 body = mix(uWater, uDeep, near);
-  float k = uReflect * (0.70 - 0.40 * near);        // never a full mirror, and fades as the angle opens
-  vec3 col = mix(body, refl * 0.80 + body * 0.20, k);
+  // never a full mirror, and fades as the angle opens. The screen-resolution mirror holds more of
+  // it: a clear reflection is what makes it read as still water, and it no longer tears into blocks
+  float k = uReflect * (uMirror > 0.5 ? 0.90 - 0.32 * near : 0.70 - 0.40 * near);
+  // mirror: the reflection is not mixed in here but left to pass C, which samples the background at
+  // screen resolution. Its share goes out as 1 - alpha, and everything below that scales or mixes the
+  // colour scales the share too, so pass C's "c * (1 - a) + rgb" puts it back exactly
+  float rs = uMirror * 0.85 * k;
+  vec3 col = uMirror > 0.5 ? body * (1.0 - rs) : mix(body, refl * 0.80 + body * 0.20, k);
 
   // fish under the surface. Each one swims on the lake plane: its shape is laid out there and squashed
   // by LAKE_SQ on the way to the screen, like the splash rings, so broadside it is long and thin and
@@ -76,7 +83,7 @@ void main() {
     float wdt = 0.42 * (1.0 + 0.2 * q.x);            // 0.30 left a broadside fish two pixels thick: a stick
     float e = q.x * q.x + (q.y * q.y) / (wdt * wdt);
     float fin = step(0.85, back) * step(back, 1.3) * step(abs(q.y), (back - 0.8) * 1.2);
-    if (e < 1.0 || fin > 0.5) col *= 1.0 - uFishK * (e < 0.3 ? 0.46 : 0.26);
+    if (e < 1.0 || fin > 0.5) { float f = 1.0 - uFishK * (e < 0.3 ? 0.46 : 0.26); col *= f; rs *= f; }
   }
 
   // crests catch the light: short level dashes in two flat steps. A smoothstep of the swell drew
@@ -119,13 +126,14 @@ void main() {
     float fade = 1.0 - smoothstep(0.0, RING_LIFE, age);
     float ring = step(abs(rr - rad) / g, 0.6) + 0.6 * step(abs(rr - rad * 0.62) / g, 0.5) * step(0.25, age);
     float k = floor(min(ring, 1.0) * fade * uRings[i].w * 3.0 + 0.5) / 3.0;   // three flat steps
-    col = mix(col, mix(uGlintCol, vec3(1.0), 0.45), k * 0.55);
+    col = mix(col, mix(uGlintCol, vec3(1.0), 0.45), k * 0.55); rs *= 1.0 - k * 0.55;
   }
 
   float shore = 1.0 - smoothstep(0.0, 0.035, below);
-  col = mix(col, mix(col, uGlintCol, 0.25) * 1.12, shore * 0.5);
+  // = col * (1 - 0.08 shore) + 0.14 shore * glint, written so the reflection's share follows
+  col = col * (1.0 - 0.08 * shore) + uGlintCol * 0.14 * shore; rs *= 1.0 - 0.08 * shore;
 
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, 1.0 - rs);
 }`;
 
 /* A fixed pool, so a dense track cannot grow the uniform array or the per-fragment loop. A new ring
@@ -147,7 +155,7 @@ const WATER = {
       uWater: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() },
       uGlintCol: { value: new THREE.Color() }, uGlint: { value: new THREE.Vector2(0.5, 0.5) },
       uHorizon: { value: HORIZON_UV }, uTime: { value: 0 }, uSwell: { value: 1 },
-      uGlintK: { value: 0.5 }, uReflect: { value: 1 }, uNight: { value: 0 },
+      uGlintK: { value: 0.5 }, uReflect: { value: 1 }, uNight: { value: 0 }, uMirror: { value: 1 },
       uAspect: { value: 16 / 9 },
       uRings: { value: Array.from({ length: RING_N }, () => new THREE.Vector4(0, 0, -1, 0)) },
       uFish: { value: Array.from({ length: FISH_N }, () => new THREE.Vector4(0, 0, 0, 0)) },
@@ -237,6 +245,9 @@ const WATER = {
     u.uDeep.value.copy(pal.water).multiplyScalar(0.62);
     u.uNight.value = sk.night;
     u.uReflect.value = CFG.reflections ? 1 : 0;
+    u.uMirror.value = CFG.mirror ? 1 : 0;
+    const g = RENDER._grade.uniforms;                  // pass C draws the mirror with the same swell
+    g.uTime.value = t; g.uSwell.value = swell; g.uMirror.value = CFG.mirror && CFG.reflections ? 1 : 0;
     this._swim(dt, WORLD.rodLife, sk.night);
     // the glitter follows whichever body is lit, and dies when neither is up
     const lit = sk.sun.vis >= sk.moon.vis ? sk.sun : sk.moon;

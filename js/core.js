@@ -43,6 +43,7 @@ const CFG = {
   birds: true,
   train: true,
   reflections: true,
+  mirror: true,           // reflections at screen resolution (pass C), not on the 270-row grid
   parallax: 1,
   fpsLimit: 30,
   scheme: [0.22, 0.35, 0.45],

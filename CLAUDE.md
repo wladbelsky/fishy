@@ -73,7 +73,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/main.js` | scene init, WE property listener, URL params, main loop | **done** |
 | `js/properties.js` | **generated** from `project.json` — do not edit by hand | **done** |
 | `js/settings.js` | browser-only drawer built from `WE_PROPERTIES`, + preview audio sources | **done** |
-| `project.json` | WE manifest + 18 user properties | **done** |
+| `project.json` | WE manifest + 19 user properties | **done** |
 | `js/audio.js` | `AudioAnalyzer` — copied verbatim from music-engine; `DemoSource` + `WebAudioSource` | **done** |
 | `js/world.js` | audio → `swell`/`rodLife`/`sparkle`/`energy` with non-zero idle floors, tagged beats | **done** |
 | `js/fx.js` | `Pool` of instanced quads; fireflies, water glints, splash droplets | **done** |
@@ -109,6 +109,10 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 - **The other bands are premultiplied**: rtTrain, rtMain (lake, particles), rtBoat and rtNear are cleared to
   transparent and stacked in pass C as `c * (1 - a) + rgb`. Opaque materials write alpha 1, normal
   blending over a transparent clear yields premultiplied colour, additive light keeps alpha 0.
+  **The lake is the exception** with the mirror on (`CFG.mirror`): it writes `1 - alpha` = the
+  reflection's share and leaves the reflection itself to pass C, which samples the background (and,
+  about the boat's own waterline, the boat band) at screen resolution. Anything in the lake shader
+  that scales or mixes `col` must scale `rs` the same way, or pass C puts the reflection back wrong.
 - **Parallax glides, it does not step** (`render.js` header). Each band is drawn on its own pixel grid
   and only stacked at canvas resolution: the background, the train and the boat move in whole target
   pixels and pass C slides them by the leftover fraction (`RENDER.bgShift`, `trainShift`, `boatShift`;
@@ -206,6 +210,13 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 - **Golden hour has its own key frame (18:00).** Between noon blue and the 19:00 dusk only the clouds
   warmed up. Night clouds carry a moonlit crown (`uRim`), or they read as dark plates cut out of the
   stars.
+- **The reflection is a mirror, not blocks** (after Kingdom Two Crowns): the background is still its
+  own pixel art, but pass C shifts each *screen* row by a fraction of a target pixel, so it wavers
+  smoothly instead of tearing in 4 px blocks, and the lake holds more of it (`0.90 - 0.32 near`). The
+  boat, the man and the lantern are mirrored by pass C too, about the boat's waterline
+  (`uBoatWater`); their 270-row flipped sprites only draw with the mirror off. The surface detail —
+  crests, glitter, rings, fish — stays on the 270-row grid: crisp pixel highlights on a smooth mirror
+  is the look.
 - One palette per time-of-day key frame; the day cycle interpolates between palettes, so every layer
   texture is authored **palette-neutral enough to be tinted** rather than baked for one hour.
 - SD output is not pixel art by itself. `tools/sdgen.py` does the pixel pass: downscale to the target
