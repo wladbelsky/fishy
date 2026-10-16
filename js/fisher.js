@@ -153,20 +153,23 @@ const FISHER = {
   dist: 0.42,
   /* the boat's width as a fraction of the frame — the medium shot the scene is framed for */
   boatW: 0.26,
-  /* Measured off boat.png (texture rows from the top, 25 tall): prow 0-7, gunwale 8-9, a gap into
-   * the hull 10-11, hull 12-20, and narrow stilts 21-24 that the generation added under it. With the
-   * waterline at the sprite's bottom the boat stood on those stilts above the lake and the man stood
-   * on top of it. Fractions are of the sprite height, from the bottom:
-   *   water  where the lake cuts the hull — everything below is submerged and not drawn
-   *   bench  where a seated man's hips rest, a little under the gunwale
-   *   keel   the floor he stands on — *below* the waterline, as a real boat's floor is. With his
-   *          feet at the waterline he seemed to stand on top of the gunwale. */
-  water: 0.32, bench: 0.56, keel: 0.20, standX: -0.10,
+  /* Measured off boat.png (tools/boatsprite.py; 38 rows, seen a little from above). Amidships, where
+   * he sits, the near gunwale's top is row 23 and the keel row 36; the keel rises towards both ends.
+   * Fractions are of the sprite height, from the bottom:
+   *   gunwale  the near gunwale's top amidships — where the rod is laid while he shows the catch
+   *   water    where the lake cuts the hull: a third of the hull below the gunwale is under water,
+   *            and the rising ends ride clear of it
+   *   bench    where a seated man's hips rest, on a thwart a little under the gunwale
+   *   keel     the floor he stands on. The near side (boat.png) hides everything of him below the
+   *            gunwale, so the floor only has to be low enough that standing he is not on the rim.
+   * The old flat profile needed its numbers measured around stilts the generation had put under it;
+   * a new boat sprite needs them measured again. */
+  gunwale: 0.40, water: 0.18, bench: 0.33, keel: 0.19, standX: -0.10,
   pose: 'sit', _poseT: 9, hover: false, _ox: 0, _oy: 0, _ease: new THREE.Vector2(),
   depth: 0.40,                     // parallax depth, like LAYER_DEFS: 0 horizon .. 1 in your lap
 
   load(onDone) {
-    const srcs = { boat: 'assets/sprites/boat.png' };
+    const srcs = { boat: 'assets/sprites/boat.png', boatBack: 'assets/sprites/boat_back.png' };
     for (const n of POSES_ALL) srcs[n] = 'assets/sprites/fisher_' + n + '.png';
     const loader = new THREE.TextureLoader();
     let left = Object.keys(srcs).length;
@@ -210,10 +213,13 @@ const FISHER = {
   },
 
   build(fgScene) {
-    if (!this.tex.boat || POSES_ALL.some(n => !this.tex[n]) || typeof POSE_DATA === 'undefined') return this;
+    if (!this.tex.boat || !this.tex.boatBack || POSES_ALL.some(n => !this.tex[n]) || typeof POSE_DATA === 'undefined') return this;
     this.group = new THREE.Group();
     // the man is behind the hull (39 < 40) so the gunwale hides his legs; same for the reflections
-    this.parts = [this._part('boat', 'boat', 40, 35), this._part('fisher', 'sit', 39, 34)];
+    // he sits *in* the boat: its far side and inside behind him (38.5), its near side in front (40),
+    // which hides his legs below the gunwale. The reflections mirror the same way
+    this.parts = [this._part('boat', 'boat', 40, 35), this._part('fisher', 'sit', 39, 34),
+                  this._part('boatBack', 'boatBack', 38.5, 34.5)];
     for (const p of this.parts) { this.group.add(p.refl); this.group.add(p.mesh); }
     this._buildTackle();
     this._buildChest();
@@ -232,15 +238,18 @@ const FISHER = {
     this.bh = Math.round(this.bw * boat.height / boat.width);
     // one texel-to-pixel scale for boat and man alike, so they stay in proportion at any width
     this.k = this.bw / boat.width;
-    const b = this.parts[0];
-    b.mesh.scale.set(this.bw, this.bh, 1);
-    b.mesh.position.set(0, 0, 0);
+    const b = this.parts[0], bb = this.parts[2];
     this.waterY = Math.round(-this.bh / 2 + this.bh * this.water);
     this.benchY = Math.round(-this.bh / 2 + this.bh * this.bench);
     this.floorY = Math.round(-this.bh / 2 + this.bh * this.keel);
-    b.uni.uCut.value = b.rUni.uCut.value = this.water;
-    b.refl.scale.set(this.bw, -this.bh, 1);
-    b.refl.position.set(0, 2 * this.waterY, 0);         // mirrored about the waterline
+    this.gunY = Math.round(-this.bh / 2 + this.bh * this.gunwale);
+    for (const p of [b, bb]) {
+      p.mesh.scale.set(this.bw, this.bh, 1);
+      p.mesh.position.set(0, 0, 0);
+      p.uni.uCut.value = p.rUni.uCut.value = this.water;
+      p.refl.scale.set(this.bw, -this.bh, 1);
+      p.refl.position.set(0, 2 * this.waterY, 0);       // mirrored about the waterline
+    }
     this.footX = Math.round(this.bw * this.standX);
     this._placePose(this.pose);
     if (this.chest) this._layoutChest();
@@ -385,7 +394,7 @@ const FISHER = {
   /* A little behind his back, clear of the stern's curl; the pole rises to about his shoulder and the
    * lantern hangs from a short arm reaching aft. */
   _layoutLantern() {
-    const gun = Math.round(-this.bh / 2 + this.bh * 0.66);
+    const gun = this.gunY;
     this.poleX = Math.round(-this.bw * 0.33);
     this.poleTop = gun + LANTERN.pole;
     const pos = this.pole.geometry.attributes.position;
@@ -495,7 +504,7 @@ const FISHER = {
     } else {
       // showing the catch: the rod is laid along the gunwale, its tip out over the bow; it used to
       // simply vanish and reappear
-      const gun = -this.bh / 2 + this.bh * 0.66;
+      const gun = this.gunY;
       bx = this.footX - this.bw * 0.20; by = gun + 1;
       tx = bx + L * 0.98; ty = gun + 3;
       cx = (bx + tx) / 2; cy = (by + ty) / 2 + 0.5;

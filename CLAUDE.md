@@ -65,6 +65,7 @@ looks right in silence. If an effect reads as "a bar reacting to sound", it is w
 | `js/village.js` | procedural alpine village on a meadow above the railway: three rows of houses, firs, an onion-domed church, three windmills; windows light up one by one at dusk and thin out after midnight | **done** |
 | `js/train.js` | lakeside railway: an embankment at the waterline, the SD train every few minutes in its own band, lit windows, steam pool | **done** |
 | `tools/farshore.py` | the far shore in two passes: the LoRA txt2img for composition, img2img without the LoRA for detail, sky painted blue to cut it | **done** |
+| `tools/boatsprite.py` | the boat from SD: cut, holes closed, levelled, split along the near gunwale into `boat.png` (front) and `boat_back.png` | **done** |
 | `tools/trainsprite.py` | composes `assets/sprites/train.png` + `train_lamps.png` + `train.json` from two SD pictures (engine, car): cut, shrink, couple, find the windows | **done** |
 | `js/birds.js` | procedural 7x4 bird silhouettes, flocks by day and dusk, fixed pool | **done** |
 | `js/layers.js` | parallax rig: `LAYER_DEFS`, fits (`coverW`/`h`/`tile`), depth → slide + haze + order | **done** |
@@ -321,11 +322,15 @@ written, and getting it wrong looks like a model problem when it is not:
   comes back a young man. Some seeds also seat him on a stool or a bucket: skip those.
 - Pose prompts must leave the hands empty (`fishing rod, fish, holding object` negated): the rod is
   drawn as a curve so it can bend, and the catch is a separate sprite that changes per species.
-- He is drawn **behind** the hull, and both are cut at the waterline (`uCut`). The boat sprite had
-  stilts under the hull; with the waterline at the sprite's bottom the boat stood on them above the
-  lake and he stood on top of it. The floor he stands on is *below* the waterline (`keel`), as in a
-  real boat — at the waterline he looked like he stood on the gunwale. The fractions are measured
-  off `boat.png`; a new boat sprite needs them measured again.
+- **He sits *in* the boat.** The boat is seen a little from above (`tools/boatsprite.py`, seed 1205),
+  so its thwarts and far gunwale show, and it is split along the near gunwale: `boat_back.png` (far
+  side and inside) is drawn behind him, `boat.png` (near gunwale and hull) in front, hiding his legs
+  below the rim. The first boat was a flat profile with no inside: SD had left the inside as white
+  backdrop, the key cut it, and the stern showed the lake through its curl — `fill_holes` could not
+  help, the "hole" really was backdrop. Both parts are cut at the waterline (`uCut`); the fractions
+  (`gunwale`, `water`, `bench`, `keel`) are measured off the sprite and need measuring again with a
+  new one. Ask for "empty boat" and negate skeleton/bones/cargo and stand/legs: "ribs" filled every
+  boat with a skeleton, and the model likes to put orbs in it and stand it on legs.
 - The catch hangs from the raised fist **by its head**, which needs `face` per species in
   `fish.json` (which end is the head). It was guessed from the silhouette — the taller end is the
   tail fin — and checked by eye; the guess missed 2 of 42.
