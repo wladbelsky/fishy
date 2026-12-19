@@ -77,6 +77,7 @@ function applyUserProperties(p, src) {
   num('cycleMinutes', 'cycleminutes');
   num('audioSensitivity', 'audiosensitivity', 0.01);
   num('audioReactivity', 'audioreactivity', 0.01);
+  num('clouds', 'clouds', 0.01);
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -174,7 +175,6 @@ function init() {
   renderer.toneMappingExposure = parseFloat(QS.get('exp') || '1');
   scene = new THREE.Scene();
   scene.background = new THREE.Color();
-  scene.fog = new THREE.Fog(0x000000, 1, 2);
   sunLight = new THREE.DirectionalLight(0xffffff, 1);
   scene.add(sunLight, sunLight.target);
   hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
@@ -182,6 +182,7 @@ function init() {
   CAM.init();
   SKY.init(scene);
   WATER.init(scene);
+  initAir();
   probe = buildProbe();
   scene.add(probe);
   initPipeline();
@@ -290,6 +291,16 @@ function buildProbe() {
   return g;
 }
 
+/* it rides the sea: its place on the water's height, leaning with the slope — the same `waveH` the shader draws */
+const _afloat = {},
+  _lean = new V3();
+function floatProbe(dt) {
+  const w = waveAt(0, 0, _afloat);
+  probe.position.set(0, w.y - 0.25, 0);
+  _lean.set(w.nx * 0.7, w.ny, w.nz * 0.7).normalize();
+  probe.quaternion.setFromUnitVectors(probe.up, _lean);
+}
+
 /* ---- the render pipeline: the scene pass, bloom of what is brighter than white; then three's own output transform
    (tone mapping, sRGB) ---- */
 const PIPE = { rp: null, scene: null, bloom: null, key: null };
@@ -323,20 +334,41 @@ function renderFrame() {
   PIPE.rp.render();
 }
 
-/* ---- the light on the scene: whichever of the sun and the moon is up, and the sky's fill ---- */
+/* ---- the air between the camera and what it looks at: the distance takes the colour the sky has that way. One fog
+   for every material of the scene (the water and the dome do their own); `AIR.k` 0 in the isometric view, which has no
+   distance. ---- */
+const AIR = { k: null };
+function initAir() {
+  const { Fn, uniform, float, vec3, exp, length, normalize, positionWorld, cameraPosition } = THREE.TSL;
+  AIR.k = uniform(1);
+  const to = positionWorld.sub(cameraPosition),
+    far = Fn(() => {
+      const d = length(to).div(WATER.HAZE);
+      return float(1)
+        .sub(exp(d.mul(d).negate()))
+        .mul(AIR.k);
+    })(),
+    air = Fn(() => {
+      const v = normalize(to);
+      return SKY.at(normalize(vec3(v.x, 0.02, v.z)), 'air');
+    })();
+  scene.fogNode = THREE.TSL.fog(air, far);
+}
+
+/* ---- the light on the scene: whichever of the sun and the moon is up, and the sky's fill. Both are low all day
+   (js/sky.js), so the fill is strong: a deck faces the sky, not the sun. ---- */
+const LIGHT = { SUN: 3.2, MOON: 0.5, SKY: [1.9, 1.5] };
 function updateLights() {
-  const t = CAM.tgt;
+  const t = CAM.tgt,
+    day = 1 - SKYB.night;
   sunLight.position.copy(SKY.light).multiplyScalar(600).add(t);
   sunLight.target.position.copy(t);
-  sunLight.color.copy(PAL.sun);
-  sunLight.intensity = SKY.lightK * (SKY.moonlit ? 0.5 : 3);
+  sunLight.color.copy(SKY.moonlit ? SKY.U.moonCol.value : PAL.sun);
+  sunLight.intensity = SKY.lightK * (SKY.moonlit ? LIGHT.MOON : LIGHT.SUN);
   hemi.color.copy(PAL.amb);
   hemi.groundColor.copy(PAL.water);
-  hemi.intensity = 1.5;
-  const f = CAM.fog();
-  scene.fog.color.copy(PAL.skyHor);
-  scene.fog.near = f[0];
-  scene.fog.far = f[1];
+  hemi.intensity = lerp(LIGHT.SKY[0], LIGHT.SKY[1], day);
+  AIR.k.value = CFG.cam === 'iso' ? 0 : 1;
   scene.background.copy(CFG.cam === 'iso' ? PAL.water : PAL.skyHor);
 }
 
@@ -381,8 +413,9 @@ function step(dt) {
   dayPalette(hour, PAL);
   SKYB = skyBodies(hour);
   CAM.update(dt);
-  SKY.update(PAL, SKYB);
+  SKY.update(dt, PAL, SKYB, Date.now());
   WATER.update(dt, PAL);
+  floatProbe(dt);
   updateLights();
 }
 

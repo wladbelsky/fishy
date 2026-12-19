@@ -71,6 +71,14 @@ const WE_PROPERTIES = {
   "value": 20,
   "condition": "timemode.value == 'cycle'"
  },
+ "clouds": {
+  "order": 6,
+  "text": "Clouds, %",
+  "type": "slider",
+  "min": 0,
+  "max": 200,
+  "value": 100
+ },
  "audiosensitivity": {
   "order": 10,
   "text": "Audio sensitivity, %",
