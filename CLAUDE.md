@@ -130,7 +130,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   waves together are level along `DIR`: crest lines of single components crossed as an X), a lace of older foam
   behind them; no haze and no far edge. `CAM.ISO_H` 110 m of sea across the frame's height (it was 150: she was small).
 - **The sheet** follows the camera's target snapped to its finest cell (`GRID`: cells grow with the distance,
-  `RMAX` 7 km), fading into the sky's own colour before its edge (`EDGE`, `HAZE`; neither in the isometric view).
+  `RMAX` 7 km), fading into the sky's own colour before its edge (`EDGE`; not in the isometric view).
   `WAVE.rebase(dx, dz)` is for the floating origin of stage 2: phases are moved so the sea stays as it was (tested).
 - **Shading is by the pixel's footprint** (`px` from `dFdx` / `dFdy` of the world position), never by the camera's
   kind: a component fades as a pixel outgrows it, foam's lace fades past 4–16 m a pixel, the glitter widens. Both
@@ -152,6 +152,11 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   with its path on the water. Not astronomy — the palettes of the hour are authored, the arcs are staged for them.
   Around dawn and dusk both are up for a while. The moon's lit part is the date's (`moonPhase`), its dark part lets the
   sky through.
+- **The mist on the sea** (`SKY.MIST`; the user, 2026-12-19: the horizon's line was too plain): one colour
+  (`SKY.mist(d)`) and one rule (`mistAt(dist)`) for all that has a distance — the sheet takes more of it the further
+  off, the dome less of it up from the horizon, an island or a ship more at its foot than at its top (`TOP`; js/main.js,
+  `AIR`) — so there is no line where one ends. Thicker about dawn and dusk (`DUSK`). Not in the isometric view.
+  The horizon is straight, and rightly: from 18 m up the earth's bend over the whole frame is under a pixel.
 - **`SKY.at(d, mode)`** is the one sky: `'full'` the dome (gradient, glows, stars hashed by direction, the discs,
   clouds on a plane, drifting with `WIND`), `'soft'` what the water mirrors (no discs, no stars), `'air'` the colour
   the distance takes (the scene's `fogNode`, the sheet's far fade). Anything that needs the sky's colour asks it.
@@ -253,8 +258,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **The lights**: a lighthouse turns one to three beams in a period of its own, so a flash is seen whenever a beam
   sweeps past the eye (`marks`: no table of characters); at night its beams are drawn (one instanced cone mesh). A
   buoy's light keeps its mark's rhythm (`WORLD.MARKS`, `rhythm`). Glows keep a few pixels whatever the distance
-  (`glow`). The air thickens sooner than the sea's own haze (`AIR.FAR`): an island 3 km off is a third the sky's
-  colour.
+  (`glow`). The air over the mist is clearer (`AIR.FAR`): an island
+  3 km off stands out of it by its hills.
 - **The sea's colour by the world** (js/water.js): `LAND.dtex`, a 192² map of 12 km round the camera (the depth's
   square root, the warmth, land), worked out a few rows a step when the camera has gone `MAP.SNAP` m from its middle
   and swapped in whole: deep water tinted by the zone (`cold`, `warm`), shallows the bottom's colour (`shallowC`
@@ -360,7 +365,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=109`.
+  WE's CEF caches aggressively. Current: `v=110`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -468,7 +473,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   - `tests/sea.spec.js`: the waves of both tables (bounded, level on average, a normal is a normal), a sea a view
     (the table and the mesh change with the camera at once, the isometric one drawn from its seed), the buoy on the
     surface the
-    shader draws, a moved world keeps its sea, the bass lifts the swell from its floor, foam by day in both views, the
+    shader draws, a moved world keeps its sea, the bass lifts the swell from its floor, foam by day in both views, no line at the horizon (the mist), the
     sun and the moon in the horizon view's frame, the moon's phase by the date, the `clouds` property, the generated
     textures the same at every start.
   - `tests/ship.spec.js`: the model (whole, the same twice, its budget; the showroom), the hull's formula, how she

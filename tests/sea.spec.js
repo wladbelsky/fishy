@@ -274,3 +274,42 @@ test('a sea a view: the table changes with the camera at once, whole — what fl
   expect(r.afloat).toBe(true);
   expect(r.back).toEqual(['horizon', ['horizon']]);
 });
+
+test('the horizon is no line: the sea and the sky melt into one mist, by day, at dusk and by night', async ({ wp }) => {
+  // (looking east, over open sea: no island, no light's path)
+  await wp.boot({ query: '?hour=13&az=90&clouds=0' });
+  const r = await wp.run(() => {
+    const cv = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight }),
+      g = cv.getContext('2d', { willReadFrequently: true }),
+      // the largest step between a row and the one under it, about the horizon (each row's mean over the frame)
+      step2 = () => {
+        __t.render();
+        g.drawImage(renderer.domElement, 0, 0, innerWidth, innerHeight);
+        const q = new V3(CAM.persp.position.x + 1e6, 0, CAM.persp.position.z).project(CAM.persp),
+          y0 = Math.round(((1 - q.y) / 2) * innerHeight),
+          rows = [];
+        for (let y = y0 - 8; y < y0 + 8; y++) {
+          const d = g.getImageData(0, y, innerWidth, 1).data;
+          let s = 0;
+          for (let i = 0; i < d.length; i += 4) s += (d[i] + d[i + 1] + d[i + 2]) / 3;
+          rows.push(s / (d.length / 4));
+        }
+        return Math.max(...rows.slice(1).map((v, i) => Math.abs(v - rows[i])));
+      },
+      out = [];
+    for (const h of [13, 19, 23]) {
+      CFG.fixedHour = h;
+      __t.sim(0.5);
+      const soft = step2();
+      SKY.U.mist.value = 0.05;
+      out.push([soft, step2()]);
+    }
+    return out;
+  });
+  // (of 255: no row differs from the next by more than the eye takes for a slope)
+  for (const [soft, bare] of r) {
+    expect(soft).toBeLessThan(4);
+    expect(soft).toBeLessThanOrEqual(bare + 0.5);
+  }
+  expect(Math.max(...r.map(([, bare]) => bare))).toBeGreaterThan(Math.max(...r.map(([soft]) => soft)) * 1.5);
+});

@@ -170,7 +170,6 @@ const WATER = {
   /* the grid: R0 m each way at S0 m a square, then each square GROW wider than the last, out to RMAX */
   GRID: CFG.low ? { R0: 96, S0: 3, GROW: 0.12, RMAX: 7000 } : { R0: 128, S0: 2, GROW: 0.09, RMAX: 7000 },
   EDGE: [4200, 6800], // where the sheet fades into the sky at the horizon, m from the camera
-  HAZE: 9000, // the clear air's reach, m (the distance fades by 1 − exp(−(d / HAZE)²))
   FOAM: 0.16, // how much the crests must pile up before they break, at a moderate sea
   SWELL: [0.9, 1.5], // the sea's state in silence and under the heaviest bass
   CARRY: 0.72, // how much of a higher sea's piling the water carries before it breaks (1: the foam never grows)
@@ -677,11 +676,9 @@ const WATER = {
 
       // (the isometric view has no distance)
       if (iso) return c;
-      // the air: the distance takes the sky's colour; and far off the sheet itself ends in the sky
-      const flat = normalize(vec3(V.x.negate(), 0.02, V.z.negate())),
-        air = SKY.at(flat, 'air'),
-        hz = dist.div(this.HAZE),
-        haze = one(exp(hz.mul(hz).negate())),
+      // the mist on the sea (js/sky.js): the same colour the dome has at the horizon; far off the sheet ends in it
+      const air = SKY.mist(V.negate()),
+        haze = SKY.mistAt(dist),
         edge = ss(this.EDGE[0], this.EDGE[1], dist);
       return mix(c, air, max(haze, edge));
     })();

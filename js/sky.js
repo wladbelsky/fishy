@@ -4,6 +4,10 @@
      'full'  the dome: the gradient, the sun's and the moon's discs, stars, clouds lit from the sun's side;
      'soft'  what the water mirrors: the gradient, the glow round the lights, clouds without their shading;
      'air'   the colour of the distance: the gradient and the glow only.
+   **The mist** (`MIST`) lies on the sea: there is no line where the water ends. Everything that has a distance takes the
+   same colour by the same rule (`mist`, `mistAt`): the sheet from some hundred metres out, more and more; the dome a
+   few degrees up from the horizon, less and less; an island or a ship (js/main.js, `AIR`) more at its foot than at its
+   top. It is thicker about dawn and dusk, and wanders a little by itself.
    The dome is a mesh that follows the camera, drawn last (only where nothing else is). The isometric view never sees it
    — an orthographic view has no horizon — but its water still mirrors `SKY.at`.
 
@@ -32,6 +36,11 @@ const SKY = {
   phase: 0.5, // the moon's: 0 new, 0.5 full
   cover: 0.4, // how much of the sky the clouds take, 0..1
   drift: new THREE.Vector2(),
+  /* M: m over which the mist has taken most of what is seen through it; POW: how late it begins; UP: how far up the sky
+     it reaches (a sine: 0.03 is 1.7°); TOP: m over the sea it thins away in; PALE: how much of the palette's own fog is
+     in its colour; DUSK: how much thicker it is with the sun at the horizon */
+  MIST: { M: 2800, POW: 1.3, UP: 0.03, TOP: 110, PALE: 0.35, DUSK: 0.5 },
+  mistK: 1,
 
   init(scene) {
     const {
@@ -73,6 +82,8 @@ const SKY = {
       cloudDark: col(),
       drift: uniform(new THREE.Vector2()), // the clouds' way over the sky, in texture units
       T: uniform(0),
+      fog: col(), // the mist's own colour, and how thick it is (1: as MIST has it)
+      mist: uniform(1),
     });
     const one = x => float(1).sub(x),
       hash = p => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)),
@@ -85,6 +96,10 @@ const SKY = {
           .add(texture(TEX.noise, uv.mul(3.3).add(U.drift.mul(2.1))).g.mul(0.28)),
       cover = n => ss(one(U.cloud).sub(0.1), one(U.cloud).add(0.16), n);
 
+    /* the mist's colour on a level bearing d (a unit vector; its height is not asked) */
+    this.mist = d => mix(this.at(vec3(d.x, 0.02, d.z).normalize(), 'air'), U.fog, this.MIST.PALE);
+    /* how much of it lies between the eye and something `dist` m off */
+    this.mistAt = dist => one(dist.mul(U.mist).div(this.MIST.M).pow(this.MIST.POW).negate().exp());
     this.at = (d, mode) => {
       const y = max(d.y, 0),
         sd = max(dot(d, U.sunDir), 0),
@@ -168,7 +183,9 @@ const SKY = {
           .add(0.55)
           .clamp(0, 1),
         cl = mix(U.cloudDark, U.cloudLit, lightK).add(U.sunCol.mul(pow(sd, 14).mul(0.5).mul(one(k)).mul(U.sunK)));
-      return mix(c, cl, k.mul(0.93));
+      c.assign(mix(c, cl, k.mul(0.93)));
+      // the mist over the horizon: all of it at the sea's edge, nothing a few degrees up
+      return mix(c, this.mist(d), y.div(U.mist.mul(this.MIST.UP)).negate().exp());
     };
 
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
@@ -195,6 +212,10 @@ const SKY = {
     U.hor.value.copy(pal.skyHor);
     U.sunCol.value.copy(pal.sun);
     U.star.value = pal.star;
+    // (the palette's fog is a day's; with the sun near the horizon there is more of it)
+    this.mistK = (1 + this.MIST.DUSK * Math.exp(-((b.sun.up / 0.22) ** 2))) * (1 + 0.15 * Math.sin(T * 0.011 + 1));
+    U.mist.value = this.mistK;
+    U.fog.value.copy(pal.fog);
     U.T.value = T % 3600;
     this.place(b.sun, this.SUN, this.sunDir);
     this.place(b.moon, this.MOON, this.moonDir);

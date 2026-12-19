@@ -392,23 +392,21 @@ function renderFrame() {
 
 /* ---- the air between the camera and what it looks at: the distance takes the colour the sky has that way. One fog
    for every material of the scene (the water and the dome do their own); `AIR.k` 0 in the isometric view, which has no
-   distance. It thickens sooner than the sea's own haze: an island 3 km off is a third the air's colour, one at the
-   sea's edge (js/water.js, EDGE) two thirds, so it never stands out against the sea there. ---- */
+   distance. At the sea's level it is the mist the sea and the dome have (js/sky.js, `MIST`), so an island's foot melts
+   into the water before it; higher up the mist thins (`SKY.MIST.TOP`) and only the clear air is left (`AIR.FAR`). ---- */
 const AIR = { k: null, FAR: 6500 };
 function initAir() {
-  const { Fn, uniform, float, vec3, exp, length, normalize, positionWorld, cameraPosition } = THREE.TSL;
+  const { Fn, uniform, float, exp, length, normalize, max, positionWorld, cameraPosition } = THREE.TSL;
   AIR.k = uniform(1);
   const to = positionWorld.sub(cameraPosition),
     far = Fn(() => {
-      const d = length(to).div(AIR.FAR);
-      return float(1)
-        .sub(exp(d.mul(d.sqrt()).negate()))
-        .mul(AIR.k);
+      const l = length(to),
+        d = l.div(AIR.FAR),
+        clear = float(1).sub(exp(d.mul(d.sqrt()).negate())),
+        mist = SKY.mistAt(l).mul(exp(max(positionWorld.y, 0).div(SKY.MIST.TOP).negate()));
+      return max(clear, mist).mul(AIR.k);
     })(),
-    air = Fn(() => {
-      const v = normalize(to);
-      return SKY.at(normalize(vec3(v.x, 0.02, v.z)), 'air');
-    })();
+    air = Fn(() => SKY.mist(normalize(to)))();
   scene.fogNode = THREE.TSL.fog(air, far);
 }
 
