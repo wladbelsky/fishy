@@ -273,6 +273,11 @@ const WATER = {
       scroll: uniform(new THREE.Vector2()), // the small ripples' drift
       shipAt: uniform(new V3(0, 6, 0)), // the ship's floodlights, as one lamp over her deck
       shipLight: col(), // … and its light (none by day)
+      // the water by the world's map (js/land.js): deep water's tint in cold and in warm seas, shallow water's colour
+      cold: uniform(new V3(0.84, 1.0, 0.82)),
+      warm: uniform(new V3(0.62, 1.08, 1.12)),
+      shallowC: col(),
+      shallowW: col(),
     };
     // a mesh a view on one geometry, the one in use shown (`look`); both are compiled under the splash
     const geo = this.geometry();
@@ -510,6 +515,21 @@ const WATER = {
           .mul(0.98)
           .add(0.02);
 
+      /* the water's own colour by the world under it (js/land.js's map): darker and greener in cold seas, bluer in
+         warm ones, and over shallows the light comes back off the bottom — greenish in the north, turquoise in the
+         south */
+      const dm = texture(LAND.dtex, p.sub(LAND.U.rect.xy).div(LAND.U.rect.z)),
+        depth = dm.r.mul(dm.r).mul(LAND.MAP.DMAX),
+        warmth = dm.g,
+        tint = mix(mix(U.cold, vec3(1), ss(0.1, 0.5, warmth)), U.warm, ss(0.5, 0.9, warmth)),
+        shoal = one(ss(1.5, 30, depth)).mul(0.9),
+        // (the bottom is not one colour: sand, weed and rock in patches)
+        bed = texture(TEX.noise, p.mul(1 / 61).add(sq(61))).g,
+        deep = mix(
+          U.deep.mul(tint),
+          mix(U.shallowC, U.shallowW, ss(0.62, 0.92, warmth)).mul(ss(0.3, 0.75, bed).mul(-0.45).add(1.12)),
+          shoal
+        );
       /* the water itself. Relief: a face turned to the light is brighter, one turned away darker — measured against
          level water, with the light taken lower than it is, so that the waves read from straight above too. The
          light comes through where crests stand up. */
@@ -529,7 +549,7 @@ const WATER = {
         tone = iso ? ss(-1.0, 1.3, hgt.mul(U.amp)) : null,
         // (churned water is full of air: paler and greener, like the crests)
         green = max(iso ? up.mul(0.3).add(tone.mul(0.22)) : up.mul(0.5), wk.r.clamp(0, 1).mul(0.6)),
-        body = mix(iso ? U.deep.mul(tone.mul(0.25).add(0.8)) : U.deep, U.through, green)
+        body = mix(iso ? deep.mul(tone.mul(0.25).add(0.8)) : deep, U.through, green)
           .mul(relief.mul(U.reliefK).add(1))
           .toVar();
       // what it mirrors, and the path of the light that is up: narrow near, wider where the sea blurs into the distance
@@ -676,6 +696,13 @@ const WATER = {
     // (by night the sky's own glow still models the sea a little, whatever the moon does)
     U.reliefK.value = SKY.moonlit ? 0.45 + 0.4 * SKY.lightK : Math.max(0.45, SKY.lightK);
     U.deep.value.copy(pal.water).multiplyScalar(lerp(1.15, 0.6, day));
+    // shallow water: the bottom's light, as much as the hour gives it
+    const lit = Math.max(0.05, Math.pow(day, 1.5)) * (SKY.moonlit ? 0.6 : 1);
+    U.shallowW.value.copy(U.deep.value).lerp(_waterCol.setRGB(0.05, 0.42, 0.42).multiplyScalar(lit), 0.85);
+    U.shallowC.value
+      .copy(U.deep.value)
+      .multiply(_waterCol.setRGB(0.9, 1.12, 0.96))
+      .add(_waterCol.setRGB(0.02, 0.07, 0.05).multiplyScalar(lit));
     // (the green of light through a crest is the sun's doing: by the moon there is next to none)
     U.through.value
       .copy(pal.water)

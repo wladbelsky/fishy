@@ -16,6 +16,13 @@
      few hundred metres on a course that veers a little each time, now and then hove to; shoals, zones and harbours
      give him reasons later.
    An order (a marker, a course) outranks the cursor; each replaces the other.
+   **The pilot** (`pilot`) has the last word whoever steers: she keeps `SAFE` m of water under her and off the bergs
+   (`WORLD.clear`). He looks along the heading wanted as far as she runs in half a minute; if that way is not clear he
+   takes the nearest heading that is, on the side he turned to last, and slows for a sharp one; with none clear she
+   stops and turns to where there is most room. A marker dropped on land, or the cursor over it, is moved out to the
+   water on the way back to her (`seaward`).
+   **The skipper's reasons** (stage 3): of a handful of legs he could sail he takes the one with clear water all the
+   way that ends on a fishing bank, or with an island in sight, and does not turn her about for nothing.
    `HELM.mode`: 'cursor' | 'mark' | 'course' | 'skipper'. It writes `SHIP.want` (heading, how much engine) each step. */
 const HELM = {
   IDLE: 20,
@@ -24,6 +31,13 @@ const HELM = {
   FULL: 85, // m: one this far (or further) for all of it
   REACH: 16, // m: a marker this close is reached
   MARK: 1.5, // the marker is drawn this much larger than life: it has to be found from 80 m off
+  SAFE: 7, // m of water she keeps under her: her draught is 3
+  LOOK: [80, 240], // m the pilot looks ahead, stopped … at full speed
+  BANK: [18, 80], // m: the depths the skipper likes to fish (stage 4 gives him fish)
+  pilotT: 0,
+  avoid: null, // the heading the pilot gives instead of the one wanted, while that runs into shallows
+  side: 1,
+  slow: 1,
   mode: 'skipper',
   px: 0, // the pointer, in the page's pixels
   py: 0,
@@ -69,6 +83,7 @@ const HELM = {
       // above the horizon: a marker well off on that bearing
       p.set(SHIP.x + p.x * 600, 0, SHIP.z + p.z * 600);
     }
+    this.seaward(p);
     (this.mark || (this.mark = new V3())).set(p.x, 0, p.z);
     this.crs = null;
   },
@@ -137,6 +152,7 @@ const HELM = {
         this.mode = 'cursor';
         this.leg = null;
         if (p.onSea) {
+          this.seaward(p);
           const d = Math.hypot(p.x - S.x, p.z - S.z);
           this.steer(p.x, p.z, smoothstep(this.NEAR, this.FULL, d), d < this.NEAR);
         } else this.steer(S.x + p.x * 1000, S.z + p.z * 1000, 1);
@@ -145,6 +161,7 @@ const HELM = {
         this.skipper(dt);
       }
     }
+    this.pilot(dt);
     // the marker rides the sea
     const b = this.buoy;
     b.visible = !!this.mark;
@@ -166,21 +183,125 @@ const HELM = {
     let L = this.leg;
     if (L && L.until !== undefined && T > L.until) L = this.leg = null;
     if (L && L.until === undefined && Math.hypot(L.x - S.x, L.z - S.z) < 30) L = this.leg = null;
+    // (a leg he can no longer sail — the pilot has had her round a headland for long — is given up)
+    if (L && L.until === undefined && this.avoid !== null && (L.held = (L.held || 0) + dt) > 40) L = this.leg = null;
     if (!L) {
       if (Math.random() < 0.14 && S.v > 2) {
         // hove to for a while: the engine eased, she lies to the sea
         L = this.leg = { x: S.x + S.fwd.x * 200, z: S.z + S.fwd.z * 200, thr: 0, until: T + rand(9, 22) };
-      } else {
-        this.course = angleWrap(this.course + rand(-0.9, 0.9));
-        const d = rand(350, 900);
-        L = this.leg = {
-          x: S.x + Math.sin(this.course) * d,
-          z: S.z - Math.cos(this.course) * d,
-          thr: rand(0.7, 1),
-        };
-      }
+      } else L = this.leg = this.nextLeg();
     }
     this.steer(L.x, L.z, L.thr, L.thr === 0);
+  },
+  /* the skipper's next leg: of a few he could sail, clear water all the way, the best by where it ends */
+  nextLeg() {
+    const S = SHIP,
+      x = ORIGIN.x + S.x,
+      z = ORIGIN.z + S.z;
+    let best = null;
+    for (let c = 0; c < 10; c++) {
+      const crs = angleWrap(this.course + (c < 9 ? rand(-1.2, 1.2) : Math.PI)),
+        d = rand(400, 1100),
+        dx = Math.sin(crs),
+        dz = -Math.cos(crs);
+      let ok = true;
+      for (let s = 40; s <= d && ok; s += 40) ok = WORLD.clear(x + dx * s, z + dz * s, this.SAFE + 3);
+      if (!ok) continue;
+      const ex = x + dx * d,
+        ez = z + dz * d,
+        dep = WORLD.depth(ex, ez),
+        isle = WORLD.near(ex, ez, 2400, 'sights').filter(f => f.kind !== 'skerries' || Math.random() < 0.5);
+      let score = Math.random() * 0.5 - 0.35 * Math.abs(angleWrap(crs - this.course));
+      if (dep > this.BANK[0] && dep < this.BANK[1]) score += 1.2;
+      for (const f of isle) {
+        const k = Math.hypot(f.x - ex, f.z - ez) - (f.R || 200);
+        if (k > 350 && k < 1800) score += f.light ? 0.9 : 0.6;
+      }
+      if (!best || score > best.score) best = { score, crs, x: S.x + dx * d, z: S.z + dz * d };
+    }
+    if (!best) {
+      // nowhere clear: back the way she came
+      this.course = angleWrap(S.hdg + Math.PI);
+      return { x: S.x + Math.sin(this.course) * 300, z: S.z - Math.cos(this.course) * 300, thr: 0.5 };
+    }
+    this.course = best.crs;
+    return { x: best.x, z: best.z, thr: rand(0.7, 1) };
+  },
+  /* a place of the scene on land or in shallows is moved out to the water, back towards her */
+  seaward(p) {
+    const S = SHIP;
+    for (let i = 0; i < 400 && !WORLD.clear(ORIGIN.x + p.x, ORIGIN.z + p.z, this.SAFE + 2); i++) {
+      const dx = S.x - p.x,
+        dz = S.z - p.z,
+        l = Math.hypot(dx, dz);
+      if (l < 12) break;
+      p.x += (dx / l) * 10;
+      p.z += (dz / l) * 10;
+    }
+    return p;
+  },
+  /* the pilot: whoever steers, she keeps off the ground and the ice */
+  pilot(dt) {
+    const W = SHIP.want;
+    if ((this.pilotT -= dt) <= 0) {
+      this.pilotT = 0.4;
+      this.plan();
+    }
+    if (this.avoid !== null) {
+      W.hdg = this.avoid;
+      W.thr = Math.min(W.thr, this.slow);
+    }
+  },
+  plan() {
+    const S = SHIP,
+      W = S.want,
+      x = ORIGIN.x + S.x,
+      z = ORIGIN.z + S.z,
+      look = lerp(this.LOOK[0], this.LOOK[1], clamp(S.v / S.VMAX, 0, 1)),
+      goal = Math.hypot(this.tgt.x - S.x, this.tgt.z - S.z),
+      free = (h, far) => {
+        const dx = Math.sin(h),
+          dz = -Math.cos(h);
+        for (let d = 14; d <= far; d += 14) if (!WORLD.clear(x + dx * d, z + dz * d, this.SAFE)) return d;
+        return Infinity;
+      };
+    // (she is in shallows already — put there, or pushed: out towards the deepest water near)
+    if (!WORLD.clear(x, z, this.SAFE)) {
+      let bd = -1;
+      for (let k = 0; k < 16; k++) {
+        const h = (k / 16) * TAU,
+          d = WORLD.depth(x + Math.sin(h) * 60, z - Math.cos(h) * 60);
+        if (d > bd) {
+          bd = d;
+          this.avoid = h;
+        }
+      }
+      this.slow = 0.4;
+      return;
+    }
+    if (W.thr <= 0.01 || free(W.hdg, Math.min(look, goal + 20)) === Infinity) {
+      this.avoid = null;
+      return;
+    }
+    let most = -1,
+      mostH = W.hdg;
+    for (let k = 1; k <= 18; k++)
+      for (const sd of [this.side, -this.side]) {
+        const h = angleWrap(W.hdg + sd * k * 10 * DEG),
+          f = free(h, look);
+        if (f === Infinity) {
+          this.avoid = h;
+          this.side = sd;
+          this.slow = lerp(1, 0.45, k / 18);
+          return;
+        }
+        if (f > most) {
+          most = f;
+          mostH = h;
+        }
+      }
+    this.avoid = mostH;
+    this.slow = most < 40 ? 0 : 0.2;
   },
   rebase(dx, dz) {
     if (this.mark) {

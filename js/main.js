@@ -37,6 +37,9 @@ const URLP = (() => {
   if (p.cam) p.camera = p.cam;
   return p;
 })();
+/* ?wseed=N another world; ?at=x,z a place in it to start at (metres: +X east, +Z south) */
+if (QS.has('wseed')) WORLD.reseed(parseInt(QS.get('wseed'), 10) || 1);
+const START = (QS.get('at') || '0,0').split(',').map(Number);
 
 /* ---- Wallpaper Engine properties. `src`: undefined — Wallpaper Engine's own call; 'web' — the browser's settings
    (js/settings.js); 'cache' — what Wallpaper Engine gave before the page was loaded again (WECACHE); 'url'. WE sends
@@ -199,13 +202,22 @@ function init() {
   CAM.init();
   SKY.init(scene);
   WAKE.init();
+  // where she starts: the scene's zero at the nearest whole step of the floating origin
+  ORIGIN.x = Math.round((START[0] || 0) / ORIGIN.STEP) * ORIGIN.STEP;
+  ORIGIN.z = Math.round((START[1] || 0) / ORIGIN.STEP) * ORIGIN.STEP;
+  SHIP.x = (START[0] || 0) - ORIGIN.x;
+  SHIP.z = (START[1] || 0) - ORIGIN.z;
+  LAND.init(scene);
   WATER.init(scene);
+  WATER.rebase(0, 0);
   initAir();
   FX.init(scene);
   SHIP.init(scene);
   HELM.init(scene, canvas);
+  TRAFFIC.init(scene);
   HUD.init();
   CAM.follow(0, true);
+  LAND.refresh();
   initPipeline();
   updatePipeline();
   ready = true;
@@ -310,6 +322,23 @@ function rebase() {
   FX.rebase(dx, dz);
   CAM.rebase(dx, dz);
   WATER.rebase(dx, dz);
+  LAND.rebase(dx, dz);
+  TRAFFIC.rebase(dx, dz);
+}
+/* she is put somewhere else in the world (a test, a review sheet): the scene moved under her, what was near let go,
+   what is near now built at once */
+function jumpTo(x, z) {
+  SHIP.x = x - ORIGIN.x;
+  SHIP.z = z - ORIGIN.z;
+  rebase();
+  HELM.release();
+  WAKE.reset();
+  TRAFFIC.reset();
+  SHIP.v = 0;
+  SHIP.settle();
+  CAM.follow(0, true);
+  CAM.update(0);
+  LAND.refresh();
 }
 /* the sun's (or the moon's) shadow map: a box of `box` m each way round the ship, the light `far` m off */
 const SHADOW = { size: CFG.low ? 1024 : 2048, box: 20, far: 200 };
@@ -351,16 +380,17 @@ function renderFrame() {
 
 /* ---- the air between the camera and what it looks at: the distance takes the colour the sky has that way. One fog
    for every material of the scene (the water and the dome do their own); `AIR.k` 0 in the isometric view, which has no
-   distance. ---- */
-const AIR = { k: null };
+   distance. It thickens sooner than the sea's own haze: an island 3 km off is a third the air's colour, one at the
+   sea's edge (js/water.js, EDGE) two thirds, so it never stands out against the sea there. ---- */
+const AIR = { k: null, FAR: 6500 };
 function initAir() {
   const { Fn, uniform, float, vec3, exp, length, normalize, positionWorld, cameraPosition } = THREE.TSL;
   AIR.k = uniform(1);
   const to = positionWorld.sub(cameraPosition),
     far = Fn(() => {
-      const d = length(to).div(WATER.HAZE);
+      const d = length(to).div(AIR.FAR);
       return float(1)
-        .sub(exp(d.mul(d).negate()))
+        .sub(exp(d.mul(d.sqrt()).negate()))
         .mul(AIR.k);
     })(),
     air = Fn(() => {
@@ -445,6 +475,8 @@ function step(dt) {
   CAM.update(dt);
   SKY.update(dt, PAL, SKYB, Date.now());
   WATER.update(dt, PAL);
+  LAND.update(dt);
+  TRAFFIC.update(dt);
   WAKE.update(dt, SHIP);
   FX.spray.update(dt, WATER.U.foam.value);
   FX.glow.end();

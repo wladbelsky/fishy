@@ -45,6 +45,22 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     SHIP.x += 2000;
     __t.sim(0.5);
     __t.render();
+    // the world: an island built as it comes in range, the ice (bergs, floes), the beams at night, ships passing
+    jumpTo(-14500, -12300);
+    __t.sim(2);
+    __t.render();
+    __t.props({ camera: 'iso' });
+    __t.sim(1);
+    __t.render();
+    __t.props({ camera: 'horizon' });
+    jumpTo(-900, 1900);
+    for (const s of TRAFFIC.ships) {
+      TRAFFIC.launch(s);
+      s.x += Math.sin(s.hdg) * 6500;
+      s.z -= Math.cos(s.hdg) * 6500;
+    }
+    __t.sim(3);
+    __t.render();
     return window.__pipes;
   });
   expect(after).toBe(before);

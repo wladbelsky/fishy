@@ -8,7 +8,8 @@
    - a click on the ship in the middle: nothing is ordered any more (`HELM.release`);
    - a flag on the rim is the bearing of the marker buoy, a small ring that of the point under the cursor while it
      steers.
-   Under it: her heading and speed, and who has the helm.
+   Under it: her heading and speed, and who has the helm; the water she is in and its depth (stage 3: js/world.js's
+   zones), and the nearest island in sight with its bearing.
    It is an SVG built here (no file is loaded, no font: the letters are the system's serif). Its parts are turned by
    their `transform` and only when the angle has changed by a tenth of a degree; the words are written when they
    change. Property `compass` (CFG.compass) hides it. */
@@ -21,6 +22,9 @@ const HUD = {
   aim: null,
   l1: null,
   l2: null,
+  l3: null,
+  l4: null,
+  SIGHT: 6000, // m: an island this near is named under the compass
   was: {},
   POINTS: ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'],
   HUB: 0.24, // of the radius: a click nearer the middle than this is on the ship
@@ -171,7 +175,11 @@ const HUD = {
     this.l1.className = 'hd';
     this.l2 = document.createElement('div');
     this.l2.className = 'md';
-    box.append(this.l1, this.l2);
+    this.l3 = document.createElement('div');
+    this.l3.className = 'zn';
+    this.l4 = document.createElement('div');
+    this.l4.className = 'md';
+    box.append(this.l1, this.l2, this.l3, this.l4);
     document.body.appendChild(box);
     svg.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
@@ -241,6 +249,21 @@ const HUD = {
           : H.mode === 'cursor'
             ? 'TO THE CURSOR'
             : 'THE SKIPPER HAS HER'
+    );
+    // the water: its zone and depth (to the metre in shallows, to ten in deep water)
+    const wx = ORIGIN.x + S.x,
+      wz = ORIGIN.z + S.z,
+      dep = WORLD.depth(wx, wz),
+      dm = dep < 100 ? Math.round(dep) : Math.round(dep / 10) * 10;
+    this.text(this.l3, 'l3', `${WORLD.zone(WORLD.temp(wx, wz)).name.toUpperCase()} · ${dm} m`);
+    const st = LAND.sight(this.SIGHT),
+      nm = st ? (st.f.light ? st.f.light.name : st.f.name).toUpperCase() : '';
+    this.text(
+      this.l4,
+      'l4',
+      st
+        ? `${nm} · ${(st.d / 1000).toFixed(1)} km ${this.POINTS[Math.round((((st.brg % 360) + 360) % 360) / 22.5) % 16]}`
+        : ''
     );
   },
 };

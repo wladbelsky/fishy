@@ -128,3 +128,98 @@ test('ship', async ({ wp }) => {
     540
   );
 });
+
+/* the world (stage 3): the start, an island close, its coast from above, the ice, the tropics, a buoy, ships passing,
+   the lights at night — each view `jumpTo` a place found in js/world.js */
+test('world', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const at = (hour, cam, zoom, az, place, extra = '') =>
+    `CFG.fixedHour = ${hour}; __t.props({ camera: '${cam}', zoom: ${zoom} }); CAM.held = ${az !== null};` +
+    (az !== null ? `CAM.az = ${az};` : '') +
+    `${place} ${extra}`;
+  // (out from an island's middle along a bearing to where the water is `d` m deep, then `off` m more)
+  const coast = (x, z, a, d, off) =>
+    `{ let s = 0; while (WORLD.depth(${x} + Math.sin(${a}) * s, ${z} - Math.cos(${a}) * s) < ${d}) s += 5;` +
+    ` jumpTo(${x} + Math.sin(${a}) * (s + ${off}), ${z} - Math.cos(${a}) * (s + ${off})); }`;
+  // (each brought up to where she passes closest, the view turned on the nearest)
+  const ships =
+    'for (const [i, s] of TRAFFIC.ships.entries()) { TRAFFIC.launch(s); s.x += Math.sin(s.hdg) * (7300 + i * 400); s.z -= Math.cos(s.hdg) * (7300 + i * 400); }' +
+    ' const n = TRAFFIC.ships.reduce((a, s) => (Math.hypot(s.x - SHIP.x, s.z - SHIP.z) < Math.hypot(a.x - SHIP.x, a.z - SHIP.z) ? s : a));' +
+    ' CAM.held = true; CAM.az = Math.atan2(n.x - SHIP.x, -(n.z - SHIP.z)) / DEG; __t.sim(2);';
+  await sheet(
+    wp,
+    'world.jpg',
+    3,
+    [
+      ['the start · 13:00', at(13, 'horizon', 100, null, 'jumpTo(0, 0);', '__t.sim(2);')],
+      ['Gannet Rock · 1 km', at(13, 'horizon', 100, 200, 'jumpTo(-1000, 2050);')],
+      ['its coast · iso', at(13, 'iso', 100, null, coast(-1395, 2990, 0.44, 14, 25))],
+      ['arctic · an island, floes', at(11, 'horizon', 100, 10, 'jumpTo(-21151, -13000);', '__t.sim(2);')],
+      ['arctic · bergs', at(15, 'horizon', 100, 60, 'jumpTo(-14684, -12334);', '__t.sim(2);')],
+      ['arctic · floes · iso', at(11, 'iso', 100, null, 'jumpTo(-14684, -12334);', '__t.sim(2);')],
+      ['tropics · Jasper Reef', at(12, 'horizon', 100, 330, 'jumpTo(-9116, 15000);')],
+      ['tropics · shallows · iso', at(12, 'iso', 100, null, coast(-9496.7, 14360.9, 0.52, 3, 10))],
+      ['a south cardinal mark', at(13, 'horizon', 170, 160, 'jumpTo(-4441, 3706);', '__t.sim(2);')],
+      ['ships passing · 17:00', at(17, 'horizon', 100, null, 'jumpTo(0, 0);', ships)],
+      ['the light at night · 23:00', at(23, 'horizon', 100, 200, 'jumpTo(-700, 1500);', '__t.sim(3);')],
+      ['a buoy at night · iso', at(23, 'iso', 140, null, 'jumpTo(-4451, 3730);', '__t.sim(3);')],
+    ],
+    960,
+    540
+  );
+});
+
+/* the world's models in the showroom: the three lighthouses, the marks, the ships that pass */
+test('world models', async ({ wp }) => {
+  const views = [
+    ['lighthouse0', 140, 12, 70, 'lighthouse · red bands'],
+    ['lighthouse1', 200, 8, 60, 'lighthouse · white'],
+    ['lighthouse2', 120, 25, 66, 'lighthouse · black bands'],
+    ['buoyN', 120, 8, 13, 'north cardinal'],
+    ['buoyS', 120, 8, 13, 'south cardinal'],
+    ['buoyE', 120, 8, 13, 'east cardinal'],
+    ['buoyW', 120, 8, 13, 'west cardinal'],
+    ['buoydanger', 120, 8, 13, 'isolated danger'],
+    ['buoysafe', 120, 8, 13, 'safe water'],
+    ['coaster', 130, 14, 150, 'coaster'],
+    ['tanker', 130, 14, 220, 'tanker'],
+    ['lighthouse0', 140, 12, 70, 'lighthouse · night', '&night=1'],
+  ];
+  const shots = [];
+  for (const [m, az, el, d, label, extra = ''] of views) {
+    await wp.boot({ url: '/models.html', query: `?m=${m}&az=${az}&el=${el}&d=${d}${extra}` });
+    shots.push([
+      label,
+      await wp.run(() => {
+        SHOW.place();
+        renderFrame();
+        return renderer.domElement.toDataURL('image/jpeg', 0.9);
+      }),
+    ]);
+  }
+  const b64 = await wp.run(async shots => {
+    const cw = 640,
+      ch = 360,
+      cols = 4,
+      cv = Object.assign(document.createElement('canvas'), {
+        width: cols * cw,
+        height: Math.ceil(shots.length / cols) * ch,
+      }),
+      g = cv.getContext('2d');
+    for (const [i, [label, url]] of shots.entries()) {
+      const im = new Image();
+      im.src = url;
+      await im.decode();
+      const x = (i % cols) * cw,
+        y = Math.floor(i / cols) * ch;
+      g.drawImage(im, x, y, cw, ch);
+      g.font = '600 15px ui-monospace, Consolas, monospace';
+      g.fillStyle = 'rgba(0,0,0,.55)';
+      g.fillRect(x + 8, y + 8, g.measureText(label).width + 14, 24);
+      g.fillStyle = '#fff';
+      g.fillText(label, x + 15, y + 25);
+    }
+    return cv.toDataURL('image/jpeg', 0.9).split(',')[1];
+  }, shots);
+  save('world-models.jpg', b64);
+});

@@ -4,9 +4,10 @@ A live wallpaper: a trawler at work on an endless sea, drawn in procedural 3D. T
 the whole day, and the music playing on your PC quietly animates the world around her.
 
 > **Being rewritten.** Fishy was a pixel-art fisherman on a lake; it is being rebuilt from the keel up as a 3D trawler
-> (the plan and its stages are in `CLAUDE.md`). Right now the sea, the sky and the trawler are in: she floats on the
-> waves, leaves a wake, lights her lamps at dusk, and sails where the cursor points (or by herself). Fishing comes
-> next. The pixel-art lake is in the repository's history.
+> (the plan and its stages are in `CLAUDE.md`). Right now the sea, the sky, the trawler and the world are in: she
+> floats on the waves, leaves a wake, lights her lamps at dusk, sails where you send her (or by herself) on an endless
+> sea — islands with lighthouses, skerries and buoys, ice to the north and turquoise shallows to the south, ships
+> passing on the horizon. Fishing comes next. The pixel-art lake is in the repository's history.
 
 ## Where it is going
 
@@ -56,7 +57,10 @@ The frame rate is Wallpaper Engine's own limit (Settings → Performance).
   its middle hands her back to the skipper.
 - **The cursor on the water** steers her wherever the view does not turn: in the isometric view, and in the horizon
   view with *Camera follows the ship* off.
-- Left alone, the skipper sails her.
+- Left alone, the skipper sails her: to the fishing banks, past the islands.
+- Whoever steers, she keeps off the rocks, the shallows and the ice. A marker dropped on land is put in the water
+  nearest it. Under the compass: the water she is in (from the Arctic to the Tropics) and its depth, and the island in
+  sight.
 
 ## Development
 
