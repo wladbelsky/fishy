@@ -10,7 +10,10 @@
    moving the world (the floating origin) only moves the track's points.
    - the middle ribbon follows her stern's track, widening as it ages: foam for some seconds, the slick for a minute;
    - an arm starts at her bow (and a weaker one at her stern) on each side and moves out sideways at a third of the
-     speed she had there — which draws the V at its angle whatever she does, a curve where she turned;
+     speed she had there — which draws the V at its angle whatever she does, a curve where she turned. An arm is no
+     one long wave but a row of short ones, each slanting across it (`CREST` m from one to the next, by how far she had
+     run: `run`): drawn as one smooth band it mirrored the sky along its whole length, and looked a searchlight's beam
+     on the water (the user, 2026-12-19);
    - a skirt round her waterline: the wash against the hull, more at the bow and the faster she goes.
    - `extra`: the white water the trawl's net and its bag make astern (js/trawl.js writes its places every step).
    Anything else that disturbs the sea later (a boat alongside, a quay) is one more ribbon here. */
@@ -21,6 +24,10 @@ const WAKE = {
   STEP: 2.2, // m between two of them
   LIFE: 75, // s a point lives: the slick's length
   OUT: 0.34, // an arm moves out at this share of the ship's speed (tan of the wake's half angle)
+  CREST: 4.6, // m between the crests of an arm, along it
+  SLANT: 2.6, // rad: how much of a crest's phase is gone from an arm's middle to its edge
+  STEEP: 1.0, // how steep they are by the bow
+  run: 0, // m she has run
   rt: null,
   scene: null,
   cam: null,
@@ -71,6 +78,8 @@ const WAKE = {
     this.dat = new Float32Array(nv * 4);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('wk', new THREE.BufferAttribute(this.dat, 4));
+    this.way = new Float32Array(nv);
+    g.setAttribute('way', new THREE.BufferAttribute(this.way, 1));
     const strip = (v0, n) => {
       for (let i = 0; i < n - 1; i++) {
         const a = v0 + i * 2;
@@ -96,12 +105,14 @@ const WAKE = {
     const P = attribute('position', 'vec3'),
       A = this.at,
       vu = varying(P.z, 'vWu'),
-      vd = varying(attribute('wk', 'vec4'), 'vWk');
+      vd = varying(attribute('wk', 'vec4'), 'vWk'),
+      vw = varying(attribute('way', 'float'), 'vWay');
     m.vertexNode = vec4(P.x.sub(A.x).div(A.z), P.y.sub(A.y).div(A.z).negate(), 0.5, 1);
     m.fragmentNode = Fn(() => {
-      // across a ribbon (u −1 … 1): foam and calm full in the middle, nothing at the edges; a wave's slope crosses 0
+      // across a ribbon (u −1 … 1): foam and calm full in the middle, nothing at the edges
       const e = float(1).sub(vu.mul(vu)).max(0),
-        w = sin(vu.mul(4.7)).mul(e);
+        // an arm's crests: short waves one behind another, slanting back from its inner edge to its outer
+        w = sin(vw.mul(TAU).add(vu.mul(this.SLANT))).mul(e);
       return vec4(vd.x.mul(e), vd.y.mul(e), vec2(vd.z, vd.w).mul(w));
     })();
     const me = new THREE.Mesh(g, m);
@@ -136,7 +147,10 @@ const WAKE = {
         nz: f.x,
         v: Math.max(0, s.v),
         t: T,
+        run: 0,
       };
+    if (h) this.run += Math.hypot(cur.sx - h.sx, cur.sz - h.sz);
+    cur.run = this.run;
     if (!h) this.track.unshift(cur, { ...cur });
     else {
       const p = this.track[1];
@@ -176,6 +190,8 @@ const WAKE = {
         D[i * 4 + 2] = c;
         D[i * 4 + 3] = d;
       };
+    // (by whole crests, so the numbers the shader gets stay small however long she has run)
+    const base = n ? Math.floor(tr[0].run / this.CREST) * this.CREST : 0;
     for (let i = 0; i < N; i++) {
       const p = tr[Math.min(i, n - 1)],
         dead = i >= n || !n,
@@ -205,14 +221,24 @@ const WAKE = {
         for (const sd of [1, -1]) {
           const w = Math.min(9, 1.1 + 0.5 * Math.pow(a, 0.8)),
             c = off + this.OUT * p.v * a,
-            amp = ((k * sf * 1.7) / (1 + 0.22 * a)) * Math.exp(-a / 30) * end,
+            amp = ((k * sf * this.STEEP) / (1 + 0.1 * a)) * Math.exp(-a / 22) * end * smoothstep(0, 1.2, a),
             foam = k * k * sf * sf * (Math.exp(-a / 1.7) * 0.9 + Math.exp(-a / 5) * 0.42),
             dx = p.nx * sd,
             dz = p.nz * sd;
           for (let j = 0; j < 2; j++) {
             const u = j ? 1 : -1,
               q = c + w * u;
-            put((r * N + i) * 2 + j, ox + dx * q, oz + dz * q, u, foam, 0, (dx * amp) / w, (dz * amp) / w);
+            put(
+              (r * N + i) * 2 + j,
+              ox + dx * q,
+              oz + dz * q,
+              u,
+              foam,
+              0,
+              (dx * amp) / Math.sqrt(w),
+              (dz * amp) / Math.sqrt(w)
+            );
+            this.way[(r * N + i) * 2 + j] = (p.run - base) / this.CREST;
           }
           r++;
         }
@@ -251,7 +277,10 @@ const WAKE = {
         put(v1 + i * 2 + j, E.x[i] - (tz / l) * w * u, E.z[i] + (tx / l) * w * u, u, f1, f1 * 0.5, 0, 0);
       }
     }
-    this.g.attributes.position.needsUpdate = this.g.attributes.wk.needsUpdate = true;
+    this.g.attributes.position.needsUpdate =
+      this.g.attributes.wk.needsUpdate =
+      this.g.attributes.way.needsUpdate =
+        true;
     // the map's middle on a whole texel, so what is still does not shimmer as she moves
     const px = (this.HALF * 2) / this.SIZE;
     this.at.value.set(Math.round(s.x / px) * px, Math.round(s.z / px) * px, this.HALF);

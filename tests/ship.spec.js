@@ -371,6 +371,11 @@ test('her wake: a track kept behind her, foam astern in the picture, nothing whe
     o.n = tr.length;
     o.gap = Math.max(...tr.slice(2).map((p, i) => Math.hypot(p.sx - tr[i + 1].sx, p.sz - tr[i + 1].sz)));
     o.astern = tr[tr.length - 1].sx < S.x - 100;
+    // (an arm is a row of crests, not one band: they follow each other by how far she has run)
+    __t.render();
+    const way = [10, 30].map(i => WAKE.way[(WAKE.N + i) * 2]);
+    o.crests = [((tr[10].run - tr[30].run) / WAKE.CREST).toFixed(3), (way[0] - way[1]).toFixed(3)];
+    o.small = Math.max(...WAKE.way.map(Math.abs));
     // the picture: how white the sea is at a place (the mean of a few pixels round it)
     __t.render();
     const cv = Object.assign(document.createElement('canvas'), { width: innerWidth, height: innerHeight }),
@@ -393,6 +398,9 @@ test('her wake: a track kept behind her, foam astern in the picture, nothing whe
   expect(r.n).toBeLessThanOrEqual(180);
   expect(r.gap).toBeLessThan(4);
   expect(r.astern).toBe(true);
+  expect(r.crests[1]).toBe(r.crests[0]);
+  expect(+r.crests[0]).toBeGreaterThan(5);
+  expect(r.small).toBeLessThan(120); // whole crests are taken off: a float keeps the rest
   const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
   expect(mean(r.wake)).toBeGreaterThan(mean(r.side) + 25);
 });
