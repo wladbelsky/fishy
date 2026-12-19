@@ -96,45 +96,51 @@ test('the hull is a closed shape: full amidships, a point at the stem, wider at 
   expect(r.sym).toBeLessThan(1e-9);
 });
 
-test('she floats: on the sea’s height, trimmed and heeled by it but never far, her deck dry', async ({ wp }) => {
-  await wp.boot({ query: '?hour=13' });
-  const r = await wp.run(() => {
-    HELM.leg = { x: SHIP.x + 4000, z: SHIP.z - 2500, thr: 1 };
-    const o = { off: [], pitch: 0, roll: 0, wet: 0, bad: 0, dry: 9, v: 0 },
-      p = new V3();
-    for (let i = 0; i < 1800; i++) {
-      step(0.05);
-      const S = SHIP;
-      if (![S.x, S.z, S.heave, S.pitch, S.roll, S.v, S.hdg].every(Number.isFinite)) o.bad++;
-      o.off.push(waveH(S.x, S.z) - S.heave);
-      o.pitch = Math.max(o.pitch, Math.abs(S.pitch));
-      o.roll = Math.max(o.roll, Math.abs(S.roll));
-      // the working deck's edge, each side amidships and at the stern: how far over the sea
-      for (const [x, z] of [
-        [-2, 3.3],
-        [-2, -3.3],
-        [-12, 3],
-        [-12, -3],
-      ]) {
-        S.local(p.set(x, TRAWLER.DECK, z), p);
-        o.dry = Math.min(o.dry, p.y - waveH(p.x, p.z));
+for (const cam of ['horizon', 'iso'])
+  test(`she floats (${cam}'s sea): on its height, trimmed and heeled by it but never far, her deck dry`, async ({
+    wp,
+  }) => {
+    await wp.boot({ query: `?hour=13&camera=${cam}` });
+    const r = await wp.run(() => {
+      HELM.leg = { x: SHIP.x + 4000, z: SHIP.z - 2500, thr: 1 };
+      const o = { off: [], pitch: 0, roll: 0, wet: 0, bad: 0, dry: 9, v: 0 },
+        p = new V3();
+      for (let i = 0; i < 1800; i++) {
+        step(0.05);
+        const S = SHIP;
+        if (![S.x, S.z, S.heave, S.pitch, S.roll, S.v, S.hdg].every(Number.isFinite)) o.bad++;
+        o.off.push(waveH(S.x, S.z) - S.heave);
+        o.pitch = Math.max(o.pitch, Math.abs(S.pitch));
+        o.roll = Math.max(o.roll, Math.abs(S.roll));
+        // the working deck's edge, each side amidships and at the stern: how far over the sea
+        for (const [x, z] of [
+          [-2, 3.3],
+          [-2, -3.3],
+          [-12, 3],
+          [-12, -3],
+        ]) {
+          S.local(p.set(x, TRAWLER.DECK, z), p);
+          o.dry = Math.min(o.dry, p.y - waveH(p.x, p.z));
+        }
+        o.v = S.v;
       }
-      o.v = S.v;
-    }
-    const m = o.off.reduce((a, b) => a + b, 0) / o.off.length;
-    return { ...o, off: null, mean: m, worst: Math.max(...o.off.map(v => Math.abs(v - m))) };
-  }, null);
-  expect(r.bad).toBe(0);
-  expect(Math.abs(r.mean)).toBeLessThan(0.1); // she rides the sea's own height
-  expect(r.worst).toBeLessThan(0.9); // late and past it, but with it
-  expect(r.pitch).toBeGreaterThan(0.01);
-  expect(r.pitch).toBeLessThan(0.2);
-  expect(r.roll).toBeGreaterThan(0.01);
-  expect(r.roll).toBeLessThan(0.3);
-  expect(r.dry).toBeGreaterThan(0.2);
-  expect(r.v).toBeGreaterThan(4.3); // and she has got up to her speed
-  expect(r.v).toBeLessThanOrEqual(5.21);
-});
+      const m = o.off.reduce((a, b) => a + b, 0) / o.off.length;
+      return { ...o, off: null, kind: WAVE.kind, mean: m, worst: Math.max(...o.off.map(v => Math.abs(v - m))) };
+    }, null);
+    expect(r.bad).toBe(0);
+    expect(Math.abs(r.mean)).toBeLessThan(0.1); // she rides the sea's own height
+    // late and past it, but with it (the isometric sea's waves are of her own length: she bridges them, and the sea
+    // under her middle is not the sea she lies on)
+    expect(r.worst).toBeLessThan(cam === 'iso' ? 1.7 : 0.9);
+    expect(r.pitch).toBeGreaterThan(0.01);
+    expect(r.pitch).toBeLessThan(0.2);
+    expect(r.roll).toBeGreaterThan(0.01);
+    expect(r.roll).toBeLessThan(0.3);
+    expect(r.dry).toBeGreaterThan(0.2);
+    expect(r.v).toBeGreaterThan(4.3); // and she has got up to her speed
+    expect(r.v).toBeLessThanOrEqual(5.21);
+    expect(r.kind).toBe(cam);
+  });
 
 test('she handles like a ship: she gathers way and carries it, turns in a circle of her own, heels out of it', async ({
   wp,
@@ -192,10 +198,10 @@ test('she handles like a ship: she gathers way and carries it, turns in a circle
   expect(r.vEnd).toBeLessThan(0.3);
 });
 
-test('the cursor steers: she heads for the point under it, the camera does not turn, a near point stops her', async ({
+test('the view held still, the cursor steers: she heads for the point under it, a near point stops her', async ({
   wp,
 }) => {
-  await wp.boot({ query: '?hour=13' });
+  await wp.boot({ query: '?hour=13&camerafollow=0' });
   const r = await wp.run(() => {
     const S = SHIP,
       o = {},
@@ -204,10 +210,10 @@ test('the cursor steers: she heads for the point under it, the camera does not t
     at(0.9, 0.75);
     const p = HELM.pick(HELM.px, HELM.py, new V3());
     o.onSea = p.onSea;
-    const want = Math.atan2(p.x - S.x, -(p.z - S.z)),
-      az = CAM.az;
+    const az = CAM.az;
     let moved = 0;
-    for (let i = 0; i < 900; i++) {
+    // (most of a half circle to come round, at the half speed a point that near asks for)
+    for (let i = 0; i < 1500; i++) {
       // (a mouse that keeps still is still a mouse: it is the skipper's only after 20 s)
       if (i % 100 === 0) at(0.9, 0.75);
       const x = S.x,
@@ -216,7 +222,9 @@ test('the cursor steers: she heads for the point under it, the camera does not t
       moved += Math.hypot(S.x - x, S.z - z);
     }
     o.mode = HELM.mode;
-    o.err = Math.abs(angleWrap(S.hdg - want));
+    // (the view goes with her, so a still cursor is a stick: the point under it now)
+    HELM.pick(HELM.px, HELM.py, p);
+    o.err = Math.abs(angleWrap(S.hdg - Math.atan2(p.x - S.x, -(p.z - S.z))));
     o.moved = moved;
     o.az = CAM.az - az;
     // the camera followed: she is still near the middle of the frame
@@ -242,8 +250,8 @@ test('the cursor steers: she heads for the point under it, the camera does not t
   expect(r.stopped).toBeLessThan(0.8);
 });
 
-test('a cursor above the horizon is a bearing: full ahead that way', async ({ wp }) => {
-  await wp.boot({ query: '?hour=13' });
+test('the view held still, a cursor above the horizon is a bearing: full ahead that way', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13&camerafollow=0' });
   const r = await wp.run(() => {
     const S = SHIP;
     HELM.point(innerWidth * 0.3, innerHeight * 0.1);
@@ -300,7 +308,7 @@ test('a click drops a marker she goes to whatever the mouse does after; reached,
   expect(r.near).toBeLessThan(17);
   expect(r.t).toBeLessThan(399);
   expect(r.gone).toBe(true);
-  expect(r.after).toBe('cursor'); // the mouse was moving: it has her again
+  expect(r.after).toBe('skipper'); // the view follows her: the mouse does not steer, he has her again
 });
 
 test('the skipper: he has her when the mouse has been still 20 s or steering is off, and he keeps her sailing', async ({
@@ -312,6 +320,8 @@ test('the skipper: he has her when the mouse has been still 20 s or steering is 
       o = {};
     step(0.05);
     o.start = HELM.mode; // no mouse yet
+    // (the view held still: the cursor steers)
+    __t.props({ camerafollow: false });
     HELM.point(innerWidth * 0.8, innerHeight * 0.7);
     __t.sim(5);
     o.cursor = HELM.mode;
@@ -539,7 +549,7 @@ test('the mouse itself: a move over the picture is the cursor’s, a click drops
   wp,
 }) => {
   for (const cam of ['horizon', 'iso']) {
-    await wp.boot({ query: `?hour=13&camera=${cam}` });
+    await wp.boot({ query: `?hour=13&camera=${cam}&camerafollow=0` });
     await wp.sim(0.5);
     const vp = wp.page.viewportSize();
     await wp.page.mouse.move(vp.width * 0.7, vp.height * 0.8);
@@ -575,4 +585,149 @@ test('the mouse itself: a move over the picture is the cursor’s, a click drops
     // (half a second on the camera has followed her a little: the marker is still about where the click was)
     expect(Math.hypot(b.px[0] - vp.width * 0.3, b.px[1] - vp.height * 0.75)).toBeLessThan(40);
   }
+});
+
+test('the view follows her: it swings after her heading from off her quarter, late; the cursor does not steer', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=13' });
+  const r = await wp.run(() => {
+    const S = SHIP,
+      o = {},
+      off = () => angleWrap(CAM.az * DEG - S.hdg);
+    o.follows = [CAM.follows(), CAM.turns()];
+    o.start = off();
+    // the mouse over the sea, moving: still the skipper's
+    for (let i = 0; i < 100; i++) {
+      HELM.point(innerWidth * (0.6 + 0.002 * i), innerHeight * 0.7);
+      step(0.05);
+    }
+    o.mode = HELM.mode;
+    // a course well round to starboard: the view comes after her, behind her in the turn
+    HUD.click(0.3, 0.1);
+    step(0.05);
+    o.ordered = HELM.mode;
+    let lag = 0,
+      rate = 0,
+      was = CAM.az;
+    for (let i = 0; i < 1600; i++) {
+      step(0.05);
+      if (Math.abs(S.r) > 0.05) lag = Math.max(lag, CAM.QUARTER * DEG - off());
+      rate = Math.max(rate, Math.abs(angleWrap((CAM.az - was) * DEG)) / 0.05);
+      was = CAM.az;
+    }
+    o.lag = lag;
+    o.rate = rate;
+    o.settled = off();
+    o.onCourse = Math.abs(angleWrap(S.hdg - HELM.crs.hdg));
+    // she is in the frame all the while, and the sea ahead of her
+    const q = new V3(S.x, 0, S.z).project(CAM.view);
+    o.ndc = [q.x, q.y];
+    // the property off: the view goes back to the south and stays, and the cursor steers
+    __t.props({ camerafollow: false });
+    HELM.release();
+    __t.sim(30);
+    o.south = Math.abs(angleWrap((CAM.az - 180) * DEG));
+    o.turns = CAM.turns();
+    HELM.point(innerWidth * 0.8, innerHeight * 0.7);
+    __t.sim(1);
+    o.cursor = HELM.mode;
+    // the isometric view never turns: there the cursor steers whatever the switch says
+    __t.props({ camerafollow: true, camera: 'iso' });
+    HELM.point(innerWidth * 0.8, innerHeight * 0.7);
+    __t.sim(1);
+    o.iso = [CAM.turns(), HELM.mode];
+    return o;
+  });
+  expect(r.follows).toEqual([true, true]);
+  expect(Math.abs(r.start - 24 * (Math.PI / 180))).toBeLessThan(0.02);
+  expect(r.mode).toBe('skipper');
+  expect(r.ordered).toBe('course');
+  expect(r.lag).toBeGreaterThan(0.1); // behind her in the turn
+  expect(r.lag).toBeLessThan(0.9);
+  expect(r.rate).toBeLessThan(0.2); // rad/s: it never whips round
+  expect(Math.abs(r.settled - 24 * (Math.PI / 180))).toBeLessThan(0.05);
+  expect(r.onCourse).toBeLessThan(0.05);
+  expect(Math.abs(r.ndc[0])).toBeLessThan(0.3);
+  expect(r.south).toBeLessThan(0.03);
+  expect(r.turns).toBe(false);
+  expect(r.cursor).toBe('cursor');
+  expect(r.iso).toEqual([false, 'cursor']);
+});
+
+test('in a browser the view always follows: the switch is Wallpaper Engine’s, and the drawer does not show it', async ({
+  wp,
+}) => {
+  await wp.boot({ we: false, query: '?hour=13&camerafollow=0' });
+  const r = await wp.run(() => ({
+    we: CFG.we,
+    cfg: CFG.camFollow,
+    follows: CAM.follows(),
+    row: !!document.querySelector('#drawer [data-key="camerafollow"]'),
+    other: !!document.querySelector('#drawer [data-key="compass"]'),
+  }));
+  expect(r.we).toBe(false);
+  expect(r.cfg).toBe(false); // even asked for
+  expect(r.follows).toBe(true);
+  expect(r.row).toBe(false);
+  expect(r.other).toBe(true);
+});
+
+test('the compass: the view from above — a click on the card is a course, on the ship in its middle a release', async ({
+  wp,
+}) => {
+  for (const cam of ['horizon', 'iso']) {
+    await wp.boot({ query: `?hour=13&camera=${cam}` });
+    await wp.sim(1);
+    const box = await wp.page.locator('#compass svg').boundingBox();
+    // straight to the right of its middle: a quarter turn to the right of where the view looks
+    await wp.page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.5);
+    const a = await wp.run(() => {
+      step(0.05);
+      return {
+        mode: HELM.mode,
+        off: angleWrap(HELM.crs.hdg - HUD.viewAz() * DEG),
+        bug: HUD.bug.getAttribute('visibility'),
+        text: HUD.l2.textContent,
+        want: SHIP.want.thr,
+      };
+    });
+    expect(a.mode).toBe('course');
+    expect(Math.abs(a.off - Math.PI / 2)).toBeLessThan(0.06);
+    expect(a.bug).toBe('visible');
+    expect(a.text).toMatch(/^COURSE \d{3}°$/);
+    expect(a.want).toBe(1);
+    // a marker outranks nothing but replaces it: a click on the sea, and the course is gone
+    const vp = wp.page.viewportSize();
+    await wp.page.mouse.click(vp.width * 0.6, vp.height * 0.7);
+    const b = await wp.run(() => {
+      step(0.05);
+      return [HELM.mode, !!HELM.crs, HUD.flag.getAttribute('visibility'), HUD.l2.textContent];
+    });
+    expect(b.slice(0, 3)).toEqual(['mark', false, 'visible']);
+    expect(b[3]).toMatch(/^TO THE MARKER · \d+ m$/);
+    // the ship in the middle: nothing is ordered any more
+    await wp.page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    const c = await wp.run(() => {
+      step(0.05);
+      return [HELM.mode, !!HELM.mark, !!HELM.crs, HUD.l2.textContent, HUD.l1.textContent];
+    });
+    expect(c.slice(0, 4)).toEqual(['skipper', false, false, 'THE SKIPPER HAS HER']);
+    expect(c[4]).toMatch(/^\d{3}° [NESW]{1,3}  ·  \d+\.\d kn$/);
+  }
+  // a course is not held for ever, and the property hides the compass
+  const d = await wp.run(() => {
+    HELM.setCourse(1);
+    __t.sim(HELM.COURSE_HOLD + 1);
+    const o = [HELM.mode];
+    __t.props({ compass: false });
+    step(0.05);
+    o.push(getComputedStyle(document.getElementById('compass')).display);
+    __t.props({ mousesteer: false });
+    HELM.setCourse(1);
+    step(0.05);
+    o.push(HELM.mode);
+    return o;
+  });
+  expect(d).toEqual(['skipper', 'none', 'skipper']);
 });

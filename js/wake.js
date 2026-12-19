@@ -25,7 +25,7 @@ const WAKE = {
   cam: null,
   at: null, // uniform: the map's middle (x, z) and its half size
   track: [],
-  ring: [], // the waterline's outline, in the ship's frame: [x, z, nx, nz, how far forward 0…1]
+  hull: [], // the waterline's outline, in the ship's frame: [x, z, nx, nz, how far forward 0…1]
   slam: 0, // a bow that has just come down: the skirt flares white for a moment
 
   init() {
@@ -37,7 +37,7 @@ const WAKE = {
       generateMipmaps: false,
     });
     const o = TRAWLER.outline(22);
-    this.ring = o.map((p, i) => {
+    this.hull = o.map((p, i) => {
       const a = o[(i + o.length - 1) % o.length],
         b = o[(i + 1) % o.length],
         tx = b[0] - a[0],
@@ -54,7 +54,7 @@ const WAKE = {
     });
     // five ribbons of N cross-sections of two points, and the skirt
     const N = this.N,
-      M = this.ring.length,
+      M = this.hull.length,
       nv = 5 * N * 2 + (M + 1) * 2,
       g = (this.g = new THREE.BufferGeometry()),
       idx = [];
@@ -203,7 +203,7 @@ const WAKE = {
         }
     }
     // the skirt round her waterline
-    const R = this.ring,
+    const R = this.hull,
       M = R.length,
       v0 = 5 * N * 2,
       sf = clamp(s.v / vmax, 0, 1),

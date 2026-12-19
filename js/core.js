@@ -36,6 +36,7 @@ function seeded(seed) {
 /* Settings. Defaults mirror project.json; applyUserProperties (js/main.js) writes into this, ?url parameters win. */
 const CFG = {
   cam: 'horizon', // 'horizon' (perspective, the sky in the frame) | 'iso' (orthographic, as the sibling wallpapers')
+  camFollow: true, // the horizon view swings after the ship (Wallpaper Engine's switch; a browser's always does)
   zoom: 100, // %
   timeMode: 'real', // real | fixed | cycle
   fixedHour: 18,
@@ -48,6 +49,7 @@ const CFG = {
   dpr: 1.5, // the most the device's pixel ratio is taken as
   clouds: 1, // how much of the sky they take, × the usual
   steer: true, // the cursor and a click steer the ship (off: the skipper always has her)
+  compass: true, // the compass is shown
   bloom: true,
   scheme: [0.22, 0.35, 0.45],
   we: typeof window.wallpaperRegisterAudioListener === 'function',

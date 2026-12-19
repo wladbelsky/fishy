@@ -19,25 +19,75 @@ const WAVE = {
   G: 9.81,
   Q: 0.8, // how sharp the crests are, 0 (sines) … 1 (as sharp as they go without looping)
   DIR: -1.05, // where the sea runs to, radians from +X (east) round to +Z (south): north-north-east
-  /* [length m, height's half m, its bearing off DIR rad]; the first GEO of them move the mesh, all of them shade it */
-  COMPS: [
-    [90, 0.9, 0.0],
-    [55, 0.5, 0.42],
-    [28, 0.32, -0.5],
-    [15, 0.18, 0.8],
-    [9.5, 0.1, -0.22],
-    [6, 0.065, 0.55],
-    [4.3, 0.045, -0.9],
-  ],
-  GEO: 3,
-  comps: [], // { L, A, k, w, dx, dz, kA, r0, r1 } — r0…r1: where the mesh lets the component go, m from its middle
-  ph: [0, 0, 0, 0, 0, 0, 0],
+  /* A table of waves: rows of [length m, height's half m, its bearing off DIR rad, its phase at the start]; the first
+     `geo` of them move the mesh and carry what floats, all of them shade it.
+     **A table a view** (the user, 2026-12-19: other waves for the isometric camera): from the horizon view's height a
+     long swell reads by its foreshortened crests; from straight above, some 190 m of sea in the frame, a wave of
+     90 m is a slow change of shade and the short ones a corduroy — there the sea is shorter and steeper, waves of
+     the ship's own size. The sea that is drawn is the sea she floats on: `use` picks the table for both.
+     **The isometric table is drawn from a seed** (the user, the same day: with three waves carrying the relief the
+     same shapes came again and again — more of them, or a seed in the generator): `gen`, many waves whose lengths
+     stand in no simple ratio and whose bearings spread, so they run in groups that never come twice the same. */
+  TABLES: {
+    horizon: {
+      geo: 3,
+      rows: [
+        [90, 0.9, 0.0, 0],
+        [55, 0.5, 0.42, 0],
+        [28, 0.32, -0.5, 0],
+        [15, 0.18, 0.8, 0],
+        [9.5, 0.1, -0.22, 0],
+        [6, 0.065, 0.55, 0],
+        [4.3, 0.045, -0.9, 0],
+      ],
+    },
+    iso: null,
+  },
+  /* the isometric table's making. n waves from L[0] m down to L[1], evenly spaced by ratio and each nudged; the
+     steepness k·A of the longest and of the shortest (each ± a quarter); how far off DIR the longest bear and the
+     shortest; the first `geo` of them in the mesh */
+  ISO: { seed: 0x15ea, n: 14, geo: 8, L: [48, 3.4], steep: [0.056, 0.042], spread: [0.4, 1.1] },
+  MAXN: 16, // phases the shader takes
+  GEO: 3, // of the table in use
+  sets: {}, // a table worked out: [{ L, A, k, w, dx, dz, kA, r0, r1 }] — r0…r1: where the mesh lets the component go
+  phs: {}, // and its phases: every table's run on, so a change of view finds its sea where it would have been
+  kind: 'horizon',
+  comps: [], // the table in use
+  ph: [],
   amp: 1, // the sea's state: 1 a moderate sea
   cx: 0, // the mesh's middle (the fades are measured from it)
   cz: 0,
 
+  gen(o) {
+    const r = seeded(o.seed),
+      rows = [];
+    for (let i = 0; i < o.n; i++) {
+      const t = i / (o.n - 1),
+        len = o.L[0] * Math.pow(o.L[1] / o.L[0], t) * (0.93 + 0.14 * r()),
+        kA = lerp(o.steep[0], o.steep[1], t) * (0.75 + 0.5 * r()),
+        // (to one side and the other in turn: the sea as a whole runs along DIR)
+        off = (i % 2 ? -1 : 1) * lerp(o.spread[0], o.spread[1], t) * (0.35 + 0.65 * r());
+      rows.push([len, (kA * len) / TAU, off, r() * TAU]);
+    }
+    return { geo: o.geo, rows };
+  },
   init(grid) {
-    this.comps = this.COMPS.map(([L, A, off], i) => {
+    this.TABLES.iso = this.gen(this.ISO);
+    for (const kind in this.TABLES) {
+      const T = this.TABLES[kind];
+      this.sets[kind] = this.table(T.rows, T.geo, grid);
+      this.phs[kind] = T.rows.map(r => r[3]);
+    }
+    this.use(this.kind);
+  },
+  use(kind) {
+    this.kind = kind;
+    this.comps = this.sets[kind];
+    this.ph = this.phs[kind];
+    this.GEO = this.TABLES[kind].geo;
+  },
+  table(rows, geo, grid) {
+    return rows.map(([L, A, off], i) => {
       const k = TAU / L,
         a = this.DIR + off,
         // the squares are L / 4 wide at r1
@@ -51,18 +101,26 @@ const WAVE = {
         dz: Math.sin(a),
         kA: k * A,
         r0: r1 * 0.6,
-        r1: i < this.GEO ? r1 : 0,
+        r1: i < geo ? r1 : 0,
       };
     });
   },
   advance(dt) {
-    for (let i = 0; i < this.comps.length; i++) this.ph[i] = (this.ph[i] + this.comps[i].w * dt) % TAU;
+    for (const kind in this.sets) {
+      const C = this.sets[kind],
+        ph = this.phs[kind];
+      for (let i = 0; i < C.length; i++) ph[i] = (ph[i] + C[i].w * dt) % TAU;
+    }
   },
   /* the world moved by (dx, dz) under everything (the floating origin, stage 2): the sea keeps its shape */
   rebase(dx, dz) {
-    for (let i = 0; i < this.comps.length; i++) {
-      const c = this.comps[i];
-      this.ph[i] = (((this.ph[i] - c.k * (c.dx * dx + c.dz * dz)) % TAU) + TAU) % TAU;
+    for (const kind in this.sets) {
+      const C = this.sets[kind],
+        ph = this.phs[kind];
+      for (let i = 0; i < C.length; i++) {
+        const c = C[i];
+        ph[i] = (((ph[i] - c.k * (c.dx * dx + c.dz * dz)) % TAU) + TAU) % TAU;
+      }
     }
   },
   /* where the water that rests at (x, z) is now: out = [x shift, height, z shift] */
@@ -119,8 +177,29 @@ const WATER = {
   // the lowest a mirrored ray points, as its y before it is made a unit again: [the horizon view, the isometric one].
   // From above only the steepest faces would catch the horizon's band — at dusk a rust of orange specks on a blue sea.
   SKY_MIN: [0.03, 0.45],
+  /* what differs in the shading by the view. rip: the small ripples' strength; relief: how hard the light models the
+     waves; foamAt: × the piling at which the sea breaks; patch: how much of a breaking patch is foam off the crest
+     lines; wake: how much of the ship's own waves the relief takes; (iso) lean: how far towards the light the faces
+     that glitter are turned, glint: [how narrow, how bright]; ridge: the slope within which the sea is at a crest;
+     old: how much of the lace of older foam behind a crest shows */
+  LOOK: {
+    horizon: { rip: 1, relief: 3.4, foamAt: 1, patch: 0.22, wake: 1, old: 1 },
+    iso: {
+      rip: 0.7,
+      relief: 4.4,
+      foamAt: 0.95,
+      patch: 0.1,
+      lean: 0.42,
+      glint: [320, 0.9],
+      wake: 0.45,
+      ridge: 0.11,
+      old: 1.3,
+    },
+  },
   U: null,
-  mesh: null,
+  meshes: {}, // a mesh a view
+  mesh: null, // the one in use
+  tiles: [],
   scroll: new THREE.Vector2(),
   amp: 1,
 
@@ -177,9 +256,57 @@ const WATER = {
 
   init(scene) {
     WAVE.init(this.GRID);
+    const { uniform } = THREE.TSL;
+    const col = () => uniform(new THREE.Color());
+    this.U = {
+      off: uniform(new THREE.Vector2()), // the mesh's middle in the world
+      ph: [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())), // the components' phases, four to each
+      amp: uniform(1),
+      deep: col(), // the water's own colour
+      through: col(), // the light that comes through a crest
+      foam: col(), // foam as the hour lights it
+      light: col(), // the sun's or the moon's light on the water
+      lightDir: uniform(new V3(0, 1, 0)), // and where it comes from
+      reliefK: uniform(1), // how strongly that light models the waves
+      specK: uniform(1), // how bright that light's path on the water is
+      foamAt: uniform(0.2),
+      scroll: uniform(new THREE.Vector2()), // the small ripples' drift
+      shipAt: uniform(new V3(0, 6, 0)), // the ship's floodlights, as one lamp over her deck
+      shipLight: col(), // … and its light (none by day)
+    };
+    // a mesh a view on one geometry, the one in use shown (`look`); both are compiled under the splash
+    const geo = this.geometry();
+    for (const kind in WAVE.TABLES) {
+      const mesh = (this.meshes[kind] = new THREE.Mesh(geo, this.material(kind)));
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+    }
+    this.look();
+  },
+  /* the view's own sea: its table of waves for what floats and for the mesh that is drawn, its phases to the shader.
+     First in a step and before a frame is drawn — a change of camera is whole at once. */
+  look() {
+    const kind = CFG.cam === 'iso' ? 'iso' : 'horizon',
+      ph = WAVE.phs[kind];
+    if (WAVE.kind !== kind) WAVE.use(kind);
+    // (`all`: the warm-up shows and draws both)
+    if (!this.all) for (const k in this.meshes) this.meshes[k].visible = k === kind;
+    this.mesh = this.meshes[kind];
+    for (let i = 0; i < 4; i++)
+      this.U.ph[i].value.set(ph[i * 4] || 0, ph[i * 4 + 1] || 0, ph[i * 4 + 2] || 0, ph[i * 4 + 3] || 0);
+  },
+  /* a noise is read at the place in the *world*: the scene's place plus where the scene is (ORIGIN) — as a
+     fraction of the texture's tile, worked out in doubles (`rebase`), so the sea's grain does not jump when the
+     scene is moved back under the ship. m = [a, b, c, d]: uv = (a·x + b·z, c·x + d·z). */
+  tile(m) {
+    const u = THREE.TSL.uniform(new THREE.Vector2());
+    this.tiles.push({ m, u });
+    return u;
+  },
+  /* the sea's material for a view: 'horizon' or 'iso' (its table of waves, and what differs in how it is shaded) */
+  material(kind) {
     const {
       Fn,
-      uniform,
       varying,
       positionGeometry,
       positionWorld,
@@ -203,40 +330,15 @@ const WATER = {
       dFdy,
       smoothstep: ss,
     } = THREE.TSL;
-    const col = () => uniform(new THREE.Color());
-    const U = (this.U = {
-      off: uniform(new THREE.Vector2()), // the mesh's middle in the world
-      phA: uniform(new THREE.Vector4()), // the components' phases
-      phB: uniform(new THREE.Vector4()),
-      amp: uniform(1),
-      deep: col(), // the water's own colour
-      through: col(), // the light that comes through a crest
-      foam: col(), // foam as the hour lights it
-      light: col(), // the sun's or the moon's light on the water
-      lightDir: uniform(new V3(0, 1, 0)), // and where it comes from
-      reliefK: uniform(1), // how strongly that light models the waves
-      specK: uniform(1), // how bright that light's path on the water is
-      foamAt: uniform(0.2),
-      scroll: uniform(new THREE.Vector2()), // the small ripples' drift
-      edgeK: uniform(1), // 1: the sheet fades into the sky far off (the horizon view), 0: it does not (isometric)
-      skyMin: uniform(0.03), // the lowest the mirrored ray may point: from above, the high sky and not the horizon's band
-      hazeK: uniform(1),
-      shipAt: uniform(new V3(0, 6, 0)), // the ship's floodlights, as one lamp over her deck
-      shipLight: col(), // … and its light (none by day)
-    });
-    /* a noise is read at the place in the *world*: the scene's place plus where the scene is (ORIGIN) — as a
-       fraction of the texture's tile, worked out in doubles (`rebase`), so the sea's grain does not jump when the
-       scene is moved back under the ship. m = [a, b, c, d]: uv = (a·x + b·z, c·x + d·z). */
-    this.tiles = [];
-    const tile = m => {
-      const u = uniform(new THREE.Vector2());
-      this.tiles.push({ m, u });
-      return u;
-    };
-    const sq = k => tile([1 / k, 0, 0, 1 / k]);
+    const U = this.U,
+      iso = kind === 'iso',
+      L = this.LOOK[kind],
+      tile = m => this.tile(m),
+      sq = k => tile([1 / k, 0, 0, 1 / k]);
     const one = x => float(1).sub(x),
-      C = WAVE.comps,
-      PH = [U.phA.x, U.phA.y, U.phA.z, U.phA.w, U.phB.x, U.phB.y, U.phB.z, U.phB.w],
+      C = WAVE.sets[kind],
+      GEO = WAVE.TABLES[kind].geo,
+      PH = U.ph.flatMap(u => [u.x, u.y, u.z, u.w]),
       theta = (c, i, p) =>
         p.x
           .mul(c.k * c.dx)
@@ -250,7 +352,7 @@ const WATER = {
     m.positionNode = Fn(() => {
       const far = max(abs(positionGeometry.x), abs(positionGeometry.z)),
         d = vec3(0, 0, 0).toVar();
-      for (let i = 0; i < WAVE.GEO; i++) {
+      for (let i = 0; i < GEO; i++) {
         const c = C[i],
           f = one(ss(c.r0, c.r1, far)),
           th = theta(c, i, rest),
@@ -306,12 +408,19 @@ const WATER = {
         sz = float(0).toVar(),
         pile = float(0).toVar(), // crests on crests: where the water breaks
         wake = float(0).toVar(), // the same, a little behind the crest
-        line = float(0).toVar(); // the short waves' crest lines: where in a breaking patch the foam lies
+        line = float(0).toVar(), // the short waves' crest lines: where in a breaking patch the foam lies
+        hgt = float(0).toVar(), // the height, m (the isometric view's shade)
+        lx = float(0).toVar(), // the long waves' slope alone (its relief)
+        lz = float(0).toVar();
       const LAG = 0.95,
-        n = CFG.low ? C.length - 1 : C.length;
+        // (the low preset goes without the shortest)
+        n = CFG.low ? Math.ceil(C.length * 0.86) : C.length,
+        // which components' crests foam lies along, how narrow a band of each; (iso) how much of each the relief takes
+        LINE = [2, 4, 7],
+        REL = C.map(c => 0.1 + 0.9 * smoothstep(5, 16, c.L));
       for (let i = 0; i < n; i++) {
         const c = C[i],
-          geo = i < WAVE.GEO,
+          geo = i < GEO,
           f = one(ss(c.L / 5, c.L / 2, px)),
           fb = one(ss(c.L / 2.5, c.L / 1.2, px)), // foam is seen further than a slope is
           th = theta(c, i, geo ? p : pb),
@@ -328,8 +437,41 @@ const WATER = {
             .mul(fb)
             .mul(a)
         );
-        if (i >= 2 && i <= 4) line.assign(max(line, pow(s.mul(0.5).add(0.5), 7).mul(fb)));
+        if (!iso && i >= LINE[0] && i <= LINE[1]) line.assign(max(line, pow(s.mul(0.5).add(0.5), LINE[2]).mul(fb)));
+        if (iso) {
+          hgt.addAssign(s.mul(fb).mul(c.A));
+          lx.addAssign(
+            k
+              .mul(f)
+              .mul(a)
+              .mul(c.dx * REL[i])
+          );
+          lz.addAssign(
+            k
+              .mul(f)
+              .mul(a)
+              .mul(c.dz * REL[i])
+          );
+        }
       }
+      /* from above, crest lines of single components cross each other as an X wherever two meet. There the foam lies
+         along the ridges of the sea as it stands — all its longer waves together: where the surface is level along
+         the way the sea runs (a trough is too; the piling tells them apart). */
+      if (iso)
+        line.assign(
+          one(
+            ss(
+              0,
+              L.ridge,
+              abs(
+                lx
+                  .mul(Math.cos(WAVE.DIR))
+                  .add(lz.mul(Math.sin(WAVE.DIR)))
+                  .mul(U.amp)
+              )
+            )
+          )
+        );
       // small ripples from a texture, two layers crossing; their mipmaps let them go by themselves far off
       const r1 = texture(
           TEX.ripple,
@@ -354,7 +496,8 @@ const WATER = {
           .sub(0.5)
           .mul(0.5)
           .add(r2.rg.sub(0.5).mul(0.3))
-          .mul(one(calm.mul(0.8)));
+          .mul(one(calm.mul(0.8)))
+          .mul(L.rip);
       const slope = vec2(sx.mul(U.amp).add(rip.x).add(wk.b), sz.mul(U.amp).add(rip.y).add(wk.a)),
         N = normalize(vec3(slope.x.negate(), one(pile.mul(U.amp).mul(WAVE.Q)).max(0.3), slope.y.negate())),
         toEye = cameraPosition.sub(positionWorld),
@@ -362,7 +505,7 @@ const WATER = {
         V = toEye.div(dist),
         R0 = reflect(V.negate(), N),
         // a mirror never shows what is under the horizon: such a ray is one that met another wave
-        R = normalize(vec3(R0.x, abs(R0.y).add(U.skyMin), R0.z)),
+        R = normalize(vec3(R0.x, abs(R0.y).add(this.SKY_MIN[iso ? 1 : 0]), R0.z)),
         fres = pow(one(max(dot(N, V), 0)), 5)
           .mul(0.98)
           .add(0.02);
@@ -372,17 +515,21 @@ const WATER = {
          light comes through where crests stand up. */
       const low = normalize(vec3(U.lightDir.x, 0.3, U.lightDir.z)),
         // (the waves' own slope: the ripples would turn the relief into grain)
+        // (from above, the long waves' above all: the short ones' would be a corduroy)
         Nw = normalize(
           vec3(
-            sx.mul(U.amp).add(rip.x.mul(0.25)).add(wk.b).negate(),
+            (iso ? lx : sx).mul(U.amp).add(rip.x.mul(0.25)).add(wk.b.mul(L.wake)).negate(),
             1,
-            sz.mul(U.amp).add(rip.y.mul(0.25)).add(wk.a).negate()
+            (iso ? lz : sz).mul(U.amp).add(rip.y.mul(0.25)).add(wk.a.mul(L.wake)).negate()
           )
         ),
-        relief = dot(Nw, low).sub(low.y).mul(3.4).clamp(-0.55, 0.9),
+        relief = dot(Nw, low).sub(low.y).mul(L.relief).clamp(-0.55, 0.9),
         up = ss(0.06, 0.26, pile.mul(U.amp)),
+        // (from above the water's own colour is most of the picture: deeper in the troughs, greener up the crests)
+        tone = iso ? ss(-1.0, 1.3, hgt.mul(U.amp)) : null,
         // (churned water is full of air: paler and greener, like the crests)
-        body = mix(U.deep, U.through, max(up.mul(0.5), wk.r.clamp(0, 1).mul(0.6)))
+        green = max(iso ? up.mul(0.3).add(tone.mul(0.22)) : up.mul(0.5), wk.r.clamp(0, 1).mul(0.6)),
+        body = mix(iso ? U.deep.mul(tone.mul(0.25).add(0.8)) : U.deep, U.through, green)
           .mul(relief.mul(U.reliefK).add(1))
           .toVar();
       // what it mirrors, and the path of the light that is up: narrow near, wider where the sea blurs into the distance
@@ -393,6 +540,20 @@ const WATER = {
           .mul(mix(float(7), float(0.9), rough))
           .add(pow(gl, 24).mul(0.06).mul(rough));
       const c = mix(body, sky, fres).add(U.light.mul(path).mul(U.specK)).toVar();
+      if (iso) {
+        /* glitter. From up here the light's own mirror image is never in the frame (it rides low in the south, the
+           view looks down from the south-west), and a sea with no glint on it is paint. So the faces turned a little
+           towards the light flash as if it stood where they would mirror it: the eye's own ray mirrored in level
+           water, leant towards the light. */
+        const F = normalize(
+            vec3(V.x.negate().add(U.lightDir.x.mul(L.lean)), V.y, V.z.negate().add(U.lightDir.z.mul(L.lean)))
+          ),
+          // (a light near the horizon glitters only for an eye that looks towards it: from here, a rust on every crest)
+          glint = pow(max(dot(R0, F), 0), L.glint[0])
+            .mul(L.glint[1])
+            .mul(ss(0.1, 0.36, U.lightDir.y));
+        c.addAssign(U.light.mul(glint).mul(U.specK));
+      }
 
       /* foam. Where crests pile up past what the sea can carry, it breaks; in such a patch the foam lies along the
          short waves' crests, torn by a lace of holes — streaks, not blobs. Behind the crest older foam trails as
@@ -423,11 +584,12 @@ const WATER = {
             .sub(U.scroll)
             .add(sq(6.1))
         ).b,
-        breaking = ss(U.foamAt, U.foamAt.add(0.09), pile.mul(U.amp).add(grain.sub(0.5).mul(0.08)).sub(calm.mul(0.07))),
+        at = U.foamAt.mul(L.foamAt),
+        breaking = ss(at, at.add(0.09), pile.mul(U.amp).add(grain.sub(0.5).mul(0.08)).sub(calm.mul(0.07))),
         // (crisp edges: foam is there or it is not; only its thickness is soft)
-        cap = breaking.mul(ss(0.36, 0.46, line.mul(lace.mul(0.8).add(0.5)).add(breaking.mul(0.22)))),
-        old = ss(U.foamAt.mul(0.6), U.foamAt.mul(0.6).add(0.12), wake.mul(U.amp)).mul(
-          ss(0.42, 0.58, lace.mul(r1.a.mul(0.5).add(0.6)))
+        cap = breaking.mul(ss(0.36, 0.46, line.mul(lace.mul(0.8).add(0.5)).add(breaking.mul(L.patch)))),
+        old = ss(at.mul(0.6), at.mul(0.6).add(0.12), wake.mul(U.amp)).mul(
+          ss(0.42, 0.58, lace.mul(r1.a.mul(0.5).add(0.6)).mul(L.old))
         ),
         // the ship's foam: solid where it is fresh, torn into a lace of its own as it thins
         churn = texture(
@@ -463,18 +625,18 @@ const WATER = {
         )
       );
 
+      // (the isometric view has no distance)
+      if (iso) return c;
       // the air: the distance takes the sky's colour; and far off the sheet itself ends in the sky
       const flat = normalize(vec3(V.x.negate(), 0.02, V.z.negate())),
         air = SKY.at(flat, 'air'),
         hz = dist.div(this.HAZE),
-        haze = one(exp(hz.mul(hz).negate())).mul(U.hazeK),
-        edge = ss(this.EDGE[0], this.EDGE[1], dist).mul(U.edgeK);
+        haze = one(exp(hz.mul(hz).negate())),
+        edge = ss(this.EDGE[0], this.EDGE[1], dist);
       return mix(c, air, max(haze, edge));
     })();
 
-    this.mesh = new THREE.Mesh(this.geometry(), m);
-    this.mesh.frustumCulled = false;
-    scene.add(this.mesh);
+    return m;
   },
 
   /* the sea's state and the waves' phases: first in a step, before anything that floats asks `waveH` */
@@ -485,6 +647,7 @@ const WATER = {
     this.amp += (want - this.amp) * (1 - Math.exp(-dt * 0.8));
     WAVE.amp = this.amp;
     WAVE.advance(dt);
+    this.look();
   },
   update(dt, pal) {
     const U = this.U,
@@ -492,10 +655,8 @@ const WATER = {
       t = CAM.tgt;
     WAVE.cx = Math.round(t.x / g.S0) * g.S0;
     WAVE.cz = Math.round(t.z / g.S0) * g.S0;
-    this.mesh.position.set(WAVE.cx, 0, WAVE.cz);
+    for (const k in this.meshes) this.meshes[k].position.set(WAVE.cx, 0, WAVE.cz);
     U.off.value.set(WAVE.cx, WAVE.cz);
-    U.phA.value.set(WAVE.ph[0], WAVE.ph[1], WAVE.ph[2], WAVE.ph[3]);
-    U.phB.value.set(WAVE.ph[4], WAVE.ph[5], WAVE.ph[6], 0);
     U.amp.value = this.amp;
     // more of the sea breaks the higher it runs and the harder it blows
     // — but not in step with it: a sea twice as high is not twice as white. Part of the rise is carried.
@@ -533,10 +694,6 @@ const WATER = {
     U.specK.value = (SKY.moonlit ? 2.2 : 1) * lerp(0.9, 1.5, hi);
     U.shipAt.value.set(SHIP.x - SHIP.fwd.x * 4, SHIP.heave + 6, SHIP.z - SHIP.fwd.z * 4);
     U.shipLight.value.setRGB(1, 0.85, 0.62).multiplyScalar(SHIP.lights * 1.1);
-    const iso = CFG.cam === 'iso';
-    U.edgeK.value = iso ? 0 : 1;
-    U.skyMin.value = iso ? this.SKY_MIN[1] : this.SKY_MIN[0];
-    U.hazeK.value = iso ? 0 : 1;
   },
 };
 const _waterCol = new THREE.Color();

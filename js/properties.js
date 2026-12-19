@@ -23,8 +23,15 @@ const WE_PROPERTIES = {
    }
   ]
  },
- "zoom": {
+ "camerafollow": {
   "order": 2,
+  "text": "Camera follows the ship",
+  "type": "bool",
+  "value": true,
+  "condition": "camera.value == 'horizon'"
+ },
+ "zoom": {
+  "order": 3,
   "text": "Zoom, %",
   "type": "slider",
   "min": 50,
@@ -32,7 +39,7 @@ const WE_PROPERTIES = {
   "value": 100
  },
  "timemode": {
-  "order": 3,
+  "order": 4,
   "text": "Time of day",
   "type": "combo",
   "value": "real",
@@ -52,7 +59,7 @@ const WE_PROPERTIES = {
   ]
  },
  "fixedhour": {
-  "order": 4,
+  "order": 5,
   "text": "Fixed hour",
   "type": "slider",
   "min": 0,
@@ -63,7 +70,7 @@ const WE_PROPERTIES = {
   "condition": "timemode.value == 'fixed'"
  },
  "cycleminutes": {
-  "order": 5,
+  "order": 6,
   "text": "Minutes per full day",
   "type": "slider",
   "min": 1,
@@ -72,7 +79,7 @@ const WE_PROPERTIES = {
   "condition": "timemode.value == 'cycle'"
  },
  "clouds": {
-  "order": 6,
+  "order": 7,
   "text": "Clouds, %",
   "type": "slider",
   "min": 0,
@@ -98,6 +105,12 @@ const WE_PROPERTIES = {
  "mousesteer": {
   "order": 20,
   "text": "Steer with the mouse",
+  "type": "bool",
+  "value": true
+ },
+ "compass": {
+  "order": 30,
+  "text": "Compass",
   "type": "bool",
   "value": true
  },

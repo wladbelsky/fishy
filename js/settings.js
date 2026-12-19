@@ -51,8 +51,11 @@
     applyUserProperties(asProps({ [key]: v }), 'web');
   };
 
+  // (not a colour — Wallpaper Engine's own scheme — nor what only Wallpaper Engine has: in a browser the view always
+  // follows the ship)
+  const WE_ONLY = ['camerafollow'];
   const rows = Object.entries(WE_PROPERTIES)
-    .filter(([, d]) => d.type !== 'color')
+    .filter(([k, d]) => d.type !== 'color' && !WE_ONLY.includes(k))
     .sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
   let html = '<div class="hdr">SETTINGS<button id="drawerClose">×</button></div>';
   for (const [key, d] of rows) {

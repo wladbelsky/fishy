@@ -2,38 +2,56 @@
 // arcs, the moon's phase, clouds
 const { test, expect } = require('./support/harness');
 
-test('the waves: bounded, level on average, smooth in time; a normal is a normal', async ({ wp }) => {
-  await wp.boot({ query: '?hour=13' });
-  await wp.sim(3);
-  const r = await wp.run(() => {
-    const top = WAVE.comps.slice(0, WAVE.GEO).reduce((a, c) => a + c.A, 0) * WAVE.amp;
-    let hi = 0,
-      sum = 0,
-      n = 0,
-      bad = 0;
-    const o = {};
-    for (let x = -120; x <= 120; x += 7)
-      for (let z = -120; z <= 120; z += 7) {
-        const h = waveH(x, z);
-        hi = Math.max(hi, Math.abs(h));
-        sum += h;
-        n++;
-        waveAt(x, z, o);
-        if (Math.abs(Math.hypot(o.nx, o.ny, o.nz) - 1) > 1e-6 || o.ny < 0.5) bad++;
-      }
-    // a twentieth of a second on, the sea has hardly moved
-    const a = waveH(10, -30);
-    step(0.05);
-    const b = waveH(10, -30);
-    return { top, hi, mean: sum / n, bad, jump: Math.abs(b - a), comps: WAVE.comps.length, geo: WAVE.GEO };
+for (const cam of ['horizon', 'iso'])
+  test(`the waves (${cam}'s table): bounded, level on average, smooth in time; a normal is a normal`, async ({
+    wp,
+  }) => {
+    await wp.boot({ query: `?hour=13&camera=${cam}` });
+    await wp.sim(3);
+    const r = await wp.run(() => {
+      const top = WAVE.comps.slice(0, WAVE.GEO).reduce((a, c) => a + c.A, 0) * WAVE.amp;
+      let hi = 0,
+        sum = 0,
+        n = 0,
+        bad = 0;
+      const o = {};
+      for (let x = -120; x <= 120; x += 7)
+        for (let z = -120; z <= 120; z += 7) {
+          const h = waveH(x, z);
+          hi = Math.max(hi, Math.abs(h));
+          sum += h;
+          n++;
+          waveAt(x, z, o);
+          if (Math.abs(Math.hypot(o.nx, o.ny, o.nz) - 1) > 1e-6 || o.ny < 0.5) bad++;
+        }
+      // a twentieth of a second on, the sea has hardly moved
+      const a = waveH(10, -30);
+      step(0.05);
+      const b = waveH(10, -30);
+      return {
+        top,
+        hi,
+        mean: sum / n,
+        bad,
+        jump: Math.abs(b - a),
+        comps: WAVE.comps.length,
+        geo: WAVE.GEO,
+        kind: WAVE.kind,
+        same: WAVE.comps === WAVE.sets[WAVE.kind] && WAVE.ph === WAVE.phs[WAVE.kind],
+        seen: Object.keys(WATER.meshes).filter(k => WATER.meshes[k].visible),
+      };
+    });
+    // the view's own table, for what floats and for what is drawn
+    expect(r.kind).toBe(cam);
+    expect(r.same).toBe(true);
+    expect(r.seen).toEqual([cam]);
+    expect(r.hi).toBeGreaterThan(r.top * 0.4); // waves there are
+    expect(r.hi).toBeLessThanOrEqual(r.top + 1e-9);
+    expect(Math.abs(r.mean)).toBeLessThan(r.top * 0.12);
+    expect(r.bad).toBe(0);
+    expect(r.jump).toBeLessThan(0.15);
+    expect(r.geo).toBeLessThan(r.comps); // the short ones only shade
   });
-  expect(r.hi).toBeGreaterThan(r.top * 0.4); // waves there are
-  expect(r.hi).toBeLessThanOrEqual(r.top + 1e-9);
-  expect(Math.abs(r.mean)).toBeLessThan(r.top * 0.12);
-  expect(r.bad).toBe(0);
-  expect(r.jump).toBeLessThan(0.15);
-  expect(r.geo).toBeLessThan(r.comps); // the short ones only shade
-});
 test('what floats rides the sea the shader draws: the helm’s marker is on the surface, leaning with it', async ({
   wp,
 }) => {
@@ -123,7 +141,8 @@ test('the sea moves, and it breaks into foam by day in both views', async ({ wp 
 test('the sun by day and the moon by night are in the horizon view’s frame, and the light is theirs', async ({
   wp,
 }) => {
-  await wp.boot({ query: '?hour=13' });
+  // (the view held still, looking south: what the arcs are staged for)
+  await wp.boot({ query: '?hour=13&camerafollow=0' });
   const r = await wp.run(() => {
     const out = { sunOut: [], moonOut: [], low: [], both: 0, dark: 0 },
       v = new V3();
@@ -201,4 +220,57 @@ test('the generated textures are the same at every start', async ({ wp }) => {
   expect(r.other).toBe(true);
   expect(r.seam).toBeLessThan(r.inside * 3 + 0.02);
   expect(r.size).toBe(256);
+});
+
+test('a sea a view: the table changes with the camera at once, whole — what floats and what is drawn; both run on', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=13' });
+  await wp.sim(2);
+  const r = await wp.run(async () => {
+    const o = {},
+      seen = () => Object.keys(WATER.meshes).filter(k => WATER.meshes[k].visible),
+      ph = k => WAVE.phs[k].slice();
+    o.tables = Object.keys(WAVE.TABLES);
+    o.count = [WAVE.sets.horizon.length, WAVE.sets.iso.length];
+    // their bearings spread to both sides of where the sea runs
+    const off = WAVE.TABLES.iso.rows.map(r => r[2]);
+    o.sides = [Math.min(...off), Math.max(...off)];
+    // drawn from a seed: the same table at every start
+    o.again = JSON.stringify(WAVE.gen(WAVE.ISO)) === JSON.stringify(WAVE.TABLES.iso);
+    // the isometric sea is shorter: waves of the ship's own size
+    o.long = [WAVE.sets.horizon[0].L, WAVE.sets.iso[0].L];
+    o.before = [WAVE.kind, seen()];
+    const hH = waveH(SHIP.x + 30, SHIP.z + 10),
+      a = [ph('horizon'), ph('iso')];
+    // a frame drawn straight after the property, with no step between: the view's sea already
+    __t.props({ camera: 'iso' });
+    await __t.render();
+    o.after = [WAVE.kind, seen(), WATER.U.ph[0].value.x === WAVE.phs.iso[0]];
+    o.differs = Math.abs(waveH(SHIP.x + 30, SHIP.z + 10) - hH) > 1e-3;
+    __t.sim(5);
+    const b = [ph('horizon'), ph('iso')];
+    // both tables' phases went on: back in the other view, its sea is where it would have been
+    o.ran = [a[0][0] !== b[0][0], a[1][0] !== b[1][0]];
+    o.afloat = Math.abs(waveH(SHIP.x, SHIP.z) - SHIP.heave) < 1.2;
+    __t.props({ camera: 'horizon' });
+    step(0.05);
+    o.back = [WAVE.kind, seen()];
+    return o;
+  });
+  expect(r.tables).toEqual(['horizon', 'iso']);
+  expect(r.count[0]).toBe(7);
+  // (many of them, to both sides of the sea's way: the same shapes do not come again)
+  expect(r.count[1]).toBeGreaterThanOrEqual(12);
+  expect(r.count[1]).toBeLessThanOrEqual(16);
+  expect(r.sides[0]).toBeLessThan(-0.3);
+  expect(r.sides[1]).toBeGreaterThan(0.3);
+  expect(r.again).toBe(true);
+  expect(r.long[1]).toBeLessThan(r.long[0] * 0.7);
+  expect(r.before).toEqual(['horizon', ['horizon']]);
+  expect(r.after).toEqual(['iso', ['iso'], true]);
+  expect(r.differs).toBe(true);
+  expect(r.ran).toEqual([true, true]);
+  expect(r.afloat).toBe(true);
+  expect(r.back).toEqual(['horizon', ['horizon']]);
 });
