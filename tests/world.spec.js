@@ -64,14 +64,50 @@ test('the zones: the ice to the north, the tropics to the south; the start is op
   }
 });
 
+test('an island has a shore: beaches round most of it, cliffs only on its heads; mountains in the north, cays in the south', () => {
+  const W = pureWorld(),
+    styles = new Set(),
+    share = [];
+  let high = 0;
+  for (let i = -6; i < 6; i++)
+    for (let j = -6; j < 6; j++)
+      for (const f of W.finish(W.cell(i, j)).land) {
+        if (f.kind !== 'island') continue;
+        styles.add(f.style);
+        // round it: how high the land is 15 m in from the coast
+        let cliff = 0,
+          beach = 0;
+        for (let a = 0; a < 72; a++) {
+          const x = Math.sin((a / 36) * Math.PI),
+            z = -Math.cos((a / 36) * Math.PI);
+          let s = f.R * 2.2;
+          while (s > 15 && W.rise(f, f.x + x * s, f.z + z * s) <= 0) s -= 3;
+          const h = W.rise(f, f.x + x * (s - 15), f.z + z * (s - 15));
+          if (h > 12) cliff++;
+          if (h < 4) beach++;
+          high = Math.max(high, W.rise(f, f.x + x * f.R * 0.2, f.z + z * f.R * 0.2));
+        }
+        share.push(cliff / 72);
+        expect(cliff / 72, `${f.name}: cliffs`).toBeLessThan(0.45);
+        expect(beach / 72, `${f.name}: beaches`).toBeGreaterThan(0.35);
+        // (and no wall under the sea: the pilot's water comes by degrees)
+        expect(W.rise(f, f.x, f.z)).toBeGreaterThan(0);
+      }
+  expect([...styles].sort()).toEqual(['cliff', 'fjell', 'hill', 'low']);
+  expect(share.length).toBeGreaterThan(30);
+  expect(share.reduce((a, b) => a + b, 0) / share.length).toBeLessThan(0.12);
+  expect(high).toBeGreaterThan(80);
+});
+
 test('the land drawn is the land the world says, and so is the sea’s map of depths', async ({ wp }) => {
   await wp.boot({ query: '?hour=13' });
   const r = await wp.run(() => {
     const out = { land: 0, worst: 0, map: 0, mapWorst: 0 };
     for (const it of LAND.items.values()) {
       if (it.kind !== 'island' || !it.mesh) continue;
-      const p = it.mesh.geometry.attributes.position;
-      for (let i = 0; i < p.count; i += 97) {
+      const p = it.mesh.geometry.attributes.position,
+        n = it.mesh.geometry.userData.ground;
+      for (let i = 0; i < n; i += 97) {
         const x = p.getX(i) + it.mesh.position.x + ORIGIN.x,
           z = p.getZ(i) + it.mesh.position.z + ORIGIN.z;
         out.worst = Math.max(out.worst, Math.abs(WORLD.ground(x, z) - p.getY(i)));

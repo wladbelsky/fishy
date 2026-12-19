@@ -234,8 +234,10 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   the edge wandering by some kilometres. Names in `ZONES`.
 - **The ground** (`ground(x, z, out)`: m, under the sea negative; `out.id` what made it): the open floor from noise
   (`base`: deeps to ~520 m, gentle banks), and over it the land features of the 3 × 3 cells round the place (`rise`):
-  an island (`R` its coast's radius, which wanders — bays, points — `H`, its `style`: cliff, hill, low; under the sea
-  its shelf falls by `shelf`), a rock of skerries, a bank (a shoal: `top` m under). The highest wins. **Anything that
+  an island (`R` its coast's radius, which wanders — bays, points — `H`, its `style`: `STYLES`, a row each — hill, cliff
+  (moorland), fjell (a mountain, in the north), low (a cay). **The shore is a beach** that goes up by degrees and the
+  land rises behind it; only on its `heads` (a few sectors of the coast, `bluff`) does it end in a cliff, the light on
+  one of them. The user, 2026-12-19: with cliffs all round every island was a cake; a test holds their share down), a rock of skerries, a bank (a shoal: `top` m under). The highest wins. **Anything that
   needs the shape asks this one function**; `clear(x, z, need)` is "she may go there" (deep enough, no berg near).
 - **The cells** (`CELL` 6 km): made from their seed (`make`) and kept (`memo`); what needs the ground (a buoy in the
   shallows, a berg on a shoal, where a light stands) is worked out when first asked (`finish`) — the ground asks only
@@ -246,7 +248,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **Drawn round the camera** (`LAND`, js/land.js): what is within `BUILD` m is built, past `DROP` let go (geometry
   disposed; a lighthouse's and a buoy's are everybody's). An island is a grid of the ground round it, only the
   squares that are its own and above `KEEP` m, **worked out a few rows a step** (`jobs`, 3 ms; a large island was
-  20–35 ms at once) and shown when whole. **One material for land and ice** (`land` attribute: ice or not; the
+  20–35 ms at once) and shown when whole. What grows on it is written into the same mesh (`plant`: firs, round trees,
+  palms along the beaches, boulders; `geometry.userData.ground` is how many vertices are the ground's own). **One material for land and ice** (`land` attribute: ice or not; the
   slope): the vertex's colour (sand, grass, scrub, rock, snow by warmth, height and slope), a grain in the island's
   own frame (never the scene's: it would jump at a rebase), strata on cliffs, the wet band, **the surf** — foam lace
   where the sea washes a slope, thin on a flat bar; ice lit a little from within (`glow`). Bergs: a ball pushed about
@@ -361,7 +364,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=107`.
+  WE's CEF caches aggressively. Current: `v=108`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

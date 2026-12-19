@@ -201,10 +201,11 @@ const LAND = {
   /* ---- the land's mesh: the ground on a grid round a feature, the squares that are its own ---- */
   /* the colours of land by the water's warmth: [cold, mild, warm] (sRGB) */
   COL: {
-    sand: [0x6d685f, 0xb0a283, 0xe7d8ae],
-    rock: [0x5b5e63, 0x7b7367, 0x8e7d68],
-    veg: [0x6b6c55, 0x66784a, 0x4c8a3c],
-    veg2: [0x7a6656, 0x8d8a5c, 0x7aa24a],
+    sand: [0x77726a, 0xc9b88e, 0xf0e2ba],
+    rock: [0x5f6267, 0x7f776b, 0x93826c],
+    veg: [0x6f7553, 0x5f8040, 0x4a8f3a],
+    veg2: [0x82705a, 0x93954f, 0x83ab48],
+    tree: [0x3f5238, 0x2f5a34, 0x3f7f34],
     snow: 0xeef2f6,
     seabed: [0x3b4340, 0x5d5a4c, 0x9c9479],
   },
@@ -233,7 +234,7 @@ const LAND = {
         f.kind === 'skerries' ? Math.max(...f.rocks.map(r => Math.hypot(r.x - f.x, r.z - f.z) + r.R * 1.6)) : f.R * 1.6,
       ext = proto ? 2 : Rm + 12,
       small = f.kind === 'skerries' ? Math.min(...f.rocks.map(r => r.R)) : f.R,
-      step = proto ? 1 : clamp(small / (f.kind === 'skerries' ? 9 : 60), 2.2, 11) * (CFG.low ? 1.4 : 1),
+      step = proto ? 1 : clamp(small / (f.kind === 'skerries' ? 9 : 66), 2.2, 9) * (CFG.low ? 1.4 : 1),
       n = Math.ceil((2 * ext) / step) + 1,
       E = new Float32Array(n * n),
       O = new Uint8Array(n * n),
@@ -291,10 +292,12 @@ const LAND = {
       this.col3(this.COL.veg2, t, c1);
       const v = smoothstep(0.35, 0.75, nb);
       for (let q = 0; q < 3; q++) c0[q] = lerp(c0[q], c1[q], v);
-      const rocky = f.kind === 'skerries' ? 0.85 : smoothstep(0.3, 0.5, slope + (nz - 0.5) * 0.25);
+      // (a mountain is bare where it is steep at all, and the more so the higher)
+      const bare = f.style === 'fjell' ? 0.16 * smoothstep(0.15, 0.8, e / H) + 0.04 : 0;
+      const rocky = f.kind === 'skerries' ? 0.85 : smoothstep(0.24, 0.4, slope + bare + (nz - 0.5) * 0.2);
       this.col3(this.COL.rock, t, c1);
       for (let q = 0; q < 3; q++) c0[q] = lerp(c0[q], c1[q], rocky);
-      const beachH = (f.style === 'low' ? 2.6 : 1.4) + nz * 2.2,
+      const beachH = 1.9 + nz * 1.1,
         beach = (1 - smoothstep(beachH - 0.6, beachH + 0.6, e)) * (1 - smoothstep(0.25, 0.45, slope));
       this.col3(this.COL.sand, t, c1);
       for (let q = 0; q < 3; q++) c0[q] = lerp(c0[q], c1[q], beach);
@@ -332,14 +335,179 @@ const LAND = {
       }
       if (j % 4 === 3) yield;
     }
+    const ground = P.length / 3;
+    if (f.kind === 'island') {
+      const at = (x, z) => {
+        const fx = clamp((x + ext) / step, 0, n - 1.001),
+          fz = clamp((z + ext) / step, 0, n - 1.001),
+          i = Math.floor(fx),
+          j = Math.floor(fz),
+          u = fx - i,
+          v = fz - j,
+          k = j * n + i;
+        _at.own = O[k];
+        _at.e = lerp(lerp(E[k], E[k + 1], u), lerp(E[k + n], E[k + n + 1], u), v);
+        _at.slope = Math.hypot(E[k + 1] - E[k], E[k + n] - E[k]) / step;
+        return _at;
+      };
+      yield* this.plant(f, t, at, { P, N, C, A, I });
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.setAttribute('land', new THREE.Float32BufferAttribute(A, 2));
     g.setIndex(I);
+    g.userData.ground = ground; // the vertices that are the ground's own; the rest stand on it
     g.computeBoundingSphere();
     return g;
+  },
+  /* what stands on an island, written into its own mesh (one draw, let go with it): groves of firs in the north, of
+     round trees and firs in mild water, palms along the beaches in the south, boulders on every shore. Trees grow where
+     a soft noise has a grove, on ground that is neither the beach nor steep, lower the colder it is. */
+  *plant(f, t, at, { P, N, C, A, I }) {
+    const r = WORLD.stream(f.id, 12, 88),
+      R = f.R * 1.35,
+      tree = this.col3(this.COL.tree, t, [0, 0, 0]),
+      rock = this.col3(this.COL.rock, t, [0, 0, 0]),
+      area = Math.min(1, (f.R / 600) ** 2),
+      tries = Math.round((CFG.low ? 900 : 2200) * (0.35 + 0.65 * area) * smoothstep(-0.95, -0.45, t)),
+      line = lerp(22, 75, smoothstep(-0.7, 0.1, t)); // m: no tree grows higher
+    // a ring of points round (x, z) and a point over it: a cone, its light soft — as foliage, not as a tent
+    const cone = (x, y, z, rad, h, n, c, k0, k1, a0) => {
+      const b = P.length / 3;
+      for (let i = 0; i < n; i++) {
+        const a = a0 + (i / n) * TAU,
+          q = rad * (0.82 + 0.36 * r());
+        P.push(x + Math.cos(a) * q, y, z + Math.sin(a) * q);
+        N.push(Math.cos(a) * 0.75, 0.66, Math.sin(a) * 0.75);
+        C.push(c[0] * k0, c[1] * k0, c[2] * k0);
+        A.push(0, 0);
+      }
+      P.push(x, y + h, z);
+      N.push(0, 1, 0);
+      C.push(c[0] * k1, c[1] * k1, c[2] * k1);
+      A.push(0, 0);
+      for (let i = 0; i < n; i++) I.push(b + i, b + n, b + ((i + 1) % n));
+    };
+    // a round crown: three rings and a point above and below, darker underneath
+    const crown = (x, y, z, rad, hh, c, a0) => {
+      const b = P.length / 3,
+        n = 6;
+      for (const [u, w, k] of [
+        [-0.6, 0.62, 0.55],
+        [0, 1, 0.9],
+        [0.6, 0.72, 1.15],
+      ])
+        for (let i = 0; i < n; i++) {
+          const a = a0 + u + (i / n) * TAU,
+            q = rad * w * (0.84 + 0.32 * r());
+          P.push(x + Math.cos(a) * q, y + hh * u, z + Math.sin(a) * q);
+          N.push(Math.cos(a) * 0.7, 0.45 + 0.4 * u, Math.sin(a) * 0.7);
+          C.push(c[0] * k, c[1] * k, c[2] * k);
+          A.push(0, 0);
+        }
+      for (const [u, k] of [
+        [1, 1.25],
+        [-1.1, 0.4],
+      ]) {
+        P.push(x, y + hh * u, z);
+        N.push(0, u > 0 ? 1 : 0.2, 0);
+        C.push(c[0] * k, c[1] * k, c[2] * k);
+        A.push(0, 0);
+      }
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        for (const o of [b, b + n]) I.push(o + i, o + n + i, o + j, o + j, o + n + i, o + n + j);
+        I.push(b + 2 * n + i, b + 3 * n, b + 2 * n + j, b + i, b + j, b + 3 * n + 1);
+      }
+    };
+    const leaf = (x, y, z, a, l, c) => {
+      // a palm's frond: out and drooping, two faces
+      const b = P.length / 3,
+        dx = Math.cos(a),
+        dz = Math.sin(a),
+        w = l * 0.16;
+      for (const [s, up, o, k] of [
+        [0, 0, 0, 0.75],
+        [0.5, 0.16, w, 1.15],
+        [0.5, 0.16, -w, 1.0],
+        [1, -0.28, 0, 0.9],
+      ]) {
+        P.push(x + dx * l * s - dz * o, y + l * up, z + dz * l * s + dx * o);
+        N.push(dx * 0.3, 0.95, dz * 0.3);
+        C.push(c[0] * k, c[1] * k, c[2] * k);
+        A.push(0, 0);
+      }
+      I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    };
+    for (let i = 0; i < tries; i++) {
+      if (i % 60 === 59) yield;
+      const a = r() * TAU,
+        q = Math.sqrt(r()) * R,
+        x = Math.cos(a) * q,
+        z = Math.sin(a) * q,
+        s = 0.75 + r() * 0.6,
+        pick = r(),
+        shade = 0.8 + r() * 0.45,
+        a0 = r() * TAU,
+        g = at(x, z),
+        e = g.e;
+      if (!g.own || g.slope > 0.5 || e > line) continue;
+      const grove = WORLD.noise((f.x + x) / 75, (f.z + z) / 75, 79),
+        c = [tree[0] * shade, tree[1] * shade, tree[2] * shade];
+      if (t > 0.3 && e > 1.5 && e < 7 && pick < 0.7) {
+        // a palm leans the way the wind goes
+        const h = 7.5 * s,
+          b = P.length / 3,
+          tx = x + h * 0.16,
+          tz = z + h * 0.08;
+        for (const [px, py, pz, w, k] of [
+          [x, e - 0.4, z, 0.26, 0.8],
+          [tx, e + h, tz, 0.15, 1],
+        ])
+          for (let j = 0; j < 3; j++) {
+            const an = (j / 3) * TAU;
+            P.push(px + Math.cos(an) * w, py, pz + Math.sin(an) * w);
+            N.push(Math.cos(an), 0.3, Math.sin(an));
+            C.push(0.23 * k, 0.16 * k, 0.1 * k);
+            A.push(0, 0);
+          }
+        for (let j = 0; j < 3; j++) {
+          const k = (j + 1) % 3;
+          I.push(b + j, b + 3 + j, b + k, b + k, b + 3 + j, b + 3 + k);
+        }
+        for (let j = 0; j < 7; j++) leaf(tx, e + h, tz, a0 + (j / 7) * TAU, 3.4 * s, c);
+      } else if (e > 3 && grove > 0.56) {
+        if (t < 0.3 && pick < (t < -0.15 ? 0.95 : 0.55)) {
+          // a fir: two skirts
+          const h = lerp(5, 11, smoothstep(-0.6, 0, t)) * s;
+          cone(x, e + h * 0.08, z, h * 0.24, h * 0.62, 6, c, 0.6, 1, a0);
+          cone(x, e + h * 0.42, z, h * 0.17, h * 0.58, 6, c, 0.75, 1.25, a0 + 0.5);
+        } else {
+          // a round tree: a crown over its own shade
+          const h = 6.5 * s,
+            l = [c[0] * 1.35, c[1] * 1.2, c[2] * 1.05];
+          crown(x, e + h * 0.6, z, h * 0.44, h * 0.42, l, a0);
+        }
+      }
+    }
+    // boulders, at the sea's edge and on the beach
+    const stones = Math.round((t > 0.3 ? 25 : 90) * (0.4 + 0.6 * area));
+    for (let i = 0, put = 0; i < stones * 30 && put < stones; i++) {
+      if (i % 200 === 199) yield;
+      const a = r() * TAU,
+        q = (0.35 + 0.85 * r()) * R,
+        x = Math.cos(a) * q,
+        z = Math.sin(a) * q,
+        w = 0.8 + 2.6 * r() ** 3,
+        k = 0.75 + 0.4 * r(),
+        a0 = r() * TAU,
+        g = at(x, z);
+      if (!g.own || g.e < -0.8 || g.e > 2.6) continue;
+      put++;
+      cone(x, g.e - w * 0.3, z, w, w * (0.7 + 0.5 * r()), 5, rock, k * 0.8, k * 1.1, a0);
+    }
   },
   /* an iceberg: a ball pushed about by noise — a table with straight walls, or a peak — and its colour: white, blue in
      its hollows and at the sea's notch */
@@ -495,8 +663,13 @@ const LAND = {
       c.mulAssign(one(steep.mul(band.add(n3.sub(0.5).mul(0.2)))));
       // on what is green: darker scrub and paler dry grass in patches, seen from above
       const green = ss(0.0, 0.04, VC.g.sub(max(VC.r, VC.b))).mul(one(steep)),
-        patch = texture(TEX.noise, L.xz.div(23)).g;
-      c.mulAssign(one(ss(0.56, 0.7, patch).mul(green).mul(0.32)).add(ss(0.36, 0.22, patch).mul(green).mul(0.16)));
+        // (two scales turned against each other: one alone was seen to repeat from above)
+        patch = texture(TEX.noise, L.xz.div(23))
+          .g.mul(0.5)
+          .add(
+            texture(TEX.noise, vec2(L.x.mul(0.8).add(L.z.mul(0.6)), L.z.mul(0.8).sub(L.x.mul(0.6))).div(87)).r.mul(0.5)
+          );
+      c.mulAssign(one(ss(0.52, 0.64, patch).mul(green).mul(0.3)).add(ss(0.44, 0.3, patch).mul(green).mul(0.18)));
       // ice: the shadowed side blue, as light comes through it
       c.assign(mix(c, c.mul(vec3(0.72, 0.88, 1.0)), ice.mul(one(max(normalWorld.y, 0)).mul(0.6))));
       // wet just above the sea, and the surf: foam where the sea washes the shore, torn and moving
@@ -506,7 +679,7 @@ const LAND = {
         froth = texture(TEX.noise, L.xz.div(5.3).add(vec2(U.t.mul(0.021), U.t.mul(-0.017)))).a,
         churn = texture(TEX.noise, L.xz.div(2.1).add(vec2(U.t.mul(-0.033), U.t.mul(0.026)))).b,
         // (on a flat bar the sea runs up thin: wet sand, a line of froth; on a slope it breaks)
-        flat = ss(0.012, 0.12, one(normalWorld.y)).mul(0.7).add(0.3),
+        flat = ss(0.0008, 0.02, one(normalWorld.y)).mul(0.55).add(0.45),
         surf = reach.mul(flat).mul(ss(0.5, 0.66, froth.mul(0.7).add(reach.mul(0.35)).add(churn.mul(0.25))));
       // (ice only washed: a floe rides the sea it would otherwise be drowned in)
       return mix(c, U.foam, surf.mul(mix(float(0.92), float(0.25), ice)));
@@ -907,3 +1080,4 @@ const LAND = {
     return best;
   },
 };
+const _at = { e: 0, slope: 0, own: 0 };

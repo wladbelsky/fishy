@@ -224,14 +224,116 @@ const WORLD = (() => {
           r / R +
           (this.fbm(x / (R * 1.1), z / (R * 1.1), f.seed, 3) - 0.5) * 1.7 +
           (this.fbm(x / (R * 0.26), z / (R * 0.26), f.seed + 7, 2) - 0.5) * 0.36;
-      if (s >= 1) return -(s - 1) * R * f.shelf;
-      let h;
-      // (a cliff: most of its height within a few per cent of the coast, a top that still rises inland)
-      if (f.style === 'cliff' || f.style === 'rock') h = ss(1, 0.955, s) * 0.62 + 0.38 * (1 - s * s);
-      else if (f.style === 'low') h = Math.pow(ss(1, 0.62, s), 1.6) * 0.85 + 0.15 * (1 - s);
-      else h = 1 - Math.pow(s, 1.7);
-      const hills = (this.fbm(x / (R * 0.38), z / (R * 0.38), f.seed + 3, 3) - 0.5) * 2 * ss(1, 0.55, s);
-      return f.H * (h + 0.38 * hills);
+      if (f.style === 'rock') {
+        // (a bare rock: steep all round, a top that still rises inland)
+        if (s >= 1) return -(s - 1) * R * f.shelf;
+        const hills = (this.fbm(x / (R * 0.38), z / (R * 0.38), f.seed + 3, 3) - 0.5) * 2 * ss(1, 0.55, s);
+        return f.H * (ss(1, 0.955, s) * 0.62 + 0.38 * (1 - s * s) + 0.38 * hills);
+      }
+      /* an island. `d`: metres inland of its coast (negative: out to sea). **The shore is a beach**, some thirty metres
+         of it rising two; behind it the land goes up the way its style does; and only on its heads (`bluff`) does it
+         end in a cliff, which comes down to the beach on either side */
+      const S = this.STYLES[f.style],
+        d = (1 - s) * R,
+        u = 1 - s,
+        head = u < 0.75 && s < 1.6 ? this.bluff(f, dx, dz) : 0;
+      if (d <= 0) return d * lp(S.shelf, 0.3, head) - ((d * d) / R) * S.deep;
+      const hills = this.fbm(x / (R * 0.38), z / (R * 0.38), f.seed + 3, 4),
+        // (ridges: where a soft noise crosses its middle)
+        ridge = 1 - Math.abs(2 * this.fbm(x / (R * 0.55), z / (R * 0.55), f.seed + 5, 3) - 1) * 2.2,
+        mass = S.base + S.hills * ss(0.25, 0.8, hills) + S.ridge * Math.pow(cl(ridge, 0, 1), 1.5),
+        body = f.H * Math.pow(ss(0.015, S.top, u), S.pow) * mass,
+        // (its top is uneven, and a large island's is a little less sheer: no steeper than its mesh can draw)
+        cliff =
+          head *
+          f.bluffH *
+          (0.4 + 1.1 * ss(0.2, 0.8, this.noise(x / (f.R * 0.13), z / (f.R * 0.13), f.seed + 11))) *
+          ss(0.5, Math.max(11, f.R * 0.026), d) *
+          ss(0.75, 0.2, u);
+      return S.beach * (1 - Math.exp(-d / S.strand)) + body + cliff;
+    },
+    /* how the land goes up behind the beach, by the island's style. beach, strand: the beach's height and how wide it
+       is, m; shelf, deep: how the ground falls away under the sea (near the shore, and further the faster); top: how far
+       in (of its radius) it is at its full height, pow: the higher the flatter its foot; base, hills, ridge: what its
+       height is made of; cliffs: [how many heads end in one, how wide (radians to each side), how high, m] */
+    STYLES: {
+      // high moorland, a good part of its coast cliffs
+      cliff: {
+        beach: 2.4,
+        strand: 20,
+        shelf: 0.08,
+        deep: 0.3,
+        top: 0.7,
+        pow: 0.9,
+        base: 0.35,
+        hills: 0.6,
+        ridge: 0.15,
+        cliffs: [2, 0.36, 22],
+      },
+      // green hills down to the beaches
+      hill: {
+        beach: 2.4,
+        strand: 24,
+        shelf: 0.06,
+        deep: 0.3,
+        top: 0.8,
+        pow: 1.1,
+        base: 0.12,
+        hills: 0.85,
+        ridge: 0.2,
+        cliffs: [1, 0.3, 14],
+      },
+      // a mountain with its ridges, its feet in the shingle
+      fjell: {
+        beach: 2.6,
+        strand: 22,
+        shelf: 0.09,
+        deep: 0.4,
+        top: 1,
+        pow: 1.05,
+        base: 0.16,
+        hills: 0.45,
+        ridge: 0.55,
+        cliffs: [1, 0.35, 20],
+      },
+      // a cay: sand and scrub, a shelf that goes on for long
+      low: {
+        beach: 2.2,
+        strand: 30,
+        shelf: 0.03,
+        deep: 0.06,
+        top: 0.75,
+        pow: 1.3,
+        base: 0.15,
+        hills: 0.8,
+        ridge: 0,
+        cliffs: [0, 0, 0],
+      },
+    },
+    /* 0 … 1: how much of a head the coast is on this side of an island — its cliffs' sectors, their edges wandering */
+    bluff(f, dx, dz) {
+      if (!f.heads || !f.heads.length) return 0;
+      const a =
+        Math.atan2(dx, -dz) + (this.noise((f.x + dx) / (f.R * 0.3), (f.z + dz) / (f.R * 0.3), f.seed + 9) - 0.5) * 0.5;
+      let k = 0;
+      for (const [c, w, h] of f.heads) {
+        let q = Math.abs(a - c) % (Math.PI * 2);
+        if (q > Math.PI) q = Math.PI * 2 - q;
+        k = Math.max(k, h * ss(w * 1.35, w * 0.6, q));
+      }
+      return k;
+    },
+    /* where an island's heads are: its light stands on one, the others anywhere (hashes: the cell's stream is not
+       asked, so nothing else in the world moves) */
+    heads(f) {
+      const [n, w, h] = this.STYLES[f.style].cliffs,
+        q = k => this.hash(f.id, 31 + k, 7);
+      f.heads = [];
+      f.bluffH = h * (0.7 + 0.8 * q(0));
+      // (a light's own head is a narrow one, and no high one)
+      if (f.light && n) f.heads.push([f.light.a, 0.14 + 0.08 * q(1), 0.55]);
+      for (let i = 0; i < n; i++)
+        if (i || q(2) < 0.75) f.heads.push([q(3 + i) * Math.PI * 2, w * (0.7 + 0.6 * q(6 + i)), 1]);
     },
     /* water at least `need` m deep there, and no berg within reach of her — where she may go */
     clear(x, z, need) {
@@ -294,9 +396,9 @@ const WORLD = (() => {
           H,
           style,
           seed: Math.floor(r() * 1e6),
-          shelf: style === 'low' ? 0.05 : style === 'rock' ? 0.35 : style === 'cliff' ? 0.22 : 0.12,
+          shelf: 0.35, // (a rock's; an island's is its style's)
         };
-        // (beyond this nothing of it reaches above the open floor: 4.6 coast radii, its shelf's fall)
+        // (beyond this nothing of it reaches above the open floor: 4.6 coast radii)
         f.reach = R * 4.6;
         land.push(f);
         return f;
@@ -304,18 +406,36 @@ const WORLD = (() => {
       const p = r(),
         [cx, cz] = at(1400),
         t = this.temp(cx, cz),
-        style = t < -0.25 ? 'cliff' : t > 0.3 ? 'low' : r() < 0.5 ? 'cliff' : 'hill';
+        // (mild water has always drawn one number here: what the cell's stream gives after it stays where it was)
+        _ = t < -0.25 || t > 0.3 ? 0 : r(),
+        q = this.hash(i, j, 21),
+        style =
+          t < -0.25
+            ? q < 0.55
+              ? 'fjell'
+              : q < 0.8
+                ? 'hill'
+                : 'cliff'
+            : t > 0.3
+              ? q < 0.62
+                ? 'low'
+                : 'hill'
+              : q < 0.65
+                ? 'hill'
+                : q < 0.85
+                  ? 'cliff'
+                  : 'fjell';
       if (start) {
         // the start: an island some 3 km off on her starboard bow, its light towards her
-        const f = isle(-1395, 2990, 430, 64, 'cliff');
+        const f = isle(-1395, 2990, 430, 74, 'hill');
         f.name = 'Gannet Rock';
         f.light = { a: Math.atan2(-f.x, f.z), kind: 0 };
         sights.push(f);
       } else if (p < 0.34) {
         const R = 220 + r() * 680,
           H =
-            (style === 'low' ? 10 : style === 'cliff' ? 40 : 30) +
-            r() * (style === 'low' ? 14 : 80) * Math.min(1, R / 600);
+            (style === 'low' ? 10 : style === 'fjell' ? 80 : 40) +
+            r() * (style === 'low' ? 12 : style === 'fjell' ? 150 : 80) * Math.min(1, R / 600);
         if (!nearStart(cx, cz, R * 3)) {
           const f = isle(cx, cz, R, H, style);
           f.name = this.name(t, r);
@@ -385,6 +505,7 @@ const WORLD = (() => {
           });
         }
       }
+      for (const f of land) if (f.kind === 'island') this.heads(f);
       return { i, j, land, buoys, bergs, sights, done: false };
     },
     /* what the land took: a buoy or a berg on the rocks or in the shallows is not there; a light stands on its island.
