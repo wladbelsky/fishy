@@ -53,9 +53,11 @@ Update the status here when a stage is finished.
    on the buoy, which rides the waves. The bass already lifts the swell. See "The sea and the sky".
 2. **The trawler and the helm** — done: the model (the kit, the hull as a formula; a showroom page, `models.html`),
    buoyancy on `waveH`, her wake drawn into a map the sea reads, spray, lamps at night; cursor → course, click → a
-   marker, the skipper after the mouse has stood still; the floating origin. See "The trawler and the helm".
+   marker, the skipper after the mouse has stood still; the floating origin. See "The trawler and the helm". Its
+   review (the user, 2026-12-19): the horizon view follows her, a compass to steer by, a sea of its own for the
+   isometric view.
 3. **The world**: the depth field, zones (cold ↔ warm), islands with lighthouses, ice floes and icebergs, buoys, ships
-   on the horizon, the water's colour by depth; a compass and the zone's line.
+   on the horizon, the water's colour by depth; the zone's line by the compass.
 4. **Fishing**: the trawl's animation (every phase), shoals, gulls, the echo sounder, a haul's make-up, the crew's
    figures, the catch card.
 5. **Species and the atlas**: `FISHGEN` (about eight families), a table of ~60 species (the list agreed with the user),
@@ -65,8 +67,7 @@ Update the status here when a stage is finished.
 7. **Awards and paint**: the awards' table, the paint panel, cosmetics on the model, names.
 8. **Weather and the whole of the music**: weather kinds, storm and lightning, the full band → world map, the haul on
    the beat; aurora and a glowing sea.
-9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk), the isometric
-   view polished.
+9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk).
 10. **Finish**: measured on both PCs (UHD 770 — low, 30 fps; RTX 5080 — high, 60), a soak test, README, the preview,
     `project.json`, this file, a welcome at the first start.
 
@@ -76,19 +77,22 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ### Decided with the user (2026-12-18)
 - **Procedural 3D**, like the sibling wallpapers; nothing is loaded from a file, no Stable Diffusion.
 - **A trawler and nets from the first frame**; the rod and the rowboat are gone.
-- **The ship sails to the cursor.** The cursor is seldom over a wallpaper, so the helm has three hands: the cursor on
-  the water steers; **a click sets a waypoint** she keeps going to after the mouse has left; the mouse still for ~20 s
-  (or mouse input off in WE) and **the skipper** takes the helm — to shoals, to zones with species not yet found, to a
-  harbour when the hold is full.
-- **The camera never turns with the ship while the player steers** (a still cursor would then move over the water and
-  she would circle): its bearing is frozen at the moment the cursor takes over. Under the skipper the director works.
-  In the horizon view a cursor above the horizon is a bearing: full ahead that way.
+- **The ship is steered by the mouse.** The cursor is seldom over a wallpaper, so the helm has several hands: **a click
+  on the sea sets a waypoint** she keeps going to after the mouse has left; **a click on the compass** a course she
+  holds; the cursor itself where the view does not turn; with nothing ordered (or mouse input off in WE) **the
+  skipper** has her — to shoals, to zones with species not yet found, to a harbour when the hold is full.
+- **The horizon view follows the ship, late, as Pit Wall's camera follows a car** (the user, 2026-12-19: fixed on the
+  south, a marker could only be dropped on the one side of her — where the sun is). **And so the cursor cannot steer
+  there**: under a view that turns, the point under a still cursor moves over the sea and she would circle. A first
+  answer — the cursor remembering a place on the water, a ring of foam there — the user found heavy; settled instead:
+  **a switch in Wallpaper Engine** (`camerafollow`: on, the view follows and she is steered by clicks and the compass;
+  off, the view stays on the south and the cursor steers, as stage 2 had it), and **in a browser the view always
+  follows** (the switch is not shown there). The isometric view never turns: there the cursor always steers.
 - **Atmosphere and a collection, not an idle game**: an atlas of species and records, awards → paint, a harbour and
   landing. No money, upgrades, crew management or time away.
-- **Two cameras by a property**: with the horizon and the sky, and isometric.
-  **The isometric one is likely to go** (the user, 2026-12-19: "I think we will drop it, but leave it until stage 4 — I
-  will look there and say for certain"). Until then it is kept working (the tests draw it, the helm picks through it)
-  and **not polished**: no time goes into how it looks.
+- **Two cameras by a property**: with the horizon and the sky, and isometric. **Both are kept and both polished** (the
+  user, 2026-12-19, after saying earlier that day the isometric one would likely go: "bring it up; I think other waves
+  should be drawn for that camera"). It has a sea of its own — see "The sea and the sky".
 - **An endless sea with zones**: "north" colder (floes, icebergs, aurora), "south" warmer (turquoise, reefs); shoals,
   banks and deeps by noise; islands with lighthouses; each zone its own species.
 - **Berthing is always the pilot's**: along a fairway from a sea buoy. Steering her alongside by the cursor would be a
@@ -97,12 +101,30 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   species is a row of a table. An atlas card is a render of the same model.
 
 ## The sea and the sky (stage 1)
-- **One table of waves** (`WAVE.COMPS`: length, height, bearing off `WAVE.DIR`; trochoidal, steepness `Q`): the shader
-  and JS read the same numbers and the same phases (`WAVE.ph`, advanced in `WATER.update`, sent as uniforms), so what
+- **One table of waves for JS and the shader** (`WAVE.TABLES[view]`: rows of length, height, bearing off `WAVE.DIR`,
+  phase at the start, and `geo`; trochoidal, steepness `Q`): the shader
+  and JS read the same numbers and the same phases (`WAVE.ph`, advanced in `WATER.swell`, sent as uniforms), so what
   floats stands on the sea that is drawn. `waveH(x, z)` the height, `waveAt(x, z, out)` height and normal — one
-  fixed-point step back through the horizontal shift (the vertices are moved sideways too), close enough for a hull. Only the first `WAVE.GEO` (3) components
-  move vertices, and only near (`r0`…`r1` by their length: far off the grid is too coarse and would crawl); all seven
+  fixed-point step back through the horizontal shift (the vertices are moved sideways too), close enough for a hull. Only the first `geo` components
+  move vertices (`WAVE.GEO`, the table in use's), and only near (`r0`…`r1` by their length: far off the grid is too
+  coarse and would crawl); all of them
   shade every pixel analytically. **A new component is a row; a change of a row changes both sides.**
+- **A sea a view** (the user, 2026-12-19). The horizon view's table is seven rows written by hand: a 90 m swell that
+  reads by its foreshortened crests. From straight above that swell is a slow change of shade and the short waves a
+  corduroy, so **the isometric view has its own**: shorter waves, of the ship's size — and, since with three waves
+  carrying the relief the same shapes came again and again, **drawn from a seed** (`WAVE.ISO` → `WAVE.gen`: 14 waves
+  from 48 m down, lengths nudged off an even ratio, bearings to both sides of `DIR`, 8 of them in the mesh), which
+  run in groups that do not repeat. `WATER.look()` (first in a step and before a frame) picks by the camera: the
+  table for what floats (`WAVE.use` → `comps`, `ph`, `GEO`) and the mesh that is drawn — **a mesh and a material a
+  view on one geometry** (`WATER.meshes`, `material(kind)`), both compiled and drawn under the splash (`WATER.all`),
+  one visible. Every table's phases run on always. Up to `WAVE.MAXN` (16) phases go to the shader.
+- **What the isometric material does otherwise** (`WATER.LOOK`): the relief is of the longer waves (`REL` by length)
+  and stronger; the water's colour goes by the sea's height (deeper in the troughs, greener up the crests: from
+  above the water's own colour is most of the picture); **glitter** — the light's mirror image is never in that frame,
+  so faces turned a little towards the light flash as if it stood where they would mirror it (`lean`, `glint`; none
+  under a low light: a rust on every crest); **foam along the ridges of the sea as it stands** (where the longer
+  waves together are level along `DIR`: crest lines of single components crossed as an X), a lace of older foam
+  behind them; no haze and no far edge. `CAM.ISO_H` 110 m of sea across the frame's height (it was 150: she was small).
 - **The sheet** follows the camera's target snapped to its finest cell (`GRID`: cells grow with the distance,
   `RMAX` 7 km), fading into the sky's own colour before its edge (`EDGE`, `HAZE`; neither in the isometric view).
   `WAVE.rebase(dx, dz)` is for the floating origin of stage 2: phases are moved so the sea stays as it was (tested).
@@ -133,7 +155,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **The property `clouds`** (%, 0–200; 0: none) scales the cover, which wanders slowly by itself. Weather proper is
   stage 8.
 - **Tuning by eye**: `-g waves` and `-g hours`; look at dusk and night in the isometric view (what glows there is
-  wrong), at zoom 50 (repetition shows) and under `wp.sim(…, 'bass')`.
+  wrong), at zoom 50 (repetition shows) and under `wp.sim(…, 'bass')`. One isometric frame:
+  `SHOT='?hour=10&camera=iso' PRE='HELM.setCourse(1.2);' SIMT=40` with `-g quick`.
 
 ## The trawler and the helm (stage 2)
 - **The model is written, not loaded**: `KIT` writes parts into one geometry (colour and `kit` = kind, paint slot, a
@@ -152,12 +175,28 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   the same phases the frame is drawn with.
 - **She handles as a ship**: the helm only says a heading and how much engine (`SHIP.want`); rudder, turn rate and
   way each follow at their own pace (`RUD`, `RMAX`, the screw's race turns her at low speed), she heels out of a turn.
-- **The helm has three hands** (`HELM.mode`): `cursor` — the point of the sea under the pointer (`pick`: a ray through
-  the camera's own matrices, from the near plane — its depth is −1 on WebGL and 0 on WebGPU), faster the further it
-  is, stopped within `NEAR`; above the horizon it is a bearing. The camera follows without turning, so a still cursor
-  is a stick, not a place. `mark` — a click drops the marker buoy; she goes to it whatever the mouse does, until it is
-  reached or another is dropped. `skipper` — the mouse still for `IDLE` s, or `CFG.steer` off (property `mousesteer`):
-  legs of a few hundred metres on a veering course, now and then hove to. He gets reasons to go somewhere in stage 3.
+- **Who has the helm** (`HELM.mode`, in this order): `mark` — a click on the sea drops the marker buoy (`pick`: a ray
+  through the camera's own matrices, from the near plane — its depth is −1 on WebGL and 0 on WebGPU); she goes to it
+  whatever the mouse does, until it is reached or another order is given. `course` — a click on the compass: that
+  bearing, full ahead, for `COURSE_HOLD` s (`setCourse`; `release`: nothing is ordered any more). `cursor` — only
+  where the view does not turn (`CAM.turns()` false: the property `camerafollow` off in WE, or the isometric view):
+  the point under the pointer, faster the further it is, stopped within `NEAR`; above the horizon it is a bearing; the
+  view goes with her, so a still cursor is a stick, not a place. `skipper` — nothing ordered and the mouse still for
+  `IDLE` s, or `CFG.steer` off (property `mousesteer`: then no order is taken at all): legs of a few hundred metres
+  on a veering course, now and then hove to. He gets reasons to go somewhere in stage 3. The pointer is listened for
+  on the canvas only: a click on the compass is not a click on the sea.
+- **The horizon view follows her** (`CAM.follow`): its target runs after her with a lag and a little ahead, and its
+  bearing `az` is on a critically damped spring (`SWING`, in pieces of ≤ 0.05 s) towards her heading + `QUARTER` (24°:
+  she is seen from off her quarter, not from dead astern) — in a turn the view is behind her and comes round.
+  `CAM.follows()`: always in a browser, by `CFG.camFollow` in WE, never with `?az=`; else it looks along `SOUTH`,
+  where the sun and the moon cross. She starts heading east of south, so the first picture has the light's path in
+  it. The fill light stands behind the camera wherever it looks.
+- **The compass** (`HUD`, js/hud.js; property `compass`): an SVG built in code, bottom left. **It is the view seen from
+  above** — its top is where the camera looks, in either view — so a click on it means the direction a click on the
+  sea would: the card turns under a fixed lubber's mark, the ship in its middle lies as she heads, a brass bug at the
+  course ordered, a flag at the marker's bearing, a ring at the cursor's. A click on the card: `HELM.setCourse`; on the
+  ship in the middle: `HELM.release`. Under it her heading and speed and who has the helm. Its DOM is written only
+  where something changed. Stage 3 adds the zone's line.
 - **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
   s), and every frame ribbons are drawn from it, from above, into one half-float texture round her (`HALF` m): foam,
   the slick, the slope of the V's arms; plus a skirt of wash round her waterline. The water's shader reads it by the
@@ -190,7 +229,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `core → audio → mood → sky → water → wake → kit → trawler → fx → ship → helm → camera → main → properties → settings`.
+- Load order: `core → audio → mood → sky → water → wake → kit → trawler → fx → ship → helm → hud → camera → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -206,9 +245,10 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint)` → `{ group, U, mat, parts: { body, radar, drum, doors }, lamps, floodA / floodB, tick }` |
 | `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step) and `spray` (`Spray`: a pool of drops), each one instanced sprite |
 | `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
-| `js/helm.js` | `HELM`: who steers (`mode` 'cursor' / 'mark' / 'skipper'), the pointer (`point`, `click`, `pick`), the skipper's legs, the marker buoy |
-| `js/water.js` | `WAVE` (the one table of waves: `COMPS`, `init`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), its shader (relief, Fresnel, the light's path, foam), `update` (the swell from `MOOD`, the hour's colours) |
-| `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`, 180 = south; `iso`), `tgt` and how it follows the ship (`follow`), zoom |
+| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'cursor' / 'skipper'), the pointer (`point`, `click`, `pick`), `setCourse` / `release`, the skipper's legs, the marker buoy |
+| `js/hud.js` | `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`) |
+| `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
+| `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
 | `js/main.js` | URL parameters (`URLP`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
@@ -224,7 +264,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=103`.
+  WE's CEF caches aggressively. Current: `v=104`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -309,7 +349,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - Browser preview: `python3 tools/serve.py` (what `.claude/launch.json` runs) → `http://localhost:8765/`, **not**
   `python -m http.server` — that one lets the browser cache `index.html`, which then keeps loading the old `?v=N`
   scripts (a fix was once "tested" against pre-fix code that way).
-- URL parameters: every property by its key; `?hour=22`, `?cam=iso`, `?az=120` (the horizon view's bearing), `?zoom=`,
+- URL parameters: every property by its key; `?hour=22`, `?cam=iso`, `?az=120` (the horizon view's bearing, held),
+  `?camerafollow=0` (the view on the south; only where the page takes Wallpaper Engine's part, as the tests), `?zoom=`,
   `?q=low|high|auto`, `?aa=0`, `?res=0.7`, `?fps=0`, `?ts=N` (time scale), `?tm=aces|agx|neutral`, `?exp=1.2`,
   `?gl=webgl2`, `?gputime=1`, `?demo` (the synthetic track under automation), `?simclock`, `?wecache`, `?autoq`.
 - **Tests** (`tests/`, Playwright Test, two projects): `webgl2` — everything, headless Chromium + SwiftShader, on
@@ -327,14 +368,18 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     `jpeg`, `buffers`; `boot({ gl: 'webgpu' })` for the WebGPU backend. A test fails if the page logged an error.
   - `tests/boot.spec.js`: both cameras draw, day and night, no shader after the start, vertex buffers, the page opened
     from the disk, properties and the address, the settings drawer, `WECACHE`, the music's floors, the frame limit.
-  - `tests/sea.spec.js`: the waves (bounded, level on average, a normal is a normal), the buoy on the surface the
+  - `tests/sea.spec.js`: the waves of both tables (bounded, level on average, a normal is a normal), a sea a view
+    (the table and the mesh change with the camera at once, the isometric one drawn from its seed), the buoy on the
+    surface the
     shader draws, a moved world keeps its sea, the bass lifts the swell from its floor, foam by day in both views, the
     sun and the moon in the horizon view's frame, the moon's phase by the date, the `clouds` property, the generated
     textures the same at every start.
   - `tests/ship.spec.js`: the model (whole, the same twice, its budget; the showroom), the hull's formula, how she
-    floats (on the sea's height, her deck dry) and handles, the cursor / a bearing above the horizon / a click's
-    marker / the skipper, real mouse events in both views, the scene moved under her (places kept, the picture the
-    same), her wake in the picture, lamps, spray.
+    floats on either sea (on its height, her deck dry) and handles, the view held still: the cursor / a bearing above
+    the horizon; a click's marker / the skipper, real mouse events in both views, the view that follows her (late,
+    never whipping round; the cursor does not steer; the switch; a browser's always follows and its drawer has no
+    switch), the compass (a course, the marker's flag, a release, its property), the scene moved under her (places
+    kept, the picture the same), her wake in the picture, lamps, spray.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the harness
     counts `createRenderPipeline`), vertex buffers.
   - `tests/repo.spec.js`: the cache-buster (all tags equal, matches "Current: `v=N`" here), the load order line above,

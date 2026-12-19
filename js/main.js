@@ -66,6 +66,7 @@ function applyUserProperties(p, src) {
     if (v !== undefined && (!ok || ok.includes(String(v)))) CFG[cfg] = String(v);
   };
   str('cam', 'camera', ['horizon', 'iso']);
+  bool('camFollow', 'camerafollow');
   num('zoom', 'zoom');
   CFG.zoom = clamp(CFG.zoom, 40, 300);
   str('timeMode', 'timemode', ['real', 'fixed', 'cycle']);
@@ -75,6 +76,7 @@ function applyUserProperties(p, src) {
   num('audioReactivity', 'audioreactivity', 0.01);
   num('clouds', 'clouds', 0.01);
   bool('steer', 'mousesteer');
+  bool('compass', 'compass');
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -202,6 +204,7 @@ function init() {
   FX.init(scene);
   SHIP.init(scene);
   HELM.init(scene, canvas);
+  HUD.init();
   CAM.follow(0, true);
   initPipeline();
   updatePipeline();
@@ -265,12 +268,15 @@ async function warm() {
       o.frustumCulled = false;
     }
   });
+  // (both seas: a frame drawn shows only its view's own otherwise)
+  WATER.all = true;
   try {
     await PIPE.scene.compileAsync(renderer);
     renderFrame();
   } catch (e) {
     console.warn('shader warm-up failed', e);
   } finally {
+    WATER.all = false;
     for (const o of H) o.visible = false;
     for (const o of C) o.count = 0;
     for (const o of F) o.frustumCulled = true;
@@ -338,6 +344,7 @@ function updatePipeline() {
 /* the only place a frame is drawn (the tests' harness uses it too) */
 function renderFrame() {
   PIPE.scene.camera = CAM.view;
+  WATER.look();
   WAKE.draw(SHIP);
   PIPE.rp.render();
 }
@@ -365,7 +372,7 @@ function initAir() {
 
 /* ---- the light on the scene: whichever of the sun and the moon is up, and the sky's fill. Both are low all day
    (js/sky.js), so the fill is strong: a deck faces the sky, not the sun. ---- */
-const LIGHT = { SUN: 3.2, MOON: 0.5, SKY: [1.9, 1.5], FILL: [0.35, 1.5], FILL_DIR: new V3(0.25, 0.5, -0.83) };
+const LIGHT = { SUN: 3.2, MOON: 0.5, SKY: [1.9, 1.5], FILL: [0.35, 1.5] };
 function updateLights() {
   const day = 1 - SKYB.night;
   sunLight.target.position.set(SHIP.x, 2, SHIP.z);
@@ -376,7 +383,12 @@ function updateLights() {
   // (what comes up from the sea is the sky it mirrors as much as its own colour)
   hemi.groundColor.copy(PAL.water).lerp(PAL.skyHor, 0.45);
   fillLight.target.position.copy(sunLight.target.position);
-  fillLight.position.copy(LIGHT.FILL_DIR).multiplyScalar(100).add(fillLight.target.position);
+  // (from behind the camera, a little to its right and well up)
+  const fa = (CFG.cam === 'iso' ? CAM.ISO_AZ : CAM.az) * DEG + 2.85;
+  fillLight.position
+    .set(Math.sin(fa) * 0.86, 0.5, -Math.cos(fa) * 0.86)
+    .multiplyScalar(100)
+    .add(fillLight.target.position);
   fillLight.color.copy(PAL.amb).lerp(PAL.skyHor, 0.5);
   fillLight.intensity = lerp(LIGHT.FILL[0], LIGHT.FILL[1], day);
   hemi.intensity = lerp(LIGHT.SKY[0], LIGHT.SKY[1], day);
@@ -436,6 +448,7 @@ function step(dt) {
   WAKE.update(dt, SHIP);
   FX.spray.update(dt, WATER.U.foam.value);
   FX.glow.end();
+  HUD.update();
   updateLights();
 }
 

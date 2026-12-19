@@ -25,7 +25,7 @@ From source: in Wallpaper Engine choose **Open Wallpaper → Open from File** an
 into `...\Steam\steamapps\common\wallpaper_engine\projects\myprojects\`.
 
 - Music reaction needs audio recording enabled in the WE settings (on by default).
-- Steering by the cursor needs mouse input enabled in WE.
+- Steering needs mouse input enabled in WE.
 
 In a browser: serve the folder (`python3 tools/serve.py`) and open `http://localhost:8765/`. The ⚙ button mirrors every
 Wallpaper Engine property; any of them can also be given in the address (`?camera=iso&hour=22`).
@@ -35,16 +35,28 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Property | |
 |---|---|
 | Camera | *Horizon and sky* (a perspective view with the sky in the frame) or *Isometric* |
+| Camera follows the ship | Wallpaper Engine only, the horizon view. On: the view swings round behind her as she turns, and she is steered by clicks and the compass. Off: the view stays looking south, towards the sun and the moon, and the cursor on the water steers her. In a browser the view always follows |
 | Zoom, % | how close the camera is |
 | Time of day | the PC's clock, a fixed hour, or a day that cycles in so many minutes |
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
-| Steer with the mouse | the cursor on the water sets her course, a click drops a marker she sails to; off, the skipper always has her |
+| Steer with the mouse | a click on the water drops a marker she sails to, a click on the compass sets a course; where the view does not turn (the isometric view, or *Camera follows the ship* off) the cursor on the water steers her too. Off, the skipper always has her |
+| Compass | a ship's compass in the corner: her heading and speed, who has the helm — and a way to steer (below) |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
 | Graphics quality | *Auto* picks by the graphics card (and measures one it does not know), *Low* (30 fps, lighter picture), *High* |
 | Bloom | a glow round what is brighter than white |
 
 The frame rate is Wallpaper Engine's own limit (Settings → Performance).
+
+## Steering
+
+- **A click on the sea** drops a marker buoy: she sails to it and takes it up.
+- **A click on the compass** sets a course. The compass is the view seen from above — its top is where the camera
+  looks — so a click to the right of its middle sends her to the right of the picture. A click on the little ship in
+  its middle hands her back to the skipper.
+- **The cursor on the water** steers her wherever the view does not turn: in the isometric view, and in the horizon
+  view with *Camera follows the ship* off.
+- Left alone, the skipper sails her.
 
 ## Development
 

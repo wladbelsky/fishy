@@ -30,7 +30,9 @@ const SHIP = {
   model: null,
   x: 0,
   z: 0,
-  hdg: 0.6, // her heading as a compass bearing, radians: 0 north (−Z), π/2 east (+X)
+  // her heading as a compass bearing, radians: 0 north (−Z), π/2 east (+X). She starts east of south, so that the
+  // view from off her quarter looks south: the sun or the moon and its path are in the first picture
+  hdg: 2.72,
   v: 0,
   r: 0,
   rud: 0,
@@ -45,7 +47,7 @@ const SHIP = {
   dip: 0, // how deep the bow is in the sea, and how fast it is going in
   slamT: 0,
   sprayAcc: 0,
-  want: { hdg: 0.6, thr: 0 },
+  want: { hdg: 2.72, thr: 0 },
   fwd: new V3(0, 0, -1),
 
   init(scene) {

@@ -4,8 +4,13 @@
    - 'horizon': a perspective camera above and behind its target, the horizon in the upper part of the frame — the
      sky, the sun and the moon, the far shore are in the picture;
    - 'iso': the sibling wallpapers' orthographic view from the south-west (north is the top-left corner), all sea.
-   Both look at `CAM.tgt`, which follows the trawler with a lag and a little ahead of her (`follow`). Neither turns with
-   the ship while the player steers it by the cursor: a camera that turned would move the point under a still cursor.
+   Both look at `CAM.tgt`, which follows the trawler with a lag and a little ahead of her (`follow`). **The horizon view
+   swings after her heading** (the user, 2026-12-19: fixed on the south, a marker could only be dropped on the one
+   side of her): its bearing `az` is on a critically damped spring towards her heading, slow, so in a turn she shows
+   her quarter and then the view comes round behind her. **A switch** (the property `camerafollow`, CFG.camFollow):
+   off, the view stays on the south (`SOUTH`), where the sun and the moon cross, and the cursor steers (js/helm.js) —
+   under a view that turns it cannot. Wallpaper Engine only: in a browser the view always follows (`turns`). The
+   isometric view never turns. `?az=` holds the bearing.
    **The isometric camera is three's perspective one by its kind, orthographic by its matrix** (Earth Fleet's IsoCamera):
    three keeps everything it draws apart by the camera's kind, and a real OrthographicCamera made every shader anew at
    the first change of view. Never put an OrthographicCamera in the scene pass. */
@@ -41,12 +46,17 @@ const CAM = {
   FOV: 50,
   DIST: 78,
   HEIGHT: 18,
+  SOUTH: 180, // the bearing the horizon view keeps when it does not follow her
   az: QS.has('az') ? parseFloat(QS.get('az')) || 0 : 180,
+  held: QS.has('az'), // ?az=: the bearing stays as given
+  azv: 0, // how fast the bearing is turning, rad/s
+  SWING: 0.55, // rad/s: how stiff the spring that swings the horizon view after her heading is
+  QUARTER: 24, // degrees: the view looks this far across her heading — from off her quarter, not from dead astern
   /* the isometric view: from the south-west, as the siblings' (it looks along bearing 45, so north is the frame's
      top-left corner and east its top-right), their elevation, metres of sea across the frame's height */
   ISO_AZ: 45,
   ISO_EL: 35.264,
-  ISO_H: 150,
+  ISO_H: 110,
   ISO_D: 3000,
 
   init() {
@@ -78,6 +88,30 @@ const CAM = {
       a = snap ? 1 : 1 - Math.exp(-dt / this.LAG);
     this.tgt.x += (x - this.tgt.x) * a;
     this.tgt.z += (z - this.tgt.z) * a;
+    if (this.held) return;
+    const want = this.follows() ? SHIP.hdg + this.QUARTER * DEG : this.SOUTH * DEG;
+    if (snap) {
+      this.az = want / DEG;
+      this.azv = 0;
+      return;
+    }
+    // (in pieces: a stalled frame's quarter second in one step would overshoot)
+    const w = this.SWING;
+    let az = this.az * DEG;
+    for (let left = dt; left > 1e-6; left -= 0.05) {
+      const h = Math.min(0.05, left);
+      this.azv += (w * w * angleWrap(want - az) - 2 * w * this.azv) * h;
+      az += this.azv * h;
+    }
+    this.az = angleWrap(az) / DEG;
+  },
+  /* the horizon view swings after her: always in a browser, by the property in Wallpaper Engine */
+  follows() {
+    return !this.held && (!CFG.we || CFG.camFollow);
+  },
+  /* … and the view on the screen is that one: the point under a still cursor moves over the sea */
+  turns() {
+    return CFG.cam !== 'iso' && this.follows();
   },
   rebase(dx, dz) {
     this.tgt.x -= dx;
