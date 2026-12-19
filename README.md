@@ -45,6 +45,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Zoom, % | how close the camera is |
 | Time of day | the PC's clock, a fixed hour, or a day that cycles in so many minutes |
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
+| Weather | as it comes (below), or held: clear, fair, overcast, rain, storm, fog |
 | Steer by clicking | a marker in the isometric view, the compass in both (below). Off, the skipper always has her |
 | Compass | a ship's compass in the corner, the water she is in and the island in sight — and a way to steer (below) |
 | Telegraph and gauges | the engine telegraph (below), her speed, the depth, how full the hold is, her rudder, the strain on the trawl's warps, a clock, and what the trawl is doing. After dark all the dials glow |
@@ -95,6 +96,13 @@ she puts to sea again. An order given meanwhile is carried out once she is out.
 The instruments are a band along the top: a small compass and the telegraph's orders in a row. If the picture stays
 black, the page tries another way of drawing by itself; with `?diag=1` in the address it shows what it knows.
 
+## Weather
+
+It changes slowly and by itself: clear, clouds, rain — snow in the north — and every few hours a storm with lightning;
+fog on quiet mornings. On some clear nights there is an aurora over the cold seas, and in warm ones the water glows
+where it is stirred. The music works in all of it: the bass lifts the swell, the highs stir the aurora, a heavy beat
+picks the moment the bow comes down or the net is opened. Without music everything goes on by itself.
+
 ## The atlas
 
 Sixty species live in this sea, all of them real but for how often they are met: cod and haddock in the cold, mackerel
@@ -107,8 +115,8 @@ monitor each) and goes on after a restart.
 
 ## Awards and paint
 
-There are 28 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
-moon, for miles sailed. They open paints for her hull, house, trim and funnel, and things to carry: a ship's cat, a
+There are 31 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
+moon, for storms, for miles sailed. They open paints for her hull, house, trim and funnel, and things to carry: a ship's cat, a
 string of lights, eyes on her bows. The medal, over the atlas' button, opens the yard, where you dress her; in a browser you can
 type her name there too (in Wallpaper Engine it is among the properties). A lock says which award opens it.
 

@@ -46,6 +46,7 @@ const SKY = {
   init(scene) {
     const {
       Fn,
+      If,
       uniform,
       positionLocal,
       texture,
@@ -56,6 +57,7 @@ const SKY = {
       dot,
       pow,
       max,
+      abs,
       sin,
       sqrt,
       fract,
@@ -85,6 +87,11 @@ const SKY = {
       T: uniform(0),
       fog: col(), // the mist's own colour, and how thick it is (1: as MIST has it)
       mist: uniform(1),
+      flash: uniform(0), // lightning, and where in the sky
+      flashDir: dir(),
+      aurora: uniform(0),
+      shimmer: uniform(0.4),
+      sway: uniform(0),
     });
     const one = x => float(1).sub(x),
       hash = p => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453)),
@@ -108,6 +115,32 @@ const SKY = {
     };
     /* how much of it lies between the eye and something `dist` m off */
     this.mistAt = dist => one(dist.mul(U.mist).div(this.MIST.M).pow(this.MIST.POW).negate().exp());
+    /* the northern lights: two curtains hung round the horizon. Where along it a thing is, is read off a circle in the
+       noise (no angle: an angle has a seam). Each has a sharp lower hem that wanders, rays that run up from it and fade,
+       green below and violet above; what the water mirrors of it has no rays. */
+    this.aurora = (d, mode) => {
+      const flat = d.xz.div(length(d.xz).max(0.001)),
+        one2 = (r, at, high, seed) => {
+          const n = texture(TEX.noise, flat.mul(r).add(vec2(seed, U.sway.mul(0.013).add(seed)))).r,
+            hem = n.sub(0.5).mul(0.2).add(at),
+            v = d.y.sub(hem),
+            body = ss(-0.004, 0.018, v).mul(max(v, 0).mul(high).negate().exp()),
+            // (it is not all round: it comes and goes along the horizon)
+            here = ss(0.36, 0.62, texture(TEX.noise, flat.mul(0.17).add(vec2(U.sway.mul(0.004), seed))).g);
+          // (a rough sea smears it up and down; from above, all that is left is its colour)
+          if (mode === 'soft')
+            return [abs(v).mul(5).negate().exp().mul(here.mul(0.8).add(0.12)).mul(0.38).add(d.y.mul(0.14)), v];
+          const rays = texture(TEX.noise, flat.mul(r * 5.5).add(vec2(U.sway.mul(0.05), seed))).g,
+            fine = texture(TEX.noise, flat.mul(r * 17).add(vec2(U.sway.mul(-0.09), seed))).b,
+            k = mix(float(0.62), ss(0.3, 0.75, rays.mul(0.7).add(fine.mul(0.3))).mul(1.5), U.shimmer);
+          return [body.mul(here).mul(k), v];
+        },
+        col = v => mix(vec3(0.1, 0.95, 0.5), vec3(0.5, 0.22, 0.85), ss(0.03, 0.22, v)),
+        [a, va] = one2(0.23, 0.07, 7, 0.31);
+      if (mode === 'soft') return col(va).mul(a).mul(U.aurora);
+      const [b, vb] = one2(0.31, 0.15, 9, 0.74);
+      return col(va).mul(a).add(col(vb).mul(b).mul(0.6)).mul(U.aurora);
+    };
     this.at = (d, mode) => {
       const y = max(d.y, 0),
         sd = max(dot(d, U.sunDir), 0),
@@ -124,13 +157,26 @@ const SKY = {
         )
       );
       c.addAssign(U.moonCol.mul(pow(md, 300).mul(0.1).add(pow(md, 40).mul(0.02)).mul(U.moonK)));
+      // (the lights of the north are in the mist over the sea too: there is no line where the water that mirrors them ends)
+      c.addAssign(vec3(0.01, 0.1, 0.06).mul(y.mul(22).negate().exp()).mul(U.aurora));
       if (mode === 'air') return c;
+      // (ten looks at the noise: only where there is one)
+      If(U.aurora.greaterThan(0.004), () => {
+        c.addAssign(this.aurora(d, mode));
+      });
       const uv = cloudUV(d),
         n = density(uv),
         k = cover(n)
           .mul(ss(-0.01, 0.06, d.y))
           .toVar();
-      if (mode === 'soft') return mix(c, mix(U.cloudDark, U.cloudLit, 0.45), k.mul(0.9));
+      // (lightning lights the clouds from within, most of all where it is)
+      const bolt = U.flash.mul(
+          pow(max(dot(d, U.flashDir), 0), 9)
+            .mul(1.5)
+            .add(0.22)
+        ),
+        lit2 = vec3(0.62, 0.7, 0.95).mul(bolt);
+      if (mode === 'soft') return mix(c, mix(U.cloudDark, U.cloudLit, 0.45).add(lit2.mul(0.6)), k.mul(0.9));
 
       // stars: a grid over the sky, a star in one cell of eleven, each with its own place, size, brightness and twinkle
       const q = d.xz.div(y.add(0.6)).mul(58),
@@ -191,7 +237,7 @@ const SKY = {
           .add(0.55)
           .clamp(0, 1),
         cl = mix(U.cloudDark, U.cloudLit, lightK).add(U.sunCol.mul(pow(sd, 14).mul(0.5).mul(one(k)).mul(U.sunK)));
-      c.assign(mix(c, cl, k.mul(0.93)));
+      c.assign(mix(c, cl.add(lit2.mul(n.mul(0.8).add(0.3))), k.mul(0.93)));
       // the mist over the horizon: all of it at the sea's edge, nothing a few degrees up
       return mix(c, this.mist(d), y.div(U.mist.mul(this.MIST.UP)).negate().exp());
     };
@@ -221,7 +267,10 @@ const SKY = {
     U.sunCol.value.copy(pal.sun);
     U.star.value = pal.star;
     // (the palette's fog is a day's; with the sun near the horizon there is more of it)
-    this.mistK = (1 + this.MIST.DUSK * Math.exp(-((b.sun.up / 0.22) ** 2))) * (1 + 0.15 * Math.sin(T * 0.011 + 1));
+    this.mistK =
+      WEATHER.now.mist *
+      (1 + this.MIST.DUSK * Math.exp(-((b.sun.up / 0.22) ** 2))) *
+      (1 + 0.15 * Math.sin(T * 0.011 + 1));
     U.mist.value = this.mistK;
     U.fog.value.copy(pal.fog);
     U.T.value = T % 3600;
@@ -229,8 +278,17 @@ const SKY = {
     this.place(b.moon, this.MOON, this.moonDir);
     U.sunDir.value.copy(this.sunDir);
     U.moonDir.value.copy(this.moonDir);
-    U.sunK.value = b.sun.vis;
-    U.moonK.value = b.moon.vis;
+    const W = WEATHER,
+      shade = W.shade();
+    U.sunK.value = b.sun.vis * shade;
+    U.moonK.value = b.moon.vis * shade;
+    U.flash.value = W.flash;
+    if (W.dir) U.flashDir.value.copy(W.dir);
+    U.aurora.value = W.aurora * 0.85;
+    U.shimmer.value = W.shimmer;
+    // (the middle of the music sways it: it drifts by itself all the same)
+    this.sway = (this.sway || 0) + dt * (0.7 + 1.1 * MOOD.gear);
+    U.sway.value = this.sway;
 
     // the moon: its disc's frame in the sky, and the sun's direction in it by the phase (new: behind it, full: before it)
     this.phase = moonPhase(ms);
@@ -252,14 +310,14 @@ const SKY = {
     const sun = b.sun.vis > 0.02;
     this.light.copy(sun ? this.sunDir : this.moonDir);
     if (this.light.y < 0.03) this.light.setY(0.03).normalize();
-    this.lightK = sun ? b.sun.vis : b.moon.vis * (0.35 + 0.65 * full);
+    this.lightK = (sun ? b.sun.vis : b.moon.vis * (0.35 + 0.65 * full)) * (0.12 + 0.88 * shade);
     this.moonlit = sun ? 0 : 1;
 
     // clouds: the coverage wanders slowly round the property's; they drift with the wind
     const want = clamp(
-      0.42 * CFG.clouds * (0.8 + 0.35 * Math.sin(T * 0.004) + 0.2 * Math.sin(T * 0.0131 + 2)),
+      WEATHER.now.cloud * CFG.clouds * (0.97 + 0.12 * Math.sin(T * 0.004) + 0.08 * Math.sin(T * 0.0131 + 2)),
       0,
-      0.92
+      1.02
     );
     this.cover += (want - this.cover) * (1 - Math.exp(-dt * 0.2));
     U.cloud.value = this.cover;
@@ -269,12 +327,12 @@ const SKY = {
     U.drift.value.copy(this.drift);
     // lit by the sun's colour by day and a little of it by night, shaded towards the sky above
     const day = 1 - b.night,
-      L = lerp(0.14, 0.95, day);
+      L = lerp(0.14, 0.95, day) * (1 - 0.86 * WEATHER.now.gloom * (1 - 0.4 * b.night));
     U.cloudLit.value.copy(pal.sun).multiplyScalar(L).add(_skyCol.copy(pal.amb).multiplyScalar(0.42));
     U.cloudDark.value
       .copy(pal.amb)
       .lerp(pal.skyTop, 0.45)
-      .multiplyScalar(lerp(0.75, 0.82, day));
+      .multiplyScalar(lerp(0.75, 0.82, day) * (1 - 0.5 * WEATHER.now.gloom * (1 - 0.5 * b.night)));
 
     this.mesh.visible = CFG.cam !== 'iso';
     this.mesh.position.copy(CAM.view.position);

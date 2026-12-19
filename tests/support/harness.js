@@ -169,6 +169,8 @@ class Wallpaper {
       this.installed = true;
     }
     if (gl === 'webgl2' && !/[?&]gl=/.test(query)) query += (query ? '&' : '?') + 'gl=webgl2';
+    // (the weather is the clock's: a test that does not ask for any has a fair day)
+    if (!/[?&]weather=/.test(query)) query += (query ? '&' : '?') + 'weather=fair';
     if (!/[?&]simclock/.test(query)) query += (query ? '&' : '?') + 'simclock';
     await this.page.goto((url || '/index.html') + query, { timeout: 120000 });
     if (!(await this.page.evaluate(() => typeof ready !== 'undefined' && ready)))

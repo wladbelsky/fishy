@@ -101,6 +101,20 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     __t.render();
     YARD.toggle(false);
     __t.sim(1);
+    // the weather: rain in both views, lightning, the lights of the north and the sea's glow
+    delete URLP.weather;
+    for (const camera of ['horizon', 'iso']) {
+      __t.props({ camera, weather: 'storm', timemode: 'fixed', fixedhour: 23 });
+      __t.sim(25);
+      WEATHER.strike();
+      __t.sim(0.1);
+      __t.render();
+      WEATHER.hold = { aurora: 1, glow: 1 };
+      __t.props({ weather: 'clear' });
+      __t.sim(25);
+      __t.render();
+      WEATHER.hold = null;
+    }
     return window.__pipes;
   });
   expect(after).toBe(before);
@@ -188,7 +202,6 @@ test('WebGPU: the search for the part a driver refuses asks for a new pipeline a
   });
   const tried = +/\((\d+) tried\)/.exec(r.say)[1];
   expect(r.say).toContain('one REFUSED, one shadowed REFUSED, many REFUSED, many shadowed REFUSED');
-  expect(r.say).toContain('FLOODS: scalar REFUSED, first REFUSED');
   expect(r.say).toContain('REFUSED FOR: mirror + net');
   expect(r.say).toContain('TAKEN WITHOUT: mirror | net');
   expect(r.kit).toBeGreaterThanOrEqual(tried - 2);

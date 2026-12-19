@@ -33,6 +33,9 @@ const blank = () => ({
   ports: {},
   sailed: 0,
   still: 0,
+  stormy: 0,
+  aurora: 0,
+  glow: 0,
   awards: {},
 });
 
@@ -64,7 +67,7 @@ test('the awards: every row whole, every gift for an award there is, every award
   const d = blank();
   for (const k of F.KINDS) d.kinds[k.id] = { n: 1, kg: 1, best: k.kg[1] };
   Object.assign(d, { hauls: 500, landings: 99, landed: 25e4, big: F.MAX, deep: 520, nights: 99, dawns: 9, moons: 1 });
-  Object.assign(d, { sailed: 1000 * A.MILE, still: 600 });
+  Object.assign(d, { sailed: 1000 * A.MILE, still: 600, stormy: 180, aurora: 60, glow: 60 });
   for (const z of W.ZONES) d.waters[z.name] = 1;
   for (let i = 0; i < 10; i++) d.ports['p' + i] = 1;
   expect(A.due(d).map(a => a.id)).toEqual(ids);

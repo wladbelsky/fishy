@@ -214,6 +214,33 @@ const AWARDS = {
       pic: 'compass',
       tier: 3,
     },
+    {
+      id: 'storm',
+      name: 'Ridden out',
+      how: 'Be at sea in a storm',
+      of: 180,
+      get: d => d.stormy,
+      pic: 'bolt',
+      tier: 2,
+    },
+    {
+      id: 'aurora',
+      name: 'Under the lights',
+      how: 'See the aurora over a cold sea',
+      of: 60,
+      get: d => d.aurora,
+      pic: 'lights',
+      tier: 2,
+    },
+    {
+      id: 'glow',
+      name: 'The sea was lit',
+      how: 'Sail a warm sea that glows at night',
+      of: 60,
+      get: d => d.glow,
+      pic: 'wave',
+      tier: 2,
+    },
     /* (as the man in a rowing boat did, on the lake this wallpaper was before. The engine's order lasts ten minutes
        — `HELM.COURSE_HOLD` — so a little less is asked) */
     {
@@ -249,6 +276,9 @@ const AWARDS = {
       { id: 'abyss', name: 'Abyss', c: 0x0f2a3c, by: 'deep' },
       { id: 'mackerel', name: 'Mackerel', c: 0x3b7280, by: 'kind20' },
       { id: 'gold', name: 'Old gold', c: 0xb98a2c, by: 'legends' },
+      { id: 'storm', name: 'Storm', c: 0x3a4550, by: 'storm' },
+      { id: 'aurora', name: 'Aurora', c: 0x2fa877, by: 'aurora' },
+      { id: 'glow', name: 'Sea fire', c: 0x2b8fd6, by: 'glow' },
     ],
     house: [
       { id: 'white', name: 'White', c: 0xe9e5d8 },

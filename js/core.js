@@ -47,6 +47,7 @@ const CFG = {
   low: false,
   samples: 4, // multisampling of the scene pass (the canvas itself has none)
   dpr: 1.5, // the most the device's pixel ratio is taken as
+  weather: 'auto', // or held: a name of FRONT.HELD (js/front.js)
   clouds: 1, // how much of the sky they take, × the usual
   steer: true, // clicks steer the ship (off: the skipper always has her)
   compass: true, // the compass is shown

@@ -179,6 +179,7 @@ const WATER = {
   EDGE: [4200, 6800], // where the sheet fades into the sky at the horizon, m from the camera
   FOAM: 0.16, // how much the crests must pile up before they break, at a moderate sea
   SWELL: [0.9, 1.5], // the sea's state in silence and under the heaviest bass
+  MOST: 2.15, // … and at most, a storm and the bass together: over it the crests would loop
   CARRY: 0.72, // how much of a higher sea's piling the water carries before it breaks (1: the foam never grows)
   // the lowest a mirrored ray points, as its y before it is made a unit again: [the horizon view, the isometric one].
   // From above only the steepest faces would catch the horizon's band — at dusk a rust of orange specks on a blue sea.
@@ -270,6 +271,9 @@ const WATER = {
       amp: uniform(1),
       lee: uniform(new THREE.Vector4(0, 0, 1, 2)), // the quiet water of a harbour: x, z, r0, r1
       leeK: uniform(0), // … and how quiet
+      rain: uniform(0), // drops beating on it
+      glow: uniform(0), // the light of a warm sea at night, in what is stirred up
+      glint: uniform(0.4),
       deep: col(), // the water's own colour
       through: col(), // the light that comes through a crest
       foam: col(), // foam as the hour lights it
@@ -531,7 +535,7 @@ const WATER = {
           .mul(0.5)
           .add(r2.rg.sub(0.5).mul(0.3))
           .mul(one(calm.mul(0.8)))
-          .mul(fish.mul(1.1).add(1))
+          .mul(fish.mul(1.1).add(1).add(U.rain.mul(1.3)))
           .mul(L.rip);
       const slope = vec2(sx.mul(amp).add(rip.x).add(wk.b), sz.mul(amp).add(rip.y).add(wk.a)),
         N = normalize(vec3(slope.x.negate(), one(pile.mul(amp).mul(WAVE.Q)).max(0.3), slope.y.negate())),
@@ -670,6 +674,28 @@ const WATER = {
         sea = max(cap.mul(torn).mul(grain.mul(0.3).add(0.8)), old.mul(grain.mul(0.4).add(0.3))).mul(one(ss(4, 16, px))),
         white = max(sea, wash).clamp(0, 1);
       c.assign(mix(c, U.foam.mul(relief.mul(0.25).add(1)), white));
+      /* a glowing sea: what stirs it lights it — its own breaking crests, her wash and the whole of her wake, fish going
+         through it; and single sparks by themselves everywhere, more of them under the highs */
+      const spark2 = ss(0.8, 0.96, grain.mul(churn.mul(0.5).add(0.62))),
+        stir = white
+          .mul(0.55)
+          .add(old.mul(0.35))
+          // (torn as the foam is: a smooth band of it would be a beam of light on the water)
+          .add(
+            wk.r
+              .clamp(0, 1)
+              .mul(wk.r.clamp(0, 1))
+              .mul(ss(0.12, 0.6, churn))
+              .mul(1.25)
+          )
+          .add(fish.mul(0.35).mul(one(ss(1.5, 8, px))))
+          .add(
+            spark2
+              .mul(U.glint)
+              .mul(0.5)
+              .mul(one(ss(0.4, 5, px)))
+          );
+      c.addAssign(vec3(0.04, 0.62, 0.95).mul(stir).mul(U.glow));
       // her floodlights on the water round her: a pool of light, and their glitter coming towards the eye
       const Ld = U.shipAt.sub(positionWorld),
         d2 = dot(Ld, Ld),
@@ -702,8 +728,8 @@ const WATER = {
   swell(dt) {
     // the bass lifts the swell, the wind a little more — from a floor that is a sea already
     const s = (MOOD.swell - MOOD.FLOOR.swell) / (1 - MOOD.FLOOR.swell),
-      want = lerp(this.SWELL[0], this.SWELL[1], s) * (0.9 + 0.3 * WIND.k);
-    this.amp += (want - this.amp) * (1 - Math.exp(-dt * 0.8));
+      want = lerp(this.SWELL[0], this.SWELL[1], s) * (0.9 + 0.3 * WIND.k) + WEATHER.now.sea;
+    this.amp += (Math.min(want, this.MOST) - this.amp) * (1 - Math.exp(-dt * 0.8));
     WAVE.amp = this.amp;
     WAVE.advance(dt);
     this.look();
@@ -723,6 +749,11 @@ const WATER = {
     // more of the sea breaks the higher it runs and the harder it blows
     // — but not in step with it: a sea twice as high is not twice as white. Part of the rise is carried.
     U.foamAt.value = this.FOAM * (1.08 - 0.16 * WIND.k) * (1 + this.CARRY * (this.amp / this.SWELL[0] - 1));
+    // (a storm's seas break sooner)
+    U.foamAt.value *= 1 - 0.24 * WEATHER.now.storm - 0.05 * WEATHER.now.rain;
+    U.rain.value = WEATHER.now.rain;
+    U.glow.value = WEATHER.glow;
+    U.glint.value = WEATHER.shimmer;
     // the ripples drift downwind, wrapped (the texture tiles)
     const v = (0.012 + 0.02 * WIND.k) * dt;
     this.scroll.x = wrap01(this.scroll.x + Math.cos(WAVE.DIR) * v);

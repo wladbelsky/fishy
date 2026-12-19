@@ -47,6 +47,10 @@ const YARD = {
     star: '<path d="M0,-7.6 L2.2,-2.6 L7.4,-2.2 L3.4,1.4 L4.7,6.6 L0,3.8 L-4.7,6.6 L-3.4,1.4 L-7.4,-2.2 L-2.2,-2.6 Z"/>',
     moon: '<path d="M2.4,-7.2 A7.4,7.4 0 1 0 7.2,3.4 A6,6 0 0 1 2.4,-7.2 Z"/>',
     deep: '<path d="M-7,-5 C-5.4,-7 -3.6,-7 -2,-5 C-0.4,-3 1.4,-3 3,-5 C4.4,-6.8 6,-6.8 7,-5.6 M0,-1.5 V7 M-3.2,3.8 L0,7 L3.2,3.8"/>',
+    bolt: '<path d="M1.6,-8 L-4.4,1 H-0.4 L-2,8 L4.8,-2 H0.8 Z"/>',
+    lights:
+      '<path d="M-7,5 C-6,-1 -5,-5 -3.6,-7 M-3,6 C-2.4,0 -1,-4 0.4,-6.6 M1.2,5.4 C1.8,0 3,-3 4.4,-5.6 M5.2,6 C5.6,2.4 6.4,0 7.4,-2"/>',
+    wave: '<path d="M-8,3 C-5,3 -5,-4 0,-4 C3.6,-4 4.6,-1 2.6,0.4 C1.4,1.2 0.2,0.2 0.8,-0.8 M0,-4 C6,-5 6,3 8,3 M-7,6.4 H7"/>',
     boat: '<path d="M-7.5,1 H7.5 L5,5.6 H-5 Z M-1,1 L5.4,-7.4 C6.6,-4 7,-2 6.8,0"/>',
   },
   METAL: { 1: ['#e7b184', '#8a4f26'], 2: ['#f3f5f6', '#7d8a92'], 3: ['#ffe9a0', '#b27a17'] },
@@ -209,6 +213,9 @@ const YARD = {
     this.draw();
   },
   so(a, d) {
+    // (what is counted in seconds is told in shares: nobody is asked to sit 180 s)
+    if (a.of >= 60 && ['storm', 'aurora', 'glow'].includes(a.id))
+      return `${Math.floor((AWARDS.far(a, d) / a.of) * 100)} %`;
     const v = AWARDS.far(a, d);
     return `${v < 10 && v % 1 ? v.toFixed(1) : Math.floor(v)} of ${a.of}`;
   },

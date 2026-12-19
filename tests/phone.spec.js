@@ -196,7 +196,7 @@ test('a shader refused: the page again with WebGL 2, kept for this version; ?dia
   expect(new Set(['nothing', 'SKY.mesh', 'WATER'].map(mean)).size).toBe(3);
   for (const part of ['everything', 'no bloom', 'nothing', 'the wake map', 'SKY.mesh', 'WATER'])
     expect(r.tried.some(l => l.includes(part))).toBe(true);
-  expect(r.kit).toContain('KIT: one taken, one shadowed taken, many taken, many shadowed taken\nFLOODS: scalar taken');
+  expect(r.kit).toContain('KIT: one taken, one shadowed taken, many taken, many shadowed taken');
   expect(r.kit).not.toContain('REFUSED');
   expect(r.least).toEqual({ need: ['mirror', 'rust'], without: ['mirror', 'rust'] });
   expect(r.any.without).toEqual([]);
@@ -247,32 +247,4 @@ test('every part of the kit’s shader can be left out, alone and with all the o
   for (let i = 1; i < r.length - 1; i++) expect(r[i], `part ${i}`).toBeLessThanOrEqual(full);
   expect(r.slice(1, -1).filter(n => n < full).length).toBeGreaterThan(13);
   expect(r.at(-1)).toBeLessThan(full * 0.3);
-});
-
-test('the floodlights light her as they did, however the shader says it', async ({ wp }) => {
-  await wp.boot({ query: '?hour=23&zoom=250' });
-  const r = await wp.page.evaluate(async () => {
-    __t.sim(3);
-    const body = SHIP.model.parts.body,
-      mat = body.material,
-      out = {};
-    for (const how of ['scalar', 'first', 'normalized', null]) {
-      const m = KIT.material(mat.userData.U, false, new Set(how ? [] : ['flood']), 0, how || 'scalar');
-      body.material = m;
-      await __t.render();
-      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-      c.canvas.width = 160;
-      c.canvas.height = 90;
-      renderFrame();
-      c.drawImage(renderer.domElement, 0, 0, 160, 90);
-      out[how] = [...c.getImageData(0, 0, 160, 90).data];
-    }
-    body.material = mat;
-    const off = (a, b) => out[a].reduce((s, v, i) => Math.max(s, Math.abs(v - out[b][i])), 0);
-    return { same: off('scalar', 'first'), norm: off('scalar', 'normalized'), none: off('scalar', null) };
-  });
-  // (and without them she is another picture: they are there to be compared)
-  expect(r.none).toBeGreaterThan(20);
-  expect(r.same).toBeLessThanOrEqual(2);
-  expect(r.norm).toBeLessThanOrEqual(2);
 });

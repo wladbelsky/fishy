@@ -9,7 +9,7 @@
      gear     mid       warps and rigging under strain, gulls, fish under the surface
      sparkle  high      glints, spray, small lights
      energy   loudness  anything that scales with the whole mix
-     beats    discrete peaks → the bow slamming a wave, a fish jumping, short events
+     beats    discrete peaks → the bow slamming a wave, a fish jumping, the cod end opened, the next lightning
    js/audio.js (AudioAnalyzer) is a verbatim copy of music-engine's; this file is the only place its numbers become
    scene behaviour. */
 const MOOD = {
@@ -64,11 +64,16 @@ const MOOD = {
     }
   },
 
-  /* consumed once a step by whoever answers beats */
-  takeBeats() {
-    const b = this.beats;
+  /* the step's beats: everybody may answer them (`now`), each once a step */
+  now: [],
+  turn() {
+    this.now = this.beats;
     this.beats = [];
-    return b;
+  },
+  /* is there one this step, so strong, carried by that band (any, if none is named)? */
+  hit(strength, band) {
+    for (const b of this.now) if (b.strength >= strength && (!band || b.band === band)) return true;
+    return false;
   },
 };
 
@@ -80,15 +85,17 @@ const WIND = {
   next: 12,
   dir: 0.6, // radians: where it blows towards, from +X round to +Z
   update(dt) {
-    const base = 0.32 + 0.12 * Math.sin(T * 0.05) + 0.08 * Math.sin(T * 0.131 + 1.7);
+    // (the weather's, js/front.js; it wanders and gusts round that the more the harder it blows)
+    const w = WEATHER.now.wind,
+      base = w + w * (0.32 * Math.sin(T * 0.05) + 0.2 * Math.sin(T * 0.131 + 1.7));
     this.next -= dt;
     if (this.next <= 0) {
       this.gust = 1;
       this.next = 15 + Math.random() * 25;
     }
     this.gust = Math.max(0, this.gust - dt / 4.5); // a gust swells in and dies over ~4 s
-    const g = Math.sin(this.gust * Math.PI) * 0.45,
-      want = clamp(base + g + 0.15 * MOOD.energy, 0.2, 1);
+    const g = Math.sin(this.gust * Math.PI) * (0.2 + 0.6 * w),
+      want = clamp(base + g + 0.15 * MOOD.energy, 0.1, 1.25);
     this.k += (want - this.k) * (1 - Math.exp(-dt * 1.5));
   },
 };

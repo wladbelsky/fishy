@@ -56,6 +56,7 @@ const TRAWL = {
   lookT: 0,
   THINK: 3, // s between two looks round for a shoal to make for
   choiceT: 0,
+  BEAT: 2.5, // s the cod end hangs waiting for a beat, at most
   CAP: 5000, // kg: what her hold takes (the last haul may be more: it is not thrown back)
   NEWS: 900, // m further the skipper goes for a shoal of a kind he has not caught yet
   strain: 0,
@@ -82,6 +83,8 @@ const TRAWL = {
   /* the shoal he would make for now: near, rich, not yet fished, clear water to it */
   choice() {
     if (this.phase !== 'stowed' || this.rest > 0 || T < this.choiceT || this.hold >= this.CAP) return null;
+    // (he rides a storm out with his gear aboard)
+    if (WEATHER.now.storm > 0.5) return null;
     // (the water all the way to each of them is looked at: not every step)
     this.choiceT = T + this.THINK;
     const x = ORIGIN.x + SHIP.x,
@@ -178,7 +181,8 @@ const TRAWL = {
         this.go('lift');
       }
     } else if (this.phase === 'lift') {
-      if (this.t >= tm.lift) {
+      // (with music on the cod line is slipped on a beat: it is waited for, a little)
+      if (this.t >= tm.lift + this.BEAT || (this.t >= tm.lift && (MOOD.energy < 0.12 || MOOD.hit(0.3)))) {
         this.net = 0;
         this.go(this.fishing ? 'spill' : 'stow');
       }

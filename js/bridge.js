@@ -424,6 +424,7 @@ const BRIDGE = {
     if (PORT.phase === 'land') return ['LANDING THE CATCH', `${kilos(TRAWL.hold)} STILL BELOW`];
     if (PORT.phase) return [PORT.holds() ? 'IN HARBOUR' : 'MAKING FOR HARBOUR', this.hold()];
     if (TRAWL.hold >= TRAWL.CAP) return ['THE HOLD IS FULL', this.hold()];
+    if (WEATHER.now.storm > 0.5) return ['RIDING OUT THE STORM', this.hold()];
     if (HELM.mode === 'fish' || (HELM.leg && HELM.leg.shoal)) return ['MAKING FOR A SHOAL', this.hold()];
     return ['GEAR ABOARD', this.hold()];
   },

@@ -178,7 +178,8 @@ const CREW = {
       let face = Math.atan2(-s.to[1], s.to[0]),
         go = 0;
       if (m.way.length) {
-        let left = this.PACE * (TRAWL.phase === 'tow' || TRAWL.phase === 'stowed' ? 0.75 : 1) * dt;
+        let left =
+          this.PACE * (0.94 + 0.2 * MOOD.energy) * (TRAWL.phase === 'tow' || TRAWL.phase === 'stowed' ? 0.75 : 1) * dt;
         while (left > 0 && m.way.length) {
           const p = m.way[0],
             dx = p[0] - m.x,

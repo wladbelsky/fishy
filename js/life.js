@@ -129,7 +129,9 @@ const LIFE = {
       gear = (MOOD.gear - MOOD.FLOOR.gear) / (1 - MOOD.FLOOR.gear),
       day = lerp(0.3, 1, 1 - SKYB.night),
       own = this.N - 7,
-      want = Math.round(clamp((0.16 + 0.84 * R.smell) * (0.85 + 0.3 * gear), 0, 1) * own * day);
+      want = Math.round(
+        clamp((0.16 + 0.84 * R.smell) * (0.85 + 0.3 * gear), 0, 1) * own * day * (1 - 0.8 * WEATHER.now.storm)
+      );
     // where her own gather: over the stern; over the bag while it is in the water
     const bag = GEAR.cod.visible && (R.phase === 'haul' || R.phase === 'lift'),
       c = S.local(bag ? GEAR.cod.position : _lStern, _lC);
@@ -273,7 +275,7 @@ const LIFE = {
       u.set(s.x - ox, s.z - oz, s.R, s.k * (s.kind.top ? 0.9 : 0.35));
     }
     // leaping: so many a second by themselves, and a few together on the beat
-    const beats = MOOD.takeBeats(),
+    const beats = MOOD.now,
       s = near[0] && near[0].dist < this.LEAP_R ? near[0] : null,
       place = (r, n) => {
         const a = rand(TAU),

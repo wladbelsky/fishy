@@ -176,6 +176,12 @@ const SHIP = {
       WAKE.slam = Math.max(WAKE.slam, k);
       S.burst(Math.round(26 * k * lively), 2.2 + 3.4 * k);
     }
+    // … and on a heavy beat she comes down on the next one harder: only if she is coming down on one
+    else if (S.slamT <= 0 && sf > 0.3 && S.vp < -0.004 && dip > -1.4 && MOOD.hit(0.45, 'bass')) {
+      S.slamT = 1.2;
+      WAKE.slam = Math.max(WAKE.slam, 0.55 * sf);
+      S.burst(Math.round(15 * sf * lively), 2.6);
+    }
     // a steady feather at the stem while she has way on
     S.sprayAcc += dt * sf * sf * 9 * lively;
     while (S.sprayAcc >= 1) {
@@ -184,7 +190,7 @@ const SHIP = {
     }
     S.model.tick(dt);
     // ---- lamps: on from dusk
-    const on = smoothstep(0.35, 0.65, SKYB.night);
+    const on = Math.max(smoothstep(0.35, 0.65, SKYB.night), smoothstep(0.5, 0.75, WEATHER.now.gloom));
     S.lights += (on - S.lights) * (1 - Math.exp(-dt / 0.8));
     const U = S.model.U;
     U.lights.value = S.lights;

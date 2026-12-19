@@ -86,6 +86,42 @@ const WE_PROPERTIES = {
   "max": 200,
   "value": 100
  },
+ "weather": {
+  "order": 8,
+  "text": "Weather",
+  "type": "combo",
+  "value": "auto",
+  "options": [
+   {
+    "label": "As it comes",
+    "value": "auto"
+   },
+   {
+    "label": "Clear",
+    "value": "clear"
+   },
+   {
+    "label": "Fair",
+    "value": "fair"
+   },
+   {
+    "label": "Overcast",
+    "value": "overcast"
+   },
+   {
+    "label": "Rain",
+    "value": "rain"
+   },
+   {
+    "label": "Storm",
+    "value": "storm"
+   },
+   {
+    "label": "Fog",
+    "value": "fog"
+   }
+  ]
+ },
  "audiosensitivity": {
   "order": 10,
   "text": "Audio sensitivity, %",

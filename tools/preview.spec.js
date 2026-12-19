@@ -434,3 +434,37 @@ test('yard', async ({ wp }) => {
     540
   );
 });
+
+/* the weather (stage 8): each kind by day in both views, the storm's lightning, snow, the aurora, the glowing sea */
+test('weather', async ({ wp }) => {
+  test.setTimeout(400000);
+  await wp.boot({ query: '?hour=13' });
+  const at = (w, hour, cam, zoom, sec, then = '') =>
+      `TRAWL.rest = 1e9; WEATHER.next = 1e9; CFG.weather = '${w}'; CFG.fixedHour = ${hour};` +
+      ` __t.props({ camera: '${cam}', zoom: ${zoom} }); __t.sim(${sec}); ${then}`,
+    strike = 'WEATHER.LAST = 60; for (let i = 0; i < 40 && !WEATHER.bolt; i++) WEATHER.strike(); __t.sim(0.1);';
+  await sheet(
+    wp,
+    'weather.jpg',
+    3,
+    [
+      ['clear', at('clear', 13, 'horizon', 100, 35)],
+      ['overcast', at('overcast', 13, 'horizon', 100, 35)],
+      ['rain', at('rain', 13, 'horizon', 100, 35)],
+      ['storm', at('storm', 13, 'horizon', 100, 40)],
+      ['storm at dusk', at('storm', 20, 'horizon', 100, 6, strike)],
+      ['storm · iso', at('storm', 13, 'iso', 100, 3)],
+      ['fog at 8:00', at('fog', 8, 'horizon', 100, 40)],
+      ['fog · iso', at('fog', 10, 'iso', 100, 3)],
+      ['rain · iso', at('rain', 13, 'iso', 130, 35)],
+      ['snow', 'jumpTo(-15000, -16000);' + at('rain', 12, 'horizon', 100, 35)],
+      ['the lights', 'WEATHER.hold = { aurora: 1, glow: 0 };' + at('clear', 23, 'horizon', 100, 45)],
+      [
+        'a glowing sea',
+        'jumpTo(0, 14000); WEATHER.hold = { aurora: 0, glow: 1 };' + at('clear', 23, 'horizon', 100, 45),
+      ],
+    ],
+    960,
+    540
+  );
+});

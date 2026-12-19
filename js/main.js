@@ -78,6 +78,7 @@ function applyUserProperties(p, src) {
   num('audioSensitivity', 'audiosensitivity', 0.01);
   num('audioReactivity', 'audioreactivity', 0.01);
   num('clouds', 'clouds', 0.01);
+  str('weather', 'weather', ['auto', ...Object.keys(FRONT.HELD)]);
   bool('steer', 'mousesteer');
   bool('compass', 'compass');
   bool('instruments', 'instruments');
@@ -180,7 +181,7 @@ function init() {
     aces: THREE.ACESFilmicToneMapping,
     neutral: THREE.NeutralToneMapping,
   }[QS.get('tm') || 'neutral'];
-  renderer.toneMappingExposure = parseFloat(QS.get('exp') || '1');
+  renderer.toneMappingExposure = EXPOSURE;
   scene = new THREE.Scene();
   scene.background = new THREE.Color();
   sunLight = new THREE.DirectionalLight(0xffffff, 1);
@@ -233,6 +234,7 @@ function init() {
   HELM.init(scene, canvas);
   HARBOUR.init(scene);
   RIG.init();
+  WEATHER.init(scene);
   TRAFFIC.init(scene);
   HUD.init();
   BRIDGE.init();
@@ -357,6 +359,7 @@ function rebase() {
   CAM.rebase(dx, dz);
   WATER.rebase(dx, dz);
   LAND.rebase(dx, dz);
+  WEATHER.rebase(dx, dz);
   TRAFFIC.rebase(dx, dz);
   LIFE.rebase(dx, dz);
 }
@@ -419,7 +422,17 @@ function updatePipeline() {
     PIPE.bloom.smoothWidth.value = 0.5;
     out = s.add(PIPE.bloom);
   }
-  PIPE.rp.outputNode = vec4(out.rgb, 1);
+  /* the isometric view has no distance for a mist to be in, but it may be looked at through fog, or a curtain of rain:
+     a veil over the picture, in banks that drift */
+  const { texture, screenUV, vec2, mix, uniform, smoothstep: ss } = THREE.TSL;
+  if (!PIPE.veil)
+    Object.assign(PIPE, {
+      veil: uniform(0),
+      veilCol: uniform(new THREE.Color()),
+      veilAt: uniform(new THREE.Vector2()),
+    });
+  const bank = texture(TEX.noise, screenUV.mul(vec2(0.62, 0.35)).add(PIPE.veilAt)).r;
+  PIPE.rp.outputNode = vec4(mix(out.rgb, PIPE.veilCol, ss(0.25, 0.7, bank).mul(0.6).add(0.4).mul(PIPE.veil)), 1);
   PIPE.rp.needsUpdate = true;
 }
 /* the only place a frame is drawn (the tests' harness uses it too) */
@@ -439,12 +452,14 @@ const AIR = { k: null, FAR: 6500 };
 function initAir() {
   const { Fn, uniform, float, exp, length, normalize, max, positionWorld, cameraPosition } = THREE.TSL;
   AIR.k = uniform(1);
+  // (how high the mist stands: a fog goes over the hills)
+  AIR.top = uniform(SKY.MIST.TOP);
   const to = positionWorld.sub(cameraPosition),
     far = Fn(() => {
       const l = length(to),
         d = l.div(AIR.FAR),
         clear = float(1).sub(exp(d.mul(d.sqrt()).negate())),
-        mist = SKY.mistAt(l).mul(exp(max(positionWorld.y, 0).div(SKY.MIST.TOP).negate()));
+        mist = SKY.mistAt(l).mul(exp(max(positionWorld.y, 0).div(AIR.top).negate()));
       return max(clear, mist).mul(AIR.k);
     })(),
     air = Fn(() => SKY.mist(normalize(to)))();
@@ -453,6 +468,7 @@ function initAir() {
 
 /* ---- the light on the scene: whichever of the sun and the moon is up, and the sky's fill. Both are low all day
    (js/sky.js), so the fill is strong: a deck faces the sky, not the sun. ---- */
+const EXPOSURE = parseFloat(QS.get('exp') || '1');
 const LIGHT = { SUN: 3.2, MOON: 0.5, SKY: [1.9, 1.5], FILL: [0.35, 1.5] };
 function updateLights() {
   const day = 1 - SKYB.night;
@@ -472,8 +488,20 @@ function updateLights() {
     .add(fillLight.target.position);
   fillLight.color.copy(PAL.amb).lerp(PAL.skyHor, 0.5);
   fillLight.intensity = lerp(LIGHT.FILL[0], LIGHT.FILL[1], day);
-  hemi.intensity = lerp(LIGHT.SKY[0], LIGHT.SKY[1], day);
+  // (lightning: all of the sky at once; the whole picture a little, for what does its own lighting)
+  const fl = WEATHER.flash;
+  hemi.intensity = lerp(LIGHT.SKY[0], LIGHT.SKY[1], day) * (1 + 2.4 * fl);
+  renderer.toneMappingExposure = EXPOSURE * (1 + 0.45 * fl);
   AIR.k.value = CFG.cam === 'iso' ? 0 : 1;
+  const w = WEATHER.now;
+  AIR.top.value = SKY.MIST.TOP * (1 + 9 * w.fog + 1.2 * w.gloom);
+  PIPE.veil.value = CFG.cam === 'iso' ? Math.min(0.56, 0.5 * w.fog + 0.1 * w.rain + 0.22 * w.snow + 0.05 * w.storm) : 0;
+  PIPE.veilCol.value.copy(PAL.skyHor);
+  // (it blows over the sea, so it goes with the sea across the frame)
+  PIPE.veilAt.value.set(
+    wrap01((ORIGIN.x + CAM.tgt.x) / 340 - T * 0.004 * (0.5 + WIND.k)),
+    wrap01((ORIGIN.z + CAM.tgt.z) / 340 - T * 0.002)
+  );
   scene.background.copy(CFG.cam === 'iso' ? PAL.water : PAL.skyHor);
 }
 
@@ -503,6 +531,8 @@ function frame(ms) {
   if (PERF.recs.length) PERF.sample(ms, t1 - t0, performance.now() - t1);
   GPU.read(ms);
 }
+const _spray = new THREE.Color(),
+  GLOW_COL = new THREE.Color(0.06, 0.75, 1.1);
 function step(dt) {
   T += dt;
   if (splash && shadersReady && T > 0.6) {
@@ -514,10 +544,13 @@ function step(dt) {
   AUD.gain = clamp(CFG.audioSensitivity, 0.2, 3);
   AUD.tick(RT());
   MOOD.update(dt, AUD);
-  WIND.update(dt);
+  MOOD.turn();
   const hour = sceneHour(T);
   dayPalette(hour, PAL);
   SKYB = skyBodies(hour);
+  WEATHER.update(dt, hour);
+  WEATHER.tint(PAL);
+  WIND.update(dt);
   WATER.swell(dt);
   FX.glow.begin();
   HELM.update(dt);
@@ -534,8 +567,9 @@ function step(dt) {
   LAND.update(dt);
   TRAFFIC.update(dt);
   LIFE.update(dt);
+  WEATHER.falling(dt);
   WAKE.update(dt, SHIP);
-  FX.spray.update(dt, WATER.U.foam.value);
+  FX.spray.update(dt, _spray.copy(WATER.U.foam.value).lerp(GLOW_COL, 0.7 * WEATHER.glow));
   FX.glow.end();
   LUME.night(SKYB.night);
   HUD.update();

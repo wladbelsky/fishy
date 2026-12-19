@@ -75,8 +75,9 @@ Update the status here when a stage is finished.
 7. **Awards and paint** — done: the awards' table, the yard (a panel of paints, ornaments and
    awards), four painted parts, her name on the hull, eight ornaments, the slip that tells of an award. See "Awards and
    paint".
-8. **Weather and the whole of the music**: weather kinds, storm and lightning, the full band → world map, the haul on
-   the beat; aurora and a glowing sea.
+8. **Weather and the whole of the music** — done: a front that wanders from clear to storm, fog, rain and snow, lightning,
+   the aurora over cold seas and the glow of warm ones, the music in all of it and the beat where it may be heard. See
+   "Weather, and the music in it".
 9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk).
 10. **Finish**: measured on both PCs (UHD 770 — low, 30 fps; RTX 5080 — high, 60), a soak test, README, the preview,
     `project.json`, this file, a welcome at the first start. **`?diag=1` goes before the release** (the user,
@@ -174,8 +175,7 @@ what was published before stays under the GPL.
   clouds on a plane, drifting with `WIND`), `'soft'` what the water mirrors (no discs, no stars), `'air'` the colour
   the distance takes (the scene's `fogNode`, the sheet's far fade). Anything that needs the sky's colour asks it.
   The isometric view never draws the dome.
-- **The property `clouds`** (%, 0–200; 0: none) scales the cover, which wanders slowly by itself. Weather proper is
-  stage 8.
+- **The property `clouds`** (%, 0–200; 0: none) scales the cover, which wanders slowly by itself. Weather: stage 8.
 - **Tuning by eye**: `-g waves` and `-g hours`; look at dusk and night in the isometric view (what glows there is
   wrong), at zoom 50 (repetition shows) and under `wp.sim(…, 'bass')`. One isometric frame:
   `SHOT='?hour=10&camera=iso' PRE='HELM.setCourse(1.2);' SIMT=40` with `-g quick`.
@@ -376,7 +376,7 @@ what was published before stays under the GPL.
 - By hand: `TRAWL.hold = 4500` and wait; `PORT.begin(PORT.near, true)`. Sheet: `-g harbour`.
 
 ## Awards and paint (stage 7)
-- **js/awards.js is pure** (the log is given to it): `LIST` — 28 awards, a row each: a number to reach (`of`) and where
+- **js/awards.js is pure** (the log is given to it): `LIST` — 31 awards, a row each: a number to reach (`of`) and where
   the log has it (`get`); `PAINT` — the colours of hull, house, trim and funnel band; `EXTRAS` — the ornaments; each
   from the start or `by` an award. **An id is in people's logs: never changed, never used again.** A new award or paint
   is a row; an ornament also wants its mesh in js/rig.js. No number is asked for that the world cannot give (tested).
@@ -397,6 +397,35 @@ what was published before stays under the GPL.
   same one); Wallpaper Engine passes no keys, so there the yard says it is among the wallpaper's properties.
 - By hand: `LOG.d.awards.arctic = 1; YARD.toggle(true)`. Sheet: `-g yard`.
 
+## Weather, and the music in it (stage 8)
+- **js/front.js is pure**: the weather is a function of the time and the seed — the same on every monitor, the same after
+  a restart. **No kinds are switched**: one slow number `b` (0 fine … 1 a storm) wanders, and everything is read off a
+  row of `KEYS` between two of them, so a storm clouds over and rains first. Shares: clear a sixth, fair two fifths,
+  overcast a fifth, rain a tenth, a storm of some nine minutes every three hours. Fog is a number of its own.
+- **js/weather.js puts it to work**: `WEATHER.now` is what everybody reads (cover, wind, sea, rain, snow, gloom, mist,
+  storm, fog); `tint` lays the gloom over the hour's palette (a storm at noon is not a night), `shade` takes the sun and
+  the moon. The sea runs `sea` higher on top of what the bass does, never over `WATER.MOST` (over it the crests loop).
+- **Rain and snow** are one instanced mesh placed in its shader (a box that goes with the camera; `fall` wraps in it).
+  The isometric view has no distance to be misty: it gets a **veil** over the picture (`PIPE.veil`) in drifting banks.
+- **Lightning must not strobe**: `APART` s at least between two, two soft flickers each. It is a light for all (the sky's
+  `flash`, the hemisphere, the exposure) and, two times in three, a bolt somewhere in the frame.
+- **The aurora** (`SKY.aurora`, in the dome and in what the water mirrors) and **the glowing sea** (`U.glow` in the
+  water: foam, the wake — torn, never a smooth band: that is a beam of light —, fish, sparks): `WEATHER.aurora`,
+  `WEATHER.glow` — the night, a clear sky, the right waters, and not every night. By hand: `WEATHER.hold = { aurora: 1 }`.
+- **The music**, whole:
+  | Band | Drives |
+  |---|---|
+  | bass | the swell, and so her pitching |
+  | mid | the warps' strain, gulls, fish, the aurora's sway |
+  | high | glints on the sea, spray, the aurora's rays, sparks in a glowing sea, the string of lights |
+  | loudness | the wind, how briskly the crew walk |
+  | a beat | fish leap; on a bass one her bow comes down harder (if it is coming down); the cod end is slipped (it waits `TRAWL.BEAT` s at most); in a storm the next lightning does not wait |
+
+  **A beat only chooses the moment of what was coming anyway.** The step's beats are `MOOD.now`, for everybody
+  (`MOOD.hit(strength, band)`); nobody consumes them.
+- Property `weather`: as it comes, or held (`FRONT.HELD`). The tests have a fair day unless they ask (`?weather=`).
+  Sheet: `-g weather`.
+
 ## A telephone (the user, 2026-12-19)
 - **Its instruments** (style.css, "SMALL": narrower than 760 px or lower than 480): a band along the top — the compass
   small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
@@ -407,7 +436,7 @@ what was published before stays under the GPL.
   It is the kit's material, in every way it is drawn. The page found on the telephone what of it: `KIT.PARTS` / `off`
   leave parts out, `WATCH.least` finds the fewest still refused (each try `salt`ed: the renderer keeps its pipelines, the
   refused ones too, without a word) — **`flood`, the floodlights' light**. Written otherwise it is taken
-  (`KIT.FLOODS.scalar`; confirmed on that telephone, 2026-12-19: WebGPU draws there, nothing refused). The three ways
+  (`KIT.flood`; confirmed on that telephone, 2026-12-19: WebGPU draws there, nothing refused). The three ways
   it refuses share two things, `d.div(length(d))` and a `vec3` variable the lamps are summed in; which of the two it is
   was not tried apart. **So in a standard material: `normalize(d)` or `inverseSqrt`, never a vector over its own
   length, and scalars summed as scalars.** (The kit's instances are coloured by `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
@@ -433,7 +462,7 @@ what was published before stays under the GPL.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → hud → bridge → atlas → card → yard → camera → watch → main → properties → settings`.
+- Load order: `world → fish → front → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → camera → watch → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -442,6 +471,7 @@ what was published before stays under the GPL.
 | `js/three.min.js` | vendored three.js r187 — never edit |
 | `js/world.js` | **pure**: `WORLD` — the sea as a function of a seed: noise (`hash`, `stream`, `noise`, `fbm`), the zones (`temp`, `zone`, `ZONES`), the ground (`base`, `ground(x, z, out)`, `depth`, `rise`, `clear`), the cells (`cell`, `make`, `finish`, `near`; islands, skerries, banks, buoys with `MARKS`, bergs, lights: `lightOn`), the floes (`floes`), names (`NAMES`, `name`) |
 | `js/fish.js` | **pure**: `FISH` — the kinds (`KINDS`), what lives where (`living`), shoals by place and time (`cell`, `near`), a haul's make-up (`haul`) |
+| `js/front.js` | **pure**: `FRONT` — the weather by time (`b`, `fog`, `row`, `KEYS`, `at`, `HELD`, `name`) |
 | `js/awards.js` | **pure**: `AWARDS` — the awards (`LIST`, `far`, `due`), paints and ornaments (`PAINT`, `EXTRAS`, `open`, `gifts`, `look`), a name as it is painted (`called`) |
 | `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `seeded`…), `CFG`, `QS`, the quality presets (`gpuName`, `weakGPU`, `CFG.low` / `samples` / `dpr`, `CFG.perf`), the day cycle (`DAY_KEYS`, `dayPalette`, `skyBodies`, `sceneHour`), `moonPhase`, the generated textures `TEX` (`noise`, `ripple`: tileable, from `seeded` streams — `tileNoise`, `dataTex`) |
 | `js/audio.js` | `AudioAnalyzer` — **a verbatim copy** of music-engine's `js/core/audio.js` (not formatted, in `.prettierignore`); `DemoSource`, `WebAudioSource` |
@@ -463,6 +493,7 @@ what was published before stays under the GPL.
 | `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `setEngine` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
 | `js/port.js` | `PORT`: calling at a harbour (`phase`, `begin`, `order`, `ordered`, `holds`, `course`, `follow`, `crane`); `BOARD`: the tally |
 | `js/rig.js` | `RIG`: how she is dressed — paint (`dress`), her name (`names`, `write`), the ornaments (`build`, `toys`) |
+| `js/weather.js` | `WEATHER`: the weather at work — `now`, `tint`, `shade`, rain and snow (`falling`), lightning (`strike`, `light`), how much aurora and glow |
 | `js/hud.js` | `LUME`: the dials after dark; `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
 | `js/bridge.js` | `BRIDGE`: the engine telegraph (`telegraph`, `click`, `ORDERS`) and the gauges (`gauge`, `needle`), the gear's work in words (`words`); `kilos` |
 | `js/atlas.js` | `STUDIO`: portraits of fish (`picture`, `show`, `tick`); `ATLAS`: the book (`sheet`, `leaf`) |
@@ -486,7 +517,7 @@ what was published before stays under the GPL.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=119`.
+  WE's CEF caches aggressively. Current: `v=120`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -520,7 +551,7 @@ what was published before stays under the GPL.
   middle of a dense line hid the code after it some ten times in the sibling projects; a test looks for it. A block
   comment before code on the same line is tied to that code by Prettier: put a note on the code before as `// …` at
   that line's end. `const` scratch vectors at module level; short comments that say *why*.
-- **Pure files** (js/world.js, js/fish.js, js/awards.js) use no THREE, DOM, `Date` or
+- **Pure files** (js/world.js, js/fish.js, js/front.js, js/awards.js) use no THREE, DOM, `Date` or
   `Math.random`: a seed is the same world everywhere and the rules can be tested without a screen. Generation draws
   from its own `seeded()` stream; a new thing drawn from a stream gets a stream of its own.
 - Sim time is `T` (advances only in `step(dt)`); real time is `RT()` (audio, beat gaps). `?simclock` makes `RT()` the
@@ -618,6 +649,9 @@ what was published before stays under the GPL.
   - `tests/harbour.spec.js`: js/world.js run alone (a seed's harbours, deep water, clear ways, villages on dry ground),
     the skipper's whole call, the compass' anchor, orders before and during it, the full hold, the lee and a rebase, the
     lights, nothing piled up and no shader made.
+  - `tests/weather.spec.js`: js/front.js run alone (no jump, each weather's share, snow, the nights), a storm's light and
+    sea, the crests under storm and bass, fog and rain in both views, lightning (never soon again, sooner on a beat), the
+    aurora and the glow, the beat, the property, no shader made.
   - `tests/awards.spec.js`: js/awards.js run alone (rows, gifts, every award can be earned, a look of what is open), a
     haul's marks in the log, the slip, the old lake, the yard clicked through and kept, nonsense, ornaments (budget, no
     shader), the view to her side and back, the panel in three windows.
@@ -630,7 +664,7 @@ what was published before stays under the GPL.
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|quick"] --trace off` →
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
   bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
   its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in

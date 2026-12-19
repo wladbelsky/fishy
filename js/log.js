@@ -40,6 +40,9 @@ const LOG = {
     ports: {},
     sailed: 0,
     still: 0, // s: the longest she lay with her engine stopped by the user's order
+    stormy: 0, // s in a storm, under an aurora, in a glowing sea
+    aurora: 0,
+    glow: 0,
     awards: {}, // id → when
     look: null,
   }),
@@ -74,7 +77,7 @@ const LOG = {
         water: String(q.water || '').slice(0, 40),
       };
     }
-    for (const k of ['big', 'deep', 'sailed', 'still']) d[k] = num(o[k]);
+    for (const k of ['big', 'deep', 'sailed', 'still', 'stormy', 'aurora', 'glow']) d[k] = num(o[k]);
     for (const k of ['nights', 'dawns', 'moons']) d[k] = Math.floor(num(o[k]));
     for (const z of WORLD.ZONES)
       if (o.waters && num(o.waters[z.name]) > 0) d.waters[z.name] = Math.floor(o.waters[z.name]);
@@ -106,6 +109,9 @@ const LOG = {
     this.d.sailed += Math.max(0, SHIP.v) * dt;
     this.lull = HELM.eng && HELM.eng.k === 0 && !PORT.holds() ? this.lull + dt : 0;
     this.d.still = Math.max(this.d.still, this.lull);
+    if (WEATHER.now.storm > 0.6) this.d.stormy += dt;
+    if (WEATHER.aurora > 0.45) this.d.aurora += dt;
+    if (WEATHER.glow > 0.45) this.d.glow += dt;
     if ((this.t += dt) < this.EVERY) return;
     this.t = 0;
     this.save();

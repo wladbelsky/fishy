@@ -941,7 +941,7 @@ const LAND = {
     if (this.queue.length) this.build(this.queue.shift());
     this.jobs(3);
     this.mapStep(x, z);
-    this.lights = smoothstep(0.3, 0.6, SKYB.night);
+    this.lights = Math.max(smoothstep(0.3, 0.6, SKYB.night), 0.8 * smoothstep(0.5, 0.75, WEATHER.now.gloom));
     this.kitU.lights.value = this.lights;
     this.kitU.skyUp.value.copy(PAL.skyTop);
     this.kitU.skyLow.value.copy(PAL.skyHor);
