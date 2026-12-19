@@ -592,6 +592,52 @@ test('the gauges show what is: speed, depth, rudder, the strain on the warps; wo
   expect(Math.abs(r.level[1])).toBeLessThan(1);
 });
 
+test('the dials after dark: the faces go dark, what is read on them shines green, and can be read at any hour', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=13' });
+  const r = await wp.run(() => {
+    const lum = c => {
+        const v = c.match(/[\d.]+/g).map(Number);
+        return (0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]) / 255;
+      },
+      // a word of a gauge against its enamel under the veil; a letter of the compass against its card
+      word = document.querySelector('.gauge text'),
+      letter = document.querySelector('#compass text'),
+      read = () => {
+        const v = +LUME.veils[0].getAttribute('opacity'),
+          ink = lum(word.getAttribute('fill')),
+          face = 0.89 * (1 - v);
+        return { n: LUME.n, v, ink, gap: Math.abs(ink - face), letter: letter.getAttribute('fill') };
+      },
+      at = h => {
+        CFG.fixedHour = h;
+        step(0.05);
+        return read();
+      },
+      o = { day: at(13), night: at(0), hours: [], worst: 0 };
+    for (let h = 17; h <= 22; h += 0.05) {
+      const q = at(h);
+      o.hours.push(q.v);
+      if (q.gap < 0.15) o.worst++;
+    }
+    o.brass = LUME.brass.map(e => e.style.filter);
+    o.back = at(13);
+    return o;
+  });
+  expect(r.day.v).toBe(0);
+  expect(r.day.ink).toBeLessThan(0.15);
+  expect(r.night.v).toBeGreaterThan(0.7);
+  expect(r.night.ink).toBeGreaterThan(0.8);
+  expect(r.night.letter).toBe('rgb(172,255,196)');
+  // the dark comes by degrees, and there is hardly a moment when a word is lost on its face (steps of three minutes)
+  for (let i = 1; i < r.hours.length; i++) expect(r.hours[i] - r.hours[i - 1]).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...r.hours.slice(1).map((v, i) => v - r.hours[i]))).toBeLessThan(0.12);
+  expect(r.worst).toBeLessThanOrEqual(2);
+  for (const f of r.brass) expect(f).toMatch(/^brightness/);
+  expect(r.back).toEqual(r.day);
+});
+
 test('the catch card: what the haul was, for a while; its property', async ({ wp }) => {
   await wp.boot({ query: '?hour=13' });
   const r = await wp.run(() => {

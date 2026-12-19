@@ -21,7 +21,6 @@ const BRIDGE = {
   SWEEP: 104, // degrees to each side of the dial's top the orders lie in
   HUB: 0.27, // of the dial's radius: a click nearer the middle is on the hub
   KNOT: 1.944,
-  NIGHT: 0.6, // how bright the dials are in the dark
   DEEP: [0, 10, 50, 200, 600], // m: the depth gauge's marks, evenly apart — it is the shallows that matter
   STRAIN: { tow: 3.4, heave: 4.3, net: 1.4, MAX: 6 }, // t on the warps: towing, hauling them, the net alone
   el: null,
@@ -63,7 +62,7 @@ const BRIDGE = {
       svg
     );
     e.textContent = t;
-    return e;
+    return LUME.paint(e, { halo: size * 0.2 });
   },
   /* a dial's case: the brass bezel and its face, with gradients of its own (a hidden drawing's are not to be had) */
   dial(parent, cls, label) {
@@ -102,6 +101,9 @@ const BRIDGE = {
       const [x, y] = this.pol(94.8, d);
       mk('circle', { cx: x, cy: y, r: 2.5, fill: '#6b4a1a', stroke: '#f3dc9c', 'stroke-width': 0.6 }, svg);
     }
+    // (what is painted on a face — an order's sector, a gauge's bands — goes into `under`, and is in the dark with it)
+    svg.under = mk('g', {}, svg);
+    LUME.veil(101, svg);
     return svg;
   },
   angle(k) {
@@ -114,7 +116,7 @@ const BRIDGE = {
       w = (2 * this.SWEEP) / (n - 1); // a sector's width, degrees
     this.cells = this.ORDERS.map((o, i) => {
       const a = this.angle(o.k),
-        cell = mk('path', { d: this.arc(41, 87, a - w / 2, a + w / 2), fill: '#1c4f7c', opacity: 0 }, svg);
+        cell = mk('path', { d: this.arc(41, 87, a - w / 2, a + w / 2), fill: '#1c4f7c', opacity: 0 }, svg.under);
       // the words lie along the rim: each order is read from the middle of the dial
       const g = mk('g', { transform: `rotate(${a})` }, svg);
       o.words = o.t.map((t, j) =>
@@ -129,22 +131,20 @@ const BRIDGE = {
       const a = -this.SWEEP - w / 2 + i * w,
         p = this.pol(41, a),
         q = this.pol(88, a);
-      mk('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#1d1a14', 'stroke-width': 1.3 }, svg);
+      const rule = mk('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#1d1a14', 'stroke-width': 1.3 }, svg);
+      LUME.paint(rule, { by: 'stroke', k: 0.6 });
     }
-    mk('circle', { r: 41, fill: 'none', stroke: '#1d1a14', 'stroke-width': 1.3 }, svg);
+    const ring = mk('circle', { r: 41, fill: 'none', stroke: '#1d1a14', 'stroke-width': 1.3 }, svg);
+    LUME.paint(ring, { by: 'stroke', k: 0.6 });
     this.word(svg, 'AHEAD', 0, 62, 11.5, { 'letter-spacing': 2.4 });
     this.word(svg, 'FISHY · 28 m', 0, 77, 7, { 'font-weight': 400, opacity: 0.75 });
     // the answer from the engine room: a slim red hand inside the ring
     this.reply = mk('g', {}, svg);
-    mk(
-      'polygon',
-      { points: '0,-58 -4.5,-38 4.5,-38', fill: '#c23a2a', stroke: '#4a1009', 'stroke-width': 0.8 },
-      this.reply
-    );
+    LUME.paint(mk('polygon', { points: '0,-58 -4.5,-38 4.5,-38', fill: '#c23a2a' }, this.reply), { halo: 4 });
     mk('circle', { r: 89, fill: svg.glass, 'pointer-events': 'none' }, svg);
     // the lever: over the glass; its end is a frame round the order it lies at, so that the word is read through it, and
     // a knob to take hold of past the rim
-    this.lever = mk('g', {}, svg);
+    this.lever = LUME.dull(mk('g', {}, svg));
     for (const [c, w] of [
       ['#3a2a08', 7.4],
       [svg.brass, 5],
@@ -158,7 +158,7 @@ const BRIDGE = {
     }
     mk('circle', { cy: -97, r: 10, fill: '#15110c', stroke: '#f3dc9c', 'stroke-width': 1.2 }, this.lever);
     mk('circle', { cx: -3, cy: -100, r: 2.6, fill: '#ffffff', opacity: 0.4 }, this.lever);
-    mk('circle', { r: 21, fill: svg.brass, stroke: '#3a2a08', 'stroke-width': 1.2 }, svg);
+    LUME.dull(mk('circle', { r: 21, fill: svg.brass, stroke: '#3a2a08', 'stroke-width': 1.2 }, svg));
     // the hub's lamp: lit while the order is the user's
     this.lamp = mk('circle', { r: 7.5, fill: '#3a2a08', stroke: '#1b1408', 'stroke-width': 1 }, svg);
     const at = e => {
@@ -208,13 +208,18 @@ const BRIDGE = {
     const mk = this.mk,
       svg = this.dial(box, 'gauge', name);
     for (const [a, b, c] of bands)
-      mk('path', { d: this.arc(76, 86, lerp(lo, hi, a), lerp(lo, hi, b)), fill: c, opacity: 0.8 }, svg);
+      mk('path', { d: this.arc(76, 86, lerp(lo, hi, a), lerp(lo, hi, b)), fill: c, opacity: 0.8 }, svg.under);
     marks.forEach(([v, t], i) => {
       const a = lerp(lo, hi, v),
         line = (d, r, sw) => {
           const p = this.pol(87, d),
             q = this.pol(r, d);
-          mk('line', { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#1d1a14', 'stroke-width': sw }, svg);
+          const mark = mk(
+            'line',
+            { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#1d1a14', 'stroke-width': sw },
+            svg
+          );
+          LUME.paint(mark, { by: 'stroke', k: sw > 2 ? 1 : 0.7 });
         };
       line(a, 72, 2.6);
       if (i < marks.length - 1)
@@ -225,8 +230,8 @@ const BRIDGE = {
     this.word(svg, name, 0, 59, 19, { 'letter-spacing': 0.5 });
     this.word(svg, unit, 0, 76, 13, { 'font-weight': 400, 'font-style': 'italic' });
     const hand = mk('g', {}, svg);
-    mk('polygon', { points: '0,-80 -4.2,4 -3,20 3,20 4.2,4', fill: '#17130d' }, hand);
-    mk('circle', { r: 9, fill: svg.brass, stroke: '#3a2a08', 'stroke-width': 1 }, svg);
+    LUME.paint(mk('polygon', { points: '0,-80 -4.2,4 -3,20 3,20 4.2,4', fill: '#17130d' }, hand), { halo: 5 });
+    LUME.dull(mk('circle', { r: 9, fill: svg.brass, stroke: '#3a2a08', 'stroke-width': 1 }, svg));
     mk('circle', { r: 89, fill: svg.glass }, svg);
     this.g[key] = { hand, lo, hi };
   },
@@ -368,12 +373,6 @@ const BRIDGE = {
     }
     const pull = this.pull(dt);
     if (!show) return;
-    // (white dials by day; at night as their own small lamps show them)
-    const dim = Math.round(lerp(1, this.NIGHT, SKYB.night) * 50) / 50;
-    if (this.was.dim !== dim) {
-      this.was.dim = dim;
-      this.el.style.filter = dim === 1 ? '' : `brightness(${dim}) sepia(${((1 - dim) * 0.8).toFixed(2)})`;
-    }
     const S = SHIP,
       mine = HELM.eng !== null,
       // (by himself the skipper orders what the dial has: the lever goes from one order to the next)
@@ -385,7 +384,7 @@ const BRIDGE = {
       this.was.order = o;
       this.ORDERS.forEach((q, i) => {
         this.cells[i].setAttribute('opacity', q === o ? 0.92 : 0);
-        for (const e of q.words) e.setAttribute('fill', q === o ? '#ffffff' : i === 0 ? '#a3261c' : '#1d1a14');
+        for (const e of q.words) LUME.day(e, q === o ? '#ffffff' : i === 0 ? '#a3261c' : '#1d1a14');
       });
     }
     if (this.was.mine !== mine) {

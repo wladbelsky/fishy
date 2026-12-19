@@ -310,6 +310,10 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   engine whoever steers, for `COURSE_HOLD` s, a click on the hub gives it back; `TRAWL.cap()`, the pilot and the last
   metres to a marker hold her below it. The lever is what is asked (by itself when the skipper has it), the red hand
   what the engine does. Under them the trawl's work in words (`words`).
+- **The dials after dark** (`LUME`, js/hud.js; the user, 2026-12-19): the compass', the telegraph's and the gauges'
+  faces go dark with the dusk (`veil`), their brass dulls (`dull`), and what is read on them shines a phosphorus green
+  (`paint`; it takes over quickly, `TURN`: half way ink and face would be one grey). Anything new on a dial that is to
+  be read is put through `LUME.paint`, after the veil.
 - **The catch card** (`CARD`; property `catchcard`): its fish are SVG paths from a kind's numbers.
 - `hold` (kg) and `hauls` live only while the page does: the save is stage 5's, the hold's gauge stage 6's.
 - By hand: `TRAWL.begin(null)` shoots here and now; `TRAWL.got = 0.9; TRAWL.go('haul')` a good haul. Sheets: `-g fishing`.
@@ -352,7 +356,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/crew.js` | `CREW`: the hands on deck — places by phase, the ways to them, poses |
 | `js/life.js` | `LIFE`: gulls, leaping fish, the shoals' patches given to the sea |
 | `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `setEngine` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
-| `js/hud.js` | `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
+| `js/hud.js` | `LUME`: the dials after dark; `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
 | `js/bridge.js` | `BRIDGE`: the engine telegraph (`telegraph`, `click`, `ORDERS`) and the gauges (`gauge`, `needle`), the gear's work in words (`words`); `kilos` |
 | `js/card.js` | `CARD`: a haul's card, its fish drawn as SVG |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
@@ -372,7 +376,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=111`.
+  WE's CEF caches aggressively. Current: `v=112`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

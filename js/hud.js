@@ -13,6 +13,80 @@
    It is an SVG built here (no file is loaded, no font: the letters are the system's serif). Its parts are turned by
    their `transform` and only when the angle has changed by a tenth of a degree; the words are written when they
    change. Property `compass` (CFG.compass) hides it. */
+/* ===== The instruments after dark =====
+   By day the dials are read by the day's own light. As it goes a veil comes over their faces (`veil`), their brass dulls
+   (`dull`), and what is read on them — marks, words, hands — shines by itself in a soft green, as if painted with
+   phosphorus (`paint`): the compass, the telegraph and the gauges all alike (the user, 2026-12-19). `night(n)`, 0 day …
+   1 night, changes nothing but colours, and only when the light has changed by a step. */
+const LUME = {
+  GLOW: [172, 255, 196],
+  HALO: '#37ff80', // round a word or a hand, thin
+  VEIL: 0.8, // how much of a face the dark takes
+  BRASS: 0.4, // how bright the brass is then
+  // the faces darken with the dusk, but the paint takes over within this part of it: half way both would be one grey,
+  // and nothing to read
+  TURN: [0.4, 0.56],
+  STEPS: 60,
+  n: 0,
+  items: [],
+  veils: [],
+  brass: [],
+  rgb: h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)),
+  /* an element whose colour (`by`: fill or stroke) goes over to the glow's, so much of it (`k`); `halo`: how wide a
+     bloom it has; `to`: another colour instead (what is not to be seen at night) */
+  paint(e, { k = 1, halo = 0, by = 'fill', to = null } = {}) {
+    const it = { e, by, k, halo, day: this.rgb(e.getAttribute(by)), to: to ? this.rgb(to) : this.GLOW };
+    if (halo) {
+      for (const [a, v] of [
+        ['stroke', this.HALO],
+        ['stroke-width', halo],
+        ['stroke-linejoin', 'round'],
+        ['paint-order', 'stroke'],
+      ])
+        e.setAttribute(a, v);
+    }
+    this.items.push(it);
+    e.lume = it;
+    this.put(it);
+    return e;
+  },
+  put(it) {
+    const lit = smoothstep(this.TURN[0], this.TURN[1], this.n),
+      c = it.day.map((v, i) => Math.round(lerp(v, it.to[i], lit * it.k)));
+    it.e.setAttribute(it.by, `rgb(${c})`);
+    if (it.halo) it.e.setAttribute('stroke-opacity', (0.3 * lit).toFixed(3));
+  },
+  /* its colour by day is another one now */
+  day(e, hex) {
+    e.lume.day = this.rgb(hex);
+    this.put(e.lume);
+  },
+  /* the dark over a face: put in after the face and before what shines on it */
+  veil(r, parent) {
+    const e = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    for (const [a, v] of [
+      ['r', r],
+      ['fill', '#04080d'],
+      ['opacity', 0],
+      ['pointer-events', 'none'],
+    ])
+      e.setAttribute(a, v);
+    parent.appendChild(e);
+    this.veils.push(e);
+  },
+  dull(e) {
+    this.brass.push(e);
+    return e;
+  },
+  night(n) {
+    n = Math.round(n * this.STEPS) / this.STEPS;
+    if (n === this.n) return;
+    this.n = n;
+    for (const it of this.items) this.put(it);
+    for (const e of this.veils) e.setAttribute('opacity', (this.VEIL * n).toFixed(3));
+    for (const e of this.brass) e.style.filter = n ? `brightness(${lerp(1, this.BRASS, n).toFixed(3)})` : '';
+  },
+};
 const HUD = {
   el: null,
   card: null,
@@ -74,17 +148,19 @@ const HUD = {
     mk('circle', { r: 101, fill: '#05080f', opacity: 0.55 }, svg);
     mk('circle', { r: 99, fill: 'url(#cBrass)' }, svg);
     mk('circle', { r: 90.5, fill: '#1b1408' }, svg);
+    LUME.veil(101, svg);
     // ---- the card: everything that turns with the world
     const card = (this.card = mk('g', {}, svg));
     mk('circle', { r: 89, fill: 'url(#cCard)' }, card);
     mk('circle', { r: 71, fill: 'none', stroke: '#e9dfc4', 'stroke-width': 0.5, opacity: 0.35 }, card);
     mk('circle', { r: 50, fill: 'none', stroke: '#e9dfc4', 'stroke-width': 0.4, opacity: 0.22 }, card);
+    LUME.veil(89.5, card);
     for (let d = 0; d < 360; d += 5) {
       const big = d % 45 === 0,
         mid = d % 15 === 0,
         a = pol(88, d),
         b = pol(big ? 78 : mid ? 81.5 : 84.5, d);
-      mk(
+      const tick = mk(
         'line',
         {
           x1: a[0],
@@ -97,14 +173,19 @@ const HUD = {
         },
         card
       );
+      LUME.paint(tick, { by: 'stroke' });
     }
     // the rose: sixteen points, each a light half and a dark one; the north one red
     const point = (deg, len, half, light, dark) => {
       const tip = pol(len, deg),
         l = pol(half, deg - 90),
         r = pol(half, deg + 90);
-      mk('polygon', { points: pts([tip, l, [0, 0]]), fill: light }, card);
-      mk('polygon', { points: pts([tip, r, [0, 0]]), fill: dark }, card);
+      // (by night only the four long points shine, and those faintly)
+      LUME.paint(
+        mk('polygon', { points: pts([tip, l, [0, 0]]), fill: light }, card),
+        len > 50 ? { k: 0.75 } : { to: '#16202a' }
+      );
+      LUME.paint(mk('polygon', { points: pts([tip, r, [0, 0]]), fill: dark }, card), { to: '#0c141b' });
     };
     for (let d = 22.5; d < 360; d += 45) point(d, 30, 3.2, '#8f8a78', '#4d4a40');
     for (let d = 45; d < 360; d += 90) point(d, 44, 5.5, '#cfc6ab', '#6f6a5b');
@@ -132,6 +213,7 @@ const HUD = {
           card
         );
       e.textContent = t;
+      LUME.paint(e, { halo: 4 });
     }
     // on the rim: the course ordered (a brass bug), the marker (a flag), the nearest shoal (a fish)
     this.bug = mk('g', { visibility: 'hidden' }, card);
@@ -170,7 +252,7 @@ const HUD = {
     // ---- the ship in the middle, lying as she heads
     this.ship = mk('g', {}, svg);
     mk('circle', { r: 21, fill: '#071225', opacity: 0.72, stroke: '#e9dfc4', 'stroke-width': 0.5 }, this.ship);
-    mk(
+    const hull = mk(
       'path',
       {
         d: 'M0,-17 C5,-10 6.5,-3 6.5,4 L6,14 L-6,14 L-6.5,4 C-6.5,-3 -5,-10 0,-17 Z',
@@ -181,9 +263,13 @@ const HUD = {
       },
       this.ship
     );
-    mk('rect', { x: -3.4, y: -6, width: 6.8, height: 6.5, rx: 1, fill: '#b23a2c' }, this.ship);
+    LUME.paint(hull, { k: 0.85 });
+    const house = mk('rect', { x: -3.4, y: -6, width: 6.8, height: 6.5, rx: 1, fill: '#b23a2c' }, this.ship);
+    LUME.paint(house, { to: '#1d3a2a' });
     // ---- what does not turn: the lubber's mark at the top, the glass
-    mk('polygon', { points: '0,-76 -6,-90 6,-90', fill: '#f3dc9c', stroke: '#1b1408', 'stroke-width': 1 }, svg);
+    LUME.paint(
+      mk('polygon', { points: '0,-76 -6,-90 6,-90', fill: '#f3dc9c', stroke: '#1b1408', 'stroke-width': 1 }, svg)
+    );
     mk('circle', { r: 89, fill: 'url(#cGlass)', 'pointer-events': 'none' }, svg);
     this.l1 = document.createElement('div');
     this.l1.className = 'hd';

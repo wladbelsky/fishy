@@ -43,7 +43,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
 | Steer by clicking | a marker in the isometric view, the compass in both (below). Off, the skipper always has her |
 | Compass | a ship's compass in the corner: her heading and speed, who has the helm — and a way to steer (below) |
-| Telegraph and gauges | the engine telegraph (below), her speed, the depth, her rudder, the strain on the trawl's warps, and what the trawl is doing |
+| Telegraph and gauges | the engine telegraph (below), her speed, the depth, her rudder, the strain on the trawl's warps, and what the trawl is doing. After dark all the dials glow |
 | Catch card | what each haul was, for a few seconds once it is on the deck |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |

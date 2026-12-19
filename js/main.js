@@ -492,6 +492,7 @@ function step(dt) {
   WAKE.update(dt, SHIP);
   FX.spray.update(dt, WATER.U.foam.value);
   FX.glow.end();
+  LUME.night(SKYB.night);
   HUD.update();
   BRIDGE.update(dt);
   CARD.update();
