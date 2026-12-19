@@ -221,7 +221,19 @@ const WATER = {
       edgeK: uniform(1), // 1: the sheet fades into the sky far off (the horizon view), 0: it does not (isometric)
       skyMin: uniform(0.03), // the lowest the mirrored ray may point: from above, the high sky and not the horizon's band
       hazeK: uniform(1),
+      shipAt: uniform(new V3(0, 6, 0)), // the ship's floodlights, as one lamp over her deck
+      shipLight: col(), // … and its light (none by day)
     });
+    /* a noise is read at the place in the *world*: the scene's place plus where the scene is (ORIGIN) — as a
+       fraction of the texture's tile, worked out in doubles (`rebase`), so the sea's grain does not jump when the
+       scene is moved back under the ship. m = [a, b, c, d]: uv = (a·x + b·z, c·x + d·z). */
+    this.tiles = [];
+    const tile = m => {
+      const u = uniform(new THREE.Vector2());
+      this.tiles.push({ m, u });
+      return u;
+    };
+    const sq = k => tile([1 / k, 0, 0, 1 / k]);
     const one = x => float(1).sub(x),
       C = WAVE.comps,
       PH = [U.phA.x, U.phA.y, U.phA.z, U.phA.w, U.phB.x, U.phB.y, U.phB.z, U.phB.w],
@@ -258,22 +270,36 @@ const WATER = {
            wander — one soft noise bends where they are, another how high. Only the shading's own components: the
            ones the mesh carries stay true to it. */
         // (two scales that never line up: one alone repeats where the frame is wider than its tile)
-        bend0 = texture(TEX.noise, p.mul(1 / 977))
+        bend0 = texture(TEX.noise, p.mul(1 / 977).add(sq(977)))
           .rg.sub(0.5)
           .mul(30),
         bend = CFG.low
           ? bend0
           : bend0.add(
-              texture(TEX.noise, p.mul(1 / 163).add(0.4))
+              texture(
+                TEX.noise,
+                p
+                  .mul(1 / 163)
+                  .add(0.4)
+                  .add(sq(163))
+              )
                 .rg.sub(0.5)
                 .mul(10)
             ),
-        group0 = texture(TEX.noise, p.mul(1 / 731)).r,
+        group0 = texture(TEX.noise, p.mul(1 / 731).add(sq(731))).r,
         group = CFG.low
           ? group0.mul(1.1).add(0.45)
           : group0
               .mul(0.75)
-              .add(texture(TEX.noise, p.mul(1 / 277).add(U.scroll.mul(0.15))).g.mul(0.55))
+              .add(
+                texture(
+                  TEX.noise,
+                  p
+                    .mul(1 / 277)
+                    .add(U.scroll.mul(0.15))
+                    .add(sq(277))
+                ).g.mul(0.55)
+              )
               .add(0.3),
         pb = p.add(bend),
         sx = float(0).toVar(), // the slope
@@ -305,16 +331,31 @@ const WATER = {
         if (i >= 2 && i <= 4) line.assign(max(line, pow(s.mul(0.5).add(0.5), 7).mul(fb)));
       }
       // small ripples from a texture, two layers crossing; their mipmaps let them go by themselves far off
-      const r1 = texture(TEX.ripple, p.mul(1 / 13).add(U.scroll)),
+      const r1 = texture(
+          TEX.ripple,
+          p
+            .mul(1 / 13)
+            .add(U.scroll)
+            .add(sq(13))
+        ),
         r2 = texture(
           TEX.ripple,
           p
             .mul(1 / 5.3)
             .sub(U.scroll.mul(1.7))
             .add(0.31)
+            .add(sq(5.3))
         ),
-        rip = r1.rg.sub(0.5).mul(0.5).add(r2.rg.sub(0.5).mul(0.3));
-      const slope = vec2(sx.mul(U.amp).add(rip.x), sz.mul(U.amp).add(rip.y)),
+        /* what the ship does to the sea here (js/wake.js): foam, the slick she leaves — the small ripples ironed
+           out — and the slope of the waves she makes */
+        wk = WAKE.node(positionWorld.xz),
+        calm = wk.g.clamp(0, 1),
+        rip = r1.rg
+          .sub(0.5)
+          .mul(0.5)
+          .add(r2.rg.sub(0.5).mul(0.3))
+          .mul(one(calm.mul(0.8)));
+      const slope = vec2(sx.mul(U.amp).add(rip.x).add(wk.b), sz.mul(U.amp).add(rip.y).add(wk.a)),
         N = normalize(vec3(slope.x.negate(), one(pile.mul(U.amp).mul(WAVE.Q)).max(0.3), slope.y.negate())),
         toEye = cameraPosition.sub(positionWorld),
         dist = length(toEye),
@@ -332,11 +373,18 @@ const WATER = {
       const low = normalize(vec3(U.lightDir.x, 0.3, U.lightDir.z)),
         // (the waves' own slope: the ripples would turn the relief into grain)
         Nw = normalize(
-          vec3(sx.mul(U.amp).add(rip.x.mul(0.25)).negate(), 1, sz.mul(U.amp).add(rip.y.mul(0.25)).negate())
+          vec3(
+            sx.mul(U.amp).add(rip.x.mul(0.25)).add(wk.b).negate(),
+            1,
+            sz.mul(U.amp).add(rip.y.mul(0.25)).add(wk.a).negate()
+          )
         ),
         relief = dot(Nw, low).sub(low.y).mul(3.4).clamp(-0.55, 0.9),
         up = ss(0.06, 0.26, pile.mul(U.amp)),
-        body = mix(U.deep, U.through, up.mul(0.5)).mul(relief.mul(U.reliefK).add(1)).toVar();
+        // (churned water is full of air: paler and greener, like the crests)
+        body = mix(U.deep, U.through, max(up.mul(0.5), wk.r.clamp(0, 1).mul(0.6)))
+          .mul(relief.mul(U.reliefK).add(1))
+          .toVar();
       // what it mirrors, and the path of the light that is up: narrow near, wider where the sea blurs into the distance
       const sky = SKY.at(R, 'soft'),
         rough = ss(0.4, 6, px),
@@ -354,18 +402,66 @@ const WATER = {
           p.x.mul(Math.cos(WAVE.DIR)).add(p.y.mul(Math.sin(WAVE.DIR))),
           p.y.mul(Math.cos(WAVE.DIR)).sub(p.x.mul(Math.sin(WAVE.DIR)))
         ),
-        lace = texture(TEX.noise, along.mul(vec2(1 / 11, 1 / 42)).add(U.scroll.mul(0.4))).a,
-        grain = texture(TEX.noise, p.mul(1 / 6.1).sub(U.scroll)).b,
-        breaking = ss(U.foamAt, U.foamAt.add(0.09), pile.mul(U.amp).add(grain.sub(0.5).mul(0.08))),
+        lace = texture(
+          TEX.noise,
+          along
+            .mul(vec2(1 / 11, 1 / 42))
+            .add(U.scroll.mul(0.4))
+            .add(
+              tile([
+                Math.cos(WAVE.DIR) / 11,
+                Math.sin(WAVE.DIR) / 11,
+                -Math.sin(WAVE.DIR) / 42,
+                Math.cos(WAVE.DIR) / 42,
+              ])
+            )
+        ).a,
+        grain = texture(
+          TEX.noise,
+          p
+            .mul(1 / 6.1)
+            .sub(U.scroll)
+            .add(sq(6.1))
+        ).b,
+        breaking = ss(U.foamAt, U.foamAt.add(0.09), pile.mul(U.amp).add(grain.sub(0.5).mul(0.08)).sub(calm.mul(0.07))),
         // (crisp edges: foam is there or it is not; only its thickness is soft)
-        cap = breaking.mul(ss(0.36, 0.46, line.mul(lace.mul(0.8).add(0.5)).add(breaking.mul(0.3)))),
+        cap = breaking.mul(ss(0.36, 0.46, line.mul(lace.mul(0.8).add(0.5)).add(breaking.mul(0.22)))),
         old = ss(U.foamAt.mul(0.6), U.foamAt.mul(0.6).add(0.12), wake.mul(U.amp)).mul(
           ss(0.42, 0.58, lace.mul(r1.a.mul(0.5).add(0.6)))
         ),
-        white = max(cap.mul(grain.mul(0.3).add(0.8)), old.mul(grain.mul(0.4).add(0.3)))
-          .mul(one(ss(4, 16, px)))
-          .clamp(0, 1);
+        // the ship's foam: solid where it is fresh, torn into a lace of its own as it thins
+        churn = texture(
+          TEX.noise,
+          p
+            .mul(1 / 4.3)
+            .add(U.scroll.mul(0.6))
+            .add(sq(4.3))
+        ).a,
+        wash = ss(0.3, 0.72, wk.r.mul(churn.mul(1.1).add(0.42))).mul(grain.mul(0.25).add(0.8)),
+        // seen from near, a whitecap is solid only along its crests: between them the same fine lace tears it
+        torn = mix(
+          ss(0.46, 0.54, breaking.mul(churn.mul(1.0).add(0.38)).add(line.mul(0.12))),
+          float(1),
+          ss(0.5, 2.2, px)
+        ),
+        sea = max(cap.mul(torn).mul(grain.mul(0.3).add(0.8)), old.mul(grain.mul(0.4).add(0.3))).mul(one(ss(4, 16, px))),
+        white = max(sea, wash).clamp(0, 1);
       c.assign(mix(c, U.foam.mul(relief.mul(0.25).add(1)), white));
+      // her floodlights on the water round her: a pool of light, and their glitter coming towards the eye
+      const Ld = U.shipAt.sub(positionWorld),
+        d2 = dot(Ld, Ld),
+        Ln = Ld.div(length(Ld)),
+        pool = max(dot(N, Ln), 0).div(d2.mul(0.004).add(1)),
+        spark = pow(max(dot(R0, Ln), 0), 140)
+          .mul(2.2)
+          .div(d2.mul(0.004).add(1));
+      c.addAssign(
+        U.shipLight.mul(
+          mix(vec3(0.05, 0.1, 0.11), vec3(0.75), white)
+            .mul(pool)
+            .add(spark)
+        )
+      );
 
       // the air: the distance takes the sky's colour; and far off the sheet itself ends in the sky
       const flat = normalize(vec3(V.x.negate(), 0.02, V.z.negate())),
@@ -381,16 +477,19 @@ const WATER = {
     scene.add(this.mesh);
   },
 
-  update(dt, pal) {
-    const U = this.U,
-      g = this.GRID,
-      t = CAM.tgt;
-    // the sea's state: the bass lifts the swell, the wind a little more — from a floor that is a sea already
+  /* the sea's state and the waves' phases: first in a step, before anything that floats asks `waveH` */
+  swell(dt) {
+    // the bass lifts the swell, the wind a little more — from a floor that is a sea already
     const s = (MOOD.swell - MOOD.FLOOR.swell) / (1 - MOOD.FLOOR.swell),
       want = lerp(this.SWELL[0], this.SWELL[1], s) * (0.9 + 0.3 * WIND.k);
     this.amp += (want - this.amp) * (1 - Math.exp(-dt * 0.8));
     WAVE.amp = this.amp;
     WAVE.advance(dt);
+  },
+  update(dt, pal) {
+    const U = this.U,
+      g = this.GRID,
+      t = CAM.tgt;
     WAVE.cx = Math.round(t.x / g.S0) * g.S0;
     WAVE.cz = Math.round(t.z / g.S0) * g.S0;
     this.mesh.position.set(WAVE.cx, 0, WAVE.cz);
@@ -432,6 +531,8 @@ const WATER = {
       .add(_waterCol.copy(U.light.value).multiplyScalar(0.55));
     // the highs put a little more glitter on the light's path
     U.specK.value = (SKY.moonlit ? 2.2 : 1) * lerp(0.9, 1.5, hi);
+    U.shipAt.value.set(SHIP.x - SHIP.fwd.x * 4, SHIP.heave + 6, SHIP.z - SHIP.fwd.z * 4);
+    U.shipLight.value.setRGB(1, 0.85, 0.62).multiplyScalar(SHIP.lights * 1.1);
     const iso = CFG.cam === 'iso';
     U.edgeK.value = iso ? 0 : 1;
     U.skyMin.value = iso ? this.SKY_MIN[1] : this.SKY_MIN[0];
@@ -439,3 +540,13 @@ const WATER = {
   },
 };
 const _waterCol = new THREE.Color();
+/* the scene was moved (the floating origin): the waves keep their shape (WAVE.rebase), and every noise is read where
+   it was */
+WATER.rebase = function (dx, dz) {
+  WAVE.rebase(dx, dz);
+  WAVE.cx -= dx;
+  WAVE.cz -= dz;
+  const f = v => v - Math.floor(v);
+  for (const { m, u } of this.tiles)
+    u.value.set(f(m[0] * ORIGIN.x + m[1] * ORIGIN.z), f(m[2] * ORIGIN.x + m[3] * ORIGIN.z));
+};

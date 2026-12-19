@@ -4,8 +4,8 @@
    - 'horizon': a perspective camera above and behind its target, the horizon in the upper part of the frame — the
      sky, the sun and the moon, the far shore are in the picture;
    - 'iso': the sibling wallpapers' orthographic view from the south-west (north is the top-left corner), all sea.
-   Both look at `CAM.tgt` (stage 0: the origin; from stage 2 the trawler, with a lag). Neither turns with the ship while
-   the player steers it by the cursor: a camera that turned would move the point under a still cursor.
+   Both look at `CAM.tgt`, which follows the trawler with a lag and a little ahead of her (`follow`). Neither turns with
+   the ship while the player steers it by the cursor: a camera that turned would move the point under a still cursor.
    **The isometric camera is three's perspective one by its kind, orthographic by its matrix** (Earth Fleet's IsoCamera):
    three keeps everything it draws apart by the camera's kind, and a real OrthographicCamera made every shader anew at
    the first change of view. Never put an OrthographicCamera in the scene pass. */
@@ -39,8 +39,8 @@ const CAM = {
      (0 north = −Z, 90 east = +X); ?az= turns it. It looks south, where the sun and the moon cross (js/sky.js), at the
      water as far beyond the target as it stands behind it: the horizon is 38 % down the frame, 18° of sky above it. */
   FOV: 50,
-  DIST: 110,
-  HEIGHT: 25,
+  DIST: 78,
+  HEIGHT: 18,
   az: QS.has('az') ? parseFloat(QS.get('az')) || 0 : 180,
   /* the isometric view: from the south-west, as the siblings' (it looks along bearing 45, so north is the frame's
      top-left corner and east its top-right), their elevation, metres of sea across the frame's height */
@@ -67,6 +67,21 @@ const CAM = {
     Object.assign(this.ortho, { left: (-H * a) / 2, right: (H * a) / 2, top: H / 2, bottom: -H / 2 });
     this.ortho.updateProjectionMatrix();
     this.zoomed = CFG.zoom;
+  },
+  LAG: 1.4, // s: how far behind the ship the camera's target runs
+  LEAD: 14, // m ahead of her at full speed: more of the sea she is sailing into
+  /* the target goes after the ship; `snap`: it is put there (the start, a test) */
+  follow(dt, snap) {
+    const k = clamp(SHIP.v / SHIP.VMAX, 0, 1) * this.LEAD,
+      x = SHIP.x + SHIP.fwd.x * k,
+      z = SHIP.z + SHIP.fwd.z * k,
+      a = snap ? 1 : 1 - Math.exp(-dt / this.LAG);
+    this.tgt.x += (x - this.tgt.x) * a;
+    this.tgt.z += (z - this.tgt.z) * a;
+  },
+  rebase(dx, dz) {
+    this.tgt.x -= dx;
+    this.tgt.z -= dz;
   },
   update(dt) {
     if (this.zoomed !== CFG.zoom) this.resize();

@@ -52,7 +52,9 @@ for (const cam of ['horizon', 'iso'])
   });
 test('quick', async ({ wp }) => {
   await wp.boot({ query: process.env.SHOT || '?hour=13' });
-  await wp.sim(1);
+  // PRE: a line of JavaScript run in the page first (HELM.leg = …); SIMT: seconds simulated before the picture
+  if (process.env.PRE) await wp.run(code => new Function(code)(), process.env.PRE);
+  await wp.sim(parseFloat(process.env.SIMT || '1'));
   await wp.shot(path.join(OUT, 'quick.jpg'));
 });
 
@@ -71,4 +73,58 @@ test('waves', async ({ wp }) => {
     ['iso · heavy bass', view('iso', 100)],
     ['iso · heavy bass · zoom 200', view('iso', 200)],
   ]);
+});
+
+/* the showroom: the trawler from the usual sides, by day and with her lamps lit */
+test('model', async ({ wp }) => {
+  await wp.boot({ url: '/models.html', query: '?m=trawler' });
+  const v = (az, el, d, extra = '') =>
+    `SHOW.az = ${az}; SHOW.el = ${el}; SHOW.d = ${d}; SHOW.look = [0, 3, 0]; ${extra} SHOW.light(); SHOW.place();`;
+  const day = 'SHOW.night = false;',
+    night = 'SHOW.night = true;';
+  await sheet(
+    wp,
+    'model.jpg',
+    3,
+    [
+      ['quarter', v(125, 14, 44, day)],
+      ['bow', v(35, 10, 44, day)],
+      ['side', v(90, 4, 42, day)],
+      ['stern', v(180, 12, 34, day)],
+      ['above', v(90, 80, 46, day)],
+      ['deck', v(150, 35, 24, day)],
+      ['bottom (no sea)', v(60, -8, 44, day + 'SHOW.sea.visible = false;')],
+      ['night · quarter', v(125, 14, 44, night + 'SHOW.sea.visible = true;')],
+      ['night · deck', v(150, 35, 24, night)],
+    ],
+    960,
+    540
+  );
+});
+
+/* the trawler at sea: under way with her wake, close and far, by day, at dusk and at night, in both views */
+test('ship', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const at = (hour, cam, zoom, extra = '') =>
+    `CFG.fixedHour = ${hour}; __t.props({ camera: '${cam}', zoom: ${zoom} }); ${extra}`;
+  // (a course is held by pointing far off on a bearing: the helm's own way in)
+  const go = b => `HELM.leg = { x: SHIP.x + Math.sin(${b}) * 5000, z: SHIP.z - Math.cos(${b}) * 5000, thr: 1 };`;
+  await sheet(
+    wp,
+    'ship.jpg',
+    3,
+    [
+      ['13:00 · beam on', at(13, 'horizon', 100, go(1.57) + '__t.sim(40);')],
+      ['13:00 · zoom 220', at(13, 'horizon', 220)],
+      ['16:30 · going away', at(16.5, 'horizon', 130, go(3.3) + '__t.sim(25);')],
+      ['19:00 · coming on', at(19, 'horizon', 130, go(0.2) + '__t.sim(30);')],
+      ['19:00 · zoom 220', at(19, 'horizon', 220)],
+      ['22:00 · night', at(22, 'horizon', 130, '__t.sim(6);')],
+      ['22:00 · zoom 220', at(22, 'horizon', 220)],
+      ['13:00 · iso', at(13, 'iso', 100, go(1.2) + '__t.sim(20);')],
+      ['22:00 · iso · zoom 200', at(22, 'iso', 200, '__t.sim(4);')],
+    ],
+    960,
+    540
+  );
 });

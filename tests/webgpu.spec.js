@@ -31,6 +31,20 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     __t.props({ camera: 'horizon', zoom: 150 });
     __t.sim(0.5);
     __t.render();
+    // the ship under way: spray, her wake; a marker dropped; her lamps at night; the scene moved under her
+    CFG.fixedHour = 13;
+    HELM.click(innerWidth * 0.8, innerHeight * 0.7);
+    for (let i = 0; i < 6; i++) {
+      __t.sim(5);
+      __t.render();
+    }
+    SHIP.burst(20, 4);
+    CFG.fixedHour = 23;
+    __t.sim(3);
+    __t.render();
+    SHIP.x += 2000;
+    __t.sim(0.5);
+    __t.render();
     return window.__pipes;
   });
   expect(after).toBe(before);
@@ -38,4 +52,20 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
 test('WebGPU: no mesh has more vertex buffers than it takes', async ({ wp }) => {
   await wp.boot({ gl: 'webgpu' });
   expect((await wp.run(() => __t.buffers())).most).toBeLessThanOrEqual(8);
+});
+/* the depth of the near plane differs between the backends: the point under the cursor must not */
+test('WebGPU: the sea under a pixel is picked truly in both views', async ({ wp }) => {
+  for (const cam of ['horizon', 'iso']) {
+    await wp.boot({ gl: 'webgpu', query: `?hour=13&camera=${cam}` });
+    await wp.sim(0.5);
+    const d = await wp.run(() => {
+      const x = innerWidth * 0.7,
+        y = innerHeight * 0.8,
+        p = HELM.pick(x, y, new V3()),
+        q = p.clone().project(CAM.view);
+      return [p.onSea, Math.hypot(((q.x + 1) / 2) * innerWidth - x, ((1 - q.y) / 2) * innerHeight - y)];
+    });
+    expect(d[0]).toBe(true);
+    expect(d[1]).toBeLessThan(0.5);
+  }
 });

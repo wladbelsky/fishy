@@ -5,11 +5,7 @@
    limit (VSYNC), the resolution that follows the frame rate on the low preset (RES), the quality measured on an unknown
    card (AUTOQ), every shader made under the splash and a few frames waited for (warm, settle), perfReport.
    Sim time is T (advances only in step); real time is RT(). */
-let renderer,
-  scene,
-  sunLight,
-  hemi,
-  probe = null;
+let renderer, scene, sunLight, fillLight, hemi;
 let T = 0,
   paused = false,
   fpsLimit = CFG.low ? 30 : 60,
@@ -78,6 +74,7 @@ function applyUserProperties(p, src) {
   num('audioSensitivity', 'audiosensitivity', 0.01);
   num('audioReactivity', 'audioreactivity', 0.01);
   num('clouds', 'clouds', 0.01);
+  bool('steer', 'mousesteer');
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -179,12 +176,33 @@ function init() {
   scene.add(sunLight, sunLight.target);
   hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
   scene.add(hemi);
+  /* the sky behind the camera: the horizon view looks towards the sun, so everything in it shows its shadowed side —
+     lit, in the world, by the whole bright sky at the camera's back. A second light with no shadows, from there. */
+  fillLight = new THREE.DirectionalLight(0xffffff, 1);
+  scene.add(fillLight, fillLight.target);
+  // the ship's own shadows: one map fitted round her (the sea takes none: it does its own lighting)
+  renderer.shadowMap.enabled = true;
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(SHADOW.size, SHADOW.size);
+  Object.assign(sunLight.shadow.camera, {
+    left: -SHADOW.box,
+    right: SHADOW.box,
+    top: SHADOW.box,
+    bottom: -SHADOW.box,
+    near: SHADOW.far - SHADOW.box * 2,
+    far: SHADOW.far + SHADOW.box * 2,
+  });
+  sunLight.shadow.bias = -0.0006;
+  sunLight.shadow.normalBias = 0.03;
   CAM.init();
   SKY.init(scene);
+  WAKE.init();
   WATER.init(scene);
   initAir();
-  probe = buildProbe();
-  scene.add(probe);
+  FX.init(scene);
+  SHIP.init(scene);
+  HELM.init(scene, canvas);
+  CAM.follow(0, true);
   initPipeline();
   updatePipeline();
   ready = true;
@@ -270,36 +288,25 @@ async function settle() {
   }
 }
 
-/* A test object until the trawler comes (stage 2): a lateral buoy, 4 m of it above the water — something lit to judge
-   the light, the scale and both cameras by */
-function buildProbe() {
-  const g = new THREE.Group(),
-    red = new THREE.MeshStandardMaterial({ color: 0xb4322a, roughness: 0.55, metalness: 0.1 }),
-    dark = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.8 }),
-    white = new THREE.MeshStandardMaterial({ color: 0xe8e6de, roughness: 0.6 });
-  const put = (geo, mat, y) => {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.y = y;
-    g.add(m);
-    return m;
-  };
-  put(new THREE.CylinderGeometry(1.5, 1.7, 1.2, 20), red, 0.5); // the float
-  put(new THREE.CylinderGeometry(1.52, 1.52, 0.25, 20), dark, 1.05);
-  put(new THREE.CylinderGeometry(0.28, 1.0, 2.2, 12), red, 2.25); // the tower
-  put(new THREE.CylinderGeometry(0.3, 0.3, 0.35, 12), white, 3.5);
-  put(new THREE.ConeGeometry(0.42, 0.5, 12), red, 3.95); // the topmark
-  return g;
+/* The scene is moved back under the ship (the floating origin, js/ship.js): by whole steps, and everything that has a
+   place in it is told — the ship, the helm's marks, the wake's track, what flies, the camera's target; the sea keeps
+   its waves and its grain where they were. Nothing is seen of it. */
+function rebase() {
+  const s = ORIGIN.STEP,
+    dx = Math.round(SHIP.x / s) * s,
+    dz = Math.round(SHIP.z / s) * s;
+  if (!dx && !dz) return;
+  ORIGIN.x += dx;
+  ORIGIN.z += dz;
+  SHIP.rebase(dx, dz);
+  HELM.rebase(dx, dz);
+  WAKE.rebase(dx, dz);
+  FX.rebase(dx, dz);
+  CAM.rebase(dx, dz);
+  WATER.rebase(dx, dz);
 }
-
-/* it rides the sea: its place on the water's height, leaning with the slope — the same `waveH` the shader draws */
-const _afloat = {},
-  _lean = new V3();
-function floatProbe(dt) {
-  const w = waveAt(0, 0, _afloat);
-  probe.position.set(0, w.y - 0.25, 0);
-  _lean.set(w.nx * 0.7, w.ny, w.nz * 0.7).normalize();
-  probe.quaternion.setFromUnitVectors(probe.up, _lean);
-}
+/* the sun's (or the moon's) shadow map: a box of `box` m each way round the ship, the light `far` m off */
+const SHADOW = { size: CFG.low ? 1024 : 2048, box: 20, far: 200 };
 
 /* ---- the render pipeline: the scene pass, bloom of what is brighter than white; then three's own output transform
    (tone mapping, sRGB) ---- */
@@ -331,6 +338,7 @@ function updatePipeline() {
 /* the only place a frame is drawn (the tests' harness uses it too) */
 function renderFrame() {
   PIPE.scene.camera = CAM.view;
+  WAKE.draw(SHIP);
   PIPE.rp.render();
 }
 
@@ -357,16 +365,20 @@ function initAir() {
 
 /* ---- the light on the scene: whichever of the sun and the moon is up, and the sky's fill. Both are low all day
    (js/sky.js), so the fill is strong: a deck faces the sky, not the sun. ---- */
-const LIGHT = { SUN: 3.2, MOON: 0.5, SKY: [1.9, 1.5] };
+const LIGHT = { SUN: 3.2, MOON: 0.5, SKY: [1.9, 1.5], FILL: [0.35, 1.5], FILL_DIR: new V3(0.25, 0.5, -0.83) };
 function updateLights() {
-  const t = CAM.tgt,
-    day = 1 - SKYB.night;
-  sunLight.position.copy(SKY.light).multiplyScalar(600).add(t);
-  sunLight.target.position.copy(t);
+  const day = 1 - SKYB.night;
+  sunLight.target.position.set(SHIP.x, 2, SHIP.z);
+  sunLight.position.copy(SKY.light).multiplyScalar(SHADOW.far).add(sunLight.target.position);
   sunLight.color.copy(SKY.moonlit ? SKY.U.moonCol.value : PAL.sun);
   sunLight.intensity = SKY.lightK * (SKY.moonlit ? LIGHT.MOON : LIGHT.SUN);
   hemi.color.copy(PAL.amb);
-  hemi.groundColor.copy(PAL.water);
+  // (what comes up from the sea is the sky it mirrors as much as its own colour)
+  hemi.groundColor.copy(PAL.water).lerp(PAL.skyHor, 0.45);
+  fillLight.target.position.copy(sunLight.target.position);
+  fillLight.position.copy(LIGHT.FILL_DIR).multiplyScalar(100).add(fillLight.target.position);
+  fillLight.color.copy(PAL.amb).lerp(PAL.skyHor, 0.5);
+  fillLight.intensity = lerp(LIGHT.FILL[0], LIGHT.FILL[1], day);
   hemi.intensity = lerp(LIGHT.SKY[0], LIGHT.SKY[1], day);
   AIR.k.value = CFG.cam === 'iso' ? 0 : 1;
   scene.background.copy(CFG.cam === 'iso' ? PAL.water : PAL.skyHor);
@@ -412,10 +424,18 @@ function step(dt) {
   const hour = sceneHour(T);
   dayPalette(hour, PAL);
   SKYB = skyBodies(hour);
+  WATER.swell(dt);
+  FX.glow.begin();
+  HELM.update(dt);
+  SHIP.update(dt);
+  if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
+  CAM.follow(dt);
   CAM.update(dt);
   SKY.update(dt, PAL, SKYB, Date.now());
   WATER.update(dt, PAL);
-  floatProbe(dt);
+  WAKE.update(dt, SHIP);
+  FX.spray.update(dt, WATER.U.foam.value);
+  FX.glow.end();
   updateLights();
 }
 
