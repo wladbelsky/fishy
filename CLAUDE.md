@@ -56,8 +56,10 @@ Update the status here when a stage is finished.
    marker, the skipper after the mouse has stood still; the floating origin. See "The trawler and the helm". Its
    review (the user, 2026-12-19): the horizon view follows her, a compass to steer by, a sea of its own for the
    isometric view.
-3. **The world**: the depth field, zones (cold ↔ warm), islands with lighthouses, ice floes and icebergs, buoys, ships
-   on the horizon, the water's colour by depth; the zone's line by the compass.
+3. **The world** — done: the depth field, zones (cold ↔ warm), islands with lighthouses, skerries, shoals and fishing
+   banks, ice floes and icebergs, buoys (the cardinal marks and the rest, each light its rhythm), ships on the
+   horizon, the water's colour by depth and warmth; the pilot keeping her off it all; the zone's line and the island in
+   sight under the compass. See "The world".
 4. **Fishing**: the trawl's animation (every phase), shoals, gulls, the echo sounder, a haul's make-up, the crew's
    figures, the catch card.
 5. **Species and the atlas**: `FISHGEN` (about eight families), a table of ~60 species (the list agreed with the user),
@@ -183,7 +185,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   the point under the pointer, faster the further it is, stopped within `NEAR`; above the horizon it is a bearing; the
   view goes with her, so a still cursor is a stick, not a place. `skipper` — nothing ordered and the mouse still for
   `IDLE` s, or `CFG.steer` off (property `mousesteer`: then no order is taken at all): legs of a few hundred metres
-  on a veering course, now and then hove to. He gets reasons to go somewhere in stage 3. The pointer is listened for
+  of clear water, the one that ends on a fishing bank or with an island in sight (stage 3; fish in stage 4), now and
+  then hove to. The pointer is listened for
   on the canvas only: a click on the compass is not a click on the sea.
 - **The horizon view follows her** (`CAM.follow`): its target runs after her with a lag and a little ahead, and its
   bearing `az` is on a critically damped spring (`SWING`, in pieces of ≤ 0.05 s) towards her heading + `QUARTER` (24°:
@@ -196,7 +199,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   sea would: the card turns under a fixed lubber's mark, the ship in its middle lies as she heads, a brass bug at the
   course ordered, a flag at the marker's bearing, a ring at the cursor's. A click on the card: `HELM.setCourse`; on the
   ship in the middle: `HELM.release`. Under it her heading and speed and who has the helm. Its DOM is written only
-  where something changed. Stage 3 adds the zone's line.
+  where something changed. Under it too (stage 3) the water she is in and its depth, and the island in sight.
 - **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
   s), and every frame ribbons are drawn from it, from above, into one half-float texture round her (`HALF` m): foam,
   the slick, the slope of the V's arms; plus a skirt of wash round her waterline. The water's shader reads it by the
@@ -215,6 +218,51 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   fitted round her: `SHADOW`), the sky's hemisphere, and `fillLight` — the sky at the camera's back (the horizon view
   looks into the sun: without it everything shows its dark side).
 
+## The world (stage 3)
+- **js/world.js is pure** (the rule for pure files above; a test runs it alone with `Math.random` throwing): the sea is
+  a function of a place in the world (`ORIGIN` + the scene's place) and `WORLD.SEED`. Its own noise (`hash`, `noise`,
+  `fbm`); a thing drawn gets a `stream` of its own. Everything else asks it: the islands' meshes, the sea's colour, the
+  helm.
+- **The zones** (`temp`: −1 the ice … +1 the tropics): colder north, warmer south, `ZONE` m to either from the start,
+  the edge wandering by some kilometres. Names in `ZONES`.
+- **The ground** (`ground(x, z, out)`: m, under the sea negative; `out.id` what made it): the open floor from noise
+  (`base`: deeps to ~520 m, gentle banks), and over it the land features of the 3 × 3 cells round the place (`rise`):
+  an island (`R` its coast's radius, which wanders — bays, points — `H`, its `style`: cliff, hill, low; under the sea
+  its shelf falls by `shelf`), a rock of skerries, a bank (a shoal: `top` m under). The highest wins. **Anything that
+  needs the shape asks this one function**; `clear(x, z, need)` is "she may go there" (deep enough, no berg near).
+- **The cells** (`CELL` 6 km): made from their seed (`make`) and kept (`memo`); what needs the ground (a buoy in the
+  shallows, a berg on a shoal, where a light stands) is worked out when first asked (`finish`) — the ground asks only
+  the cells' land, so a cell never makes its neighbours'. A cell holds at most one island (a light on most) or one
+  cluster of skerries (a north and a south mark), a shoal (a shallow one marked: cardinals, `MARKS`), now and then a
+  safe-water or a danger mark, bergs in cold water. **The start** (cell 0, 0): open water for `START_CLEAR` m, Gannet
+  Rock 3.3 km off her starboard bow with its light facing her.
+- **Drawn round the camera** (`LAND`, js/land.js): what is within `BUILD` m is built, past `DROP` let go (geometry
+  disposed; a lighthouse's and a buoy's are everybody's). An island is a grid of the ground round it, only the
+  squares that are its own and above `KEEP` m, **worked out a few rows a step** (`jobs`, 3 ms; a large island was
+  20–35 ms at once) and shown when whole. **One material for land and ice** (`land` attribute: ice or not; the
+  slope): the vertex's colour (sand, grass, scrub, rock, snow by warmth, height and slope), a grain in the island's
+  own frame (never the scene's: it would jump at a rebase), strata on cliffs, the wet band, **the surf** — foam lace
+  where the sea washes a slope, thin on a flat bar; ice lit a little from within (`glow`). Bergs: a ball pushed about
+  by noise, a table or a peak. **Floes**: one instanced slab placed every step from the floe cells round the camera,
+  nearest first (`ring`, `floeMemo`), riding the waves; she shoves those in her way aside (`pushed`).
+- **The lights**: a lighthouse turns one to three beams in a period of its own, so a flash is seen whenever a beam
+  sweeps past the eye (`marks`: no table of characters); at night its beams are drawn (one instanced cone mesh). A
+  buoy's light keeps its mark's rhythm (`WORLD.MARKS`, `rhythm`). Glows keep a few pixels whatever the distance
+  (`glow`). The air thickens sooner than the sea's own haze (`AIR.FAR`): an island 3 km off is a third the sky's
+  colour.
+- **The sea's colour by the world** (js/water.js): `LAND.dtex`, a 192² map of 12 km round the camera (the depth's
+  square root, the warmth, land), worked out a few rows a step when the camera has gone `MAP.SNAP` m from its middle
+  and swapped in whole: deep water tinted by the zone (`cold`, `warm`), shallows the bottom's colour (`shallowC`
+  greenish, `shallowW` turquoise only in the warmest seas) in patches of sand and weed.
+- **The pilot** (js/helm.js, `pilot` / `plan`): whoever steers she keeps `SAFE` m of water under her and off the bergs —
+  the heading wanted if it is clear for `LOOK` m, else the nearest that is, slower for a sharp one; stopped with none.
+  A marker on land, or the cursor over it, is moved out to the water (`seaward`).
+- **Ships on the horizon** (`TRAFFIC`): one coaster, one tanker, one trawler in another paint, built at the start
+  (hidden: warmed), let in every `GAP` s on a course through clear water passing `CPA` m off, let go when far.
+- `jumpTo(x, z)` (js/main.js) puts her anywhere in the world: the scene moved under her, what is near built at once.
+  `?at=x,z` starts her there, `?wseed=N` is another world.
+- Tuning by eye: `-g world`; one place: `SHOT='?hour=12&camera=iso' PRE='jumpTo(-9116, 15000);'` with `-g quick`.
+
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
   top-level names unique across files), **no build step** for the wallpaper. npm only for the tests, Prettier and
@@ -229,13 +277,14 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `core → audio → mood → sky → water → wake → kit → trawler → fx → ship → helm → hud → camera → main → properties → settings`.
+- Load order: `world → core → audio → mood → sky → water → wake → kit → trawler → land → traffic → fx → ship → helm → hud → camera → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
 |---|---|
 | `index.html` | script load order, canvas, splash, the settings button, the WE audio listener at the end of body |
 | `js/three.min.js` | vendored three.js r187 — never edit |
+| `js/world.js` | **pure**: `WORLD` — the sea as a function of a seed: noise (`hash`, `stream`, `noise`, `fbm`), the zones (`temp`, `zone`, `ZONES`), the ground (`base`, `ground(x, z, out)`, `depth`, `rise`, `clear`), the cells (`cell`, `make`, `finish`, `near`; islands, skerries, banks, buoys with `MARKS`, bergs, lights: `lightOn`), the floes (`floes`), names (`NAMES`, `name`) |
 | `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `seeded`…), `CFG`, `QS`, the quality presets (`gpuName`, `weakGPU`, `CFG.low` / `samples` / `dpr`, `CFG.perf`), the day cycle (`DAY_KEYS`, `dayPalette`, `skyBodies`, `sceneHour`), `moonPhase`, the generated textures `TEX` (`noise`, `ripple`: tileable, from `seeded` streams — `tileNoise`, `dataTex`) |
 | `js/audio.js` | `AudioAnalyzer` — **a verbatim copy** of music-engine's `js/core/audio.js` (not formatted, in `.prettierignore`); `DemoSource`, `WebAudioSource` |
 | `js/mood.js` | `MOOD`: audio → `swell` / `gear` / `sparkle` / `energy` with non-zero idle floors, tagged beats; `WIND` |
@@ -243,13 +292,15 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/wake.js` | `WAKE`: what a ship does to the sea — her track (`track`, `update`), drawn from above every frame as ribbons into one texture round her (`draw`: foam, the slick, the slope of her waves), read by the water's shader (`node`) |
 | `js/kit.js` | `KIND`, `KIT`: the writer of geometry (`open`, `ink`, `at`, `box`, `cyl`, `tube`, `torus`, `skin`, `wall` / `pane`, `fan`, `mesh`) and the one material everything built is made of (`uniforms`, `material`: paint by slot, hull zones, glass, lamps, planks, net, the floodlights' light) |
 | `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint)` → `{ group, U, mat, parts: { body, radar, drum, doors }, lamps, floodA / floodB, tick }` |
+| `js/land.js` | `LAND`: the world drawn round the camera — islands and skerries as meshes of the ground (`island`, a generator worked a few rows a step: `jobs`), the land's material (`material`: colour, grain, strata, the surf), bergs (`berg`), floes (`floeGeo`, `floeStep`: one instanced mesh, shoved aside by her), lighthouses and buoys of the kit (`buildLighthouse`, `buildBuoy`, `kitMat`), the beams (`beamMesh`), the lights' rhythms (`marks`, `rhythm`, `glow`), the sea's map of depths (`dtex`, `mapStep`), `scan` / `build` / `drop`, `refresh`, `rebase`, `sight` |
+| `js/traffic.js` | `TRAFFIC`: ships on the horizon — a coaster and a tanker of the kit (`shell`, `house`, `coaster`, `tanker`) and a trawler in another paint, let in on a course through clear water (`launch`), riding the sea, their lights |
 | `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step) and `spray` (`Spray`: a pool of drops), each one instanced sprite |
 | `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
-| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'cursor' / 'skipper'), the pointer (`point`, `click`, `pick`), `setCourse` / `release`, the skipper's legs, the marker buoy |
-| `js/hud.js` | `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`) |
+| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'cursor' / 'skipper'), the pointer (`point`, `click`, `pick`), `setCourse` / `release`, the skipper's legs (`nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
+| `js/hud.js` | `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
-| `js/main.js` | URL parameters (`URLP`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
+| `js/main.js` | URL parameters (`URLP`, `START`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `jumpTo` (she is put elsewhere in the world), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
 | `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, and the preview audio sources; returns early inside WE |
@@ -264,7 +315,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=104`.
+  WE's CEF caches aggressively. Current: `v=106`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -352,7 +403,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - URL parameters: every property by its key; `?hour=22`, `?cam=iso`, `?az=120` (the horizon view's bearing, held),
   `?camerafollow=0` (the view on the south; only where the page takes Wallpaper Engine's part, as the tests), `?zoom=`,
   `?q=low|high|auto`, `?aa=0`, `?res=0.7`, `?fps=0`, `?ts=N` (time scale), `?tm=aces|agx|neutral`, `?exp=1.2`,
-  `?gl=webgl2`, `?gputime=1`, `?demo` (the synthetic track under automation), `?simclock`, `?wecache`, `?autoq`.
+  `?gl=webgl2`, `?gputime=1`, `?demo` (the synthetic track under automation), `?simclock`, `?wecache`, `?autoq`,
+  `?at=x,z` (where in the world she starts, metres east and south), `?wseed=N` (another world).
 - **Tests** (`tests/`, Playwright Test, two projects): `webgl2` — everything, headless Chromium + SwiftShader, on
   WebGPURenderer's WebGL 2 backend; `webgpu` — `tests/webgpu.spec.js` on real WebGPU (SwiftShader through Vulkan), **what
   Wallpaper Engine draws with**: a *headed* Chromium (a headless one drops its WebGPU instance), so the suite runs under
@@ -380,7 +432,14 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     never whipping round; the cursor does not steer; the switch; a browser's always follows and its drawer has no
     switch), the compass (a course, the marker's flag, a release, its property), the scene moved under her (places
     kept, the picture the same), her wake in the picture, lamps, spray.
-  - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the harness
+  - `tests/world.spec.js`: js/world.js run alone (no THREE, DOM, `Date`; `Math.random` throws) — one seed one sea,
+    whatever order it is asked in, another seed another; the zones; the start open water with its island and light;
+    buoys afloat, bergs in deep water, lights on their islands; the land drawn and the sea's map are the world's
+    ground; she keeps off the land and the ice whoever steers (a course onto an island, a marker on it, the skipper
+    among skerries for twenty minutes); nothing piles up over a voyage; no shader after the start whatever the world
+    shows; the compass names the water; floes shoved aside; ships passing through clear water, let go when far.
+  - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world
+    too: islands built, the ice, the beams, ships passing; the harness
     counts `createRenderPipeline`), vertex buffers.
   - `tests/repo.spec.js`: the cache-buster (all tags equal, matches "Current: `v=N`" here), the load order line above,
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
@@ -388,7 +447,9 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     SwiftShader behind the test.
 - **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
-  bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `SHOT='?hour=19&cam=iso'` with
+  bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
+  its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in
+  js/world.js); `SHOT='?hour=19&cam=iso'` with
   `-g quick` for any one view — `PRE='HELM.leg = { x: SHIP.x + 5000, z: SHIP.z, thr: 1 };'` a line run in the page
   first, `SIMT=45` the seconds simulated before the picture). **Read the
   pictures** — a passing test says nothing about how it looks.

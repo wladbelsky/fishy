@@ -219,6 +219,16 @@ canvas#c {
     0 1px 3px rgba(0, 0, 0, 0.8),
     0 0 10px rgba(0, 0, 0, 0.5);
 }
+#compass .zn {
+  margin-top: 6px;
+  font-size: clamp(9px, 1.3vh, 12px);
+  letter-spacing: 0.16em;
+  color: #cfe3ea;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 10px rgba(0, 0, 0, 0.5);
+}
 #compass .md {
   margin-top: 2px;
   font-size: clamp(8px, 1.15vh, 11px);

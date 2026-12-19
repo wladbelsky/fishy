@@ -1,6 +1,6 @@
 'use strict';
 /* ===== The showroom (models.html): a model on its own, built by the same code as in the wallpaper =====
-   ?m=trawler, ?az= ?el= (degrees: where the camera stands, 0 = off her bow, 90 = off her starboard beam; how high),
+   ?m=trawler | lighthouse0…2 | buoyN, buoyS, buoyE, buoyW, buoydanger, buoysafe | coaster | tanker, ?az= ?el= (degrees: where the camera stands, 0 = off her bow, 90 = off her starboard beam; how high),
    ?d= (metres), ?look=x,y,z, ?night=1 (lamps and windows lit), ?sea=0 (no waterline sheet), ?sun=az,el.
    Drag turns the view, the wheel zooms; the buttons are the usual views. Not part of the wallpaper: only looked at. */
 let renderer,
@@ -34,12 +34,44 @@ const SHOW = {
     this.cam.lookAt(l[0], l[1], l[2]);
     this.cam.updateMatrixWorld();
   },
+  /* what can be shown: each → { group, U, tris, len, look }; the kit's other models wear the land's kit material */
+  MODELS: {
+    trawler: () => {
+      const m = TRAWLER.build();
+      return { ...m, len: TRAWLER.LEN };
+    },
+    lighthouse: k => SHOW.kit(LAND.buildLighthouse(+k || 0), 'lighthouse', [3, 12, 0], 60),
+    buoy: t => SHOW.kit(LAND.buildBuoy(t || 'N'), 'buoy ' + (t || 'N'), [0, 2.4, 0], 13),
+    coaster: () => SHOW.kit(TRAFFIC.coaster().group, 'coaster', [0, 6, 0], 150),
+    tanker: () => SHOW.kit(TRAFFIC.tanker().group, 'tanker', [0, 6, 0], 210),
+  },
+  kit(obj, name, look, d) {
+    const group = obj.isGroup ? obj : new THREE.Group().add(obj);
+    let tris = 0;
+    group.traverse(o => {
+      if (o.isMesh) tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3;
+    });
+    return { group, U: LAND.kitU, tris, name, look, d };
+  },
+  make(m) {
+    if (/^(lighthouse|buoy)/.test(m) || m === 'coaster' || m === 'tanker') {
+      LAND.kitU = KIT.uniforms();
+      LAND.kitMat = KIT.material(LAND.kitU);
+    }
+    const k = Object.keys(this.MODELS).find(n => m.startsWith(n)) || 'trawler';
+    return this.MODELS[k](m.slice(k.length));
+  },
   light() {
     const n = this.night ? 1 : 0,
       U = this.model.U;
     U.lights.value = n;
-    U.lampA.value.copy(this.model.floodA);
-    U.lampB.value.copy(this.model.floodB);
+    if (this.model.floodA) {
+      U.lampA.value.copy(this.model.floodA);
+      U.lampB.value.copy(this.model.floodB);
+    } else {
+      U.lampA.value.set(0, -1e4, 0);
+      U.lampB.value.set(0, -1e4, 0);
+    }
     this.sun.intensity = n ? 0.25 : 3.2;
     this.hemi.intensity = n ? 0.35 : 1.6;
     scene.background.set(n ? 0x070b10 : 0x8fa9bb);
@@ -63,7 +95,7 @@ function showInit() {
   scene.background = new THREE.Color(0x8fa9bb);
   const S = SHOW,
     [saz, sel] = (QS.get('sun') || '60,32').split(',').map(Number);
-  S.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
+  S.cam = new THREE.PerspectiveCamera(32, 1, 0.5, 1200);
   S.sun = new THREE.DirectionalLight(0xfff4e2, 3.2);
   S.sun.position
     .set(Math.cos(saz * DEG) * Math.cos(sel * DEG), Math.sin(sel * DEG), Math.sin(saz * DEG) * Math.cos(sel * DEG))
@@ -75,8 +107,10 @@ function showInit() {
   S.sun.shadow.normalBias = 0.03;
   S.hemi = new THREE.HemisphereLight(0xcfe0f0, 0x2a4a60, 1.6);
   scene.add(S.sun, S.hemi);
-  S.model = TRAWLER.build();
+  S.model = S.make(QS.get('m') || 'trawler');
   scene.add(S.model.group);
+  if (S.model.look && !QS.has('look')) S.look = S.model.look;
+  if (S.model.d && !QS.has('d')) S.d = S.model.d;
   // the waterline: a sheet she stands in (?sea=0 to see her bottom)
   S.sea = new THREE.Mesh(
     new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2),
@@ -103,7 +137,7 @@ function showInit() {
   btn('sea', () => {
     S.sea.visible = !S.sea.visible;
   });
-  document.getElementById('info').textContent = `trawler · ${TRAWLER.LEN} m · ${Math.round(S.model.tris)} triangles`;
+  document.getElementById('info').textContent = `${S.model.name || 'trawler'} · ${Math.round(S.model.tris)} triangles`;
   let drag = null;
   canvas.addEventListener('pointerdown', e => {
     drag = [e.clientX, e.clientY, S.az, S.el];
