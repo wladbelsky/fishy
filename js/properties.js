@@ -108,6 +108,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "shipname": {
+  "order": 21,
+  "text": "Ship's name",
+  "type": "textinput",
+  "value": ""
+ },
  "compass": {
   "order": 30,
   "text": "Compass",
@@ -129,6 +135,12 @@ const WE_PROPERTIES = {
  "atlas": {
   "order": 33,
   "text": "Atlas of species",
+  "type": "bool",
+  "value": true
+ },
+ "awards": {
+  "order": 34,
+  "text": "Awards and paint",
   "type": "bool",
   "value": true
  },

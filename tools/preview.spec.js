@@ -364,3 +364,73 @@ test('harbour', async ({ wp }) => {
     540
   );
 });
+
+/* the yard (stage 7): paints, names and ornaments on her, the panel's three tabs, a slip */
+test('yard', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const all = 'for (const a of AWARDS.LIST) LOG.d.awards[a.id] = 1; YARD.slips = []; TRAWL.rest = 1e9;',
+    look = (hour, cam, zoom, l, side = 78) =>
+      `${all} CFG.fixedHour = ${hour}; __t.props({ camera: '${cam}', zoom: ${zoom} }); CFG.shipName = ${JSON.stringify(l.name || '')}; Object.assign(LOG.d.look, ${JSON.stringify(l)});` +
+      ` RIG.dress(true); CAM.held = false; PORT.view = () => ${side}; __t.sim(9);`;
+  await sheet(
+    wp,
+    'yard.jpg',
+    3,
+    [
+      ['as she comes', look(13, 'horizon', 200, {})],
+      [
+        'lagoon, cream, white, orange',
+        look(13, 'horizon', 200, {
+          hull: 'turquoise',
+          house: 'cream',
+          trim: 'white',
+          band: 'orange',
+          name: 'SEA WOLF',
+          extras: ['eyes', 'cat', 'dolphin', 'garden'],
+        }),
+      ],
+      [
+        'coal black, brass',
+        look(
+          17,
+          'horizon',
+          200,
+          {
+            hull: 'black',
+            house: 'white',
+            trim: 'brass',
+            band: 'gold',
+            name: 'GANNET',
+            extras: ['flags', 'cat', 'boat'],
+          },
+          -78
+        ),
+      ],
+      [
+        'arctic white at dusk',
+        look(20.2, 'horizon', 200, {
+          hull: 'white',
+          house: 'sky',
+          trim: 'red',
+          band: 'red',
+          name: 'SILVER DARLING',
+          extras: ['lights', 'eyes'],
+        }),
+      ],
+      ['the lights at night · iso', look(23, 'iso', 220, { extras: ['lights', 'cat'] })],
+      [
+        'everything aboard · iso',
+        look(12, 'iso', 260, {
+          hull: 'violet',
+          house: 'lemon',
+          trim: 'copper',
+          band: 'green',
+          name: 'PEARL',
+          extras: ['cat', 'eyes', 'garden', 'flags', 'dolphin', 'wheel', 'boat'],
+        }),
+      ],
+    ],
+    960,
+    540
+  );
+});

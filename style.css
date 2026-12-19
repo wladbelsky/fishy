@@ -297,10 +297,6 @@ canvas#c {
   font-size: clamp(9px, 1.4vh, 13px);
   letter-spacing: 0.12em;
 }
-#bridge .zn {
-  margin-top: 6px;
-  font-size: clamp(9px, 1.3vh, 12px);
-}
 #bridge .md {
   margin-top: 2px;
   font-size: clamp(8px, 1.15vh, 11px);
@@ -308,20 +304,20 @@ canvas#c {
   opacity: 0.78;
 }
 /* (the lines under the compass and under the instruments are of one height, empty or not: the dials stand level) */
-#compass .hd,
+#compass .zn,
 #bridge .hd {
   height: clamp(14px, 2.2vh, 20px);
+  margin-top: 7px;
   line-height: clamp(14px, 2.2vh, 20px);
-}
-#compass .zn,
-#bridge .zn {
-  height: clamp(12px, 1.7vh, 16px);
-  line-height: clamp(12px, 1.7vh, 16px);
 }
 #compass .md,
 #bridge .md {
   height: clamp(11px, 1.5vh, 14px);
   line-height: clamp(11px, 1.5vh, 14px);
+}
+/* (her heading and speed in figures: where there are dials for them, the dials say it) */
+#compass .hd {
+  display: none;
 }
 
 /* The catch card (js/card.js): slides in at the top right when a haul lies on the deck. */
@@ -756,6 +752,426 @@ canvas#c {
   font-size: clamp(11px, 1.5vh, 14px);
 }
 
+/* The yard (js/yard.js): its button over the atlas', its panel at the right, the slip that tells of an award. */
+#yardbtn {
+  position: fixed;
+  right: 26px;
+  bottom: calc(66px + clamp(58px, 8.4vh, 88px) + 14px);
+  z-index: 5;
+  width: clamp(58px, 8.4vh, 88px);
+  height: clamp(58px, 8.4vh, 88px);
+  border: 3px solid;
+  border-color: #e6c987 #a2762e #7a5620 #c79a48;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #f1e8cd;
+  background: radial-gradient(circle at 45% 35%, #1d4470, #0a1830 75%);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
+  font-family: Georgia, 'Times New Roman', serif;
+  opacity: 0.9;
+  transition: opacity 0.2s ease;
+}
+#yardbtn:hover {
+  opacity: 1;
+}
+#yardbtn svg {
+  display: block;
+  width: 62%;
+  margin: 0 auto -1px;
+}
+#yardbtn .n {
+  font-size: clamp(9px, 1.3vh, 13px);
+  line-height: 1;
+  letter-spacing: 0.04em;
+}
+#yardbtn.new {
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.45),
+    0 0 18px 3px rgba(255, 205, 110, 0.75);
+}
+#yard {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  bottom: 60px;
+  z-index: 9;
+  width: min(372px, 48vw);
+  max-height: 660px;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 12px;
+  border: 3px solid;
+  border-color: #e6c987 #a2762e #7a5620 #c79a48;
+  border-radius: 14px;
+  background: linear-gradient(168deg, rgba(22, 52, 86, 0.95), rgba(7, 18, 37, 0.95));
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.6);
+  color: #f1e8cd;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#yard[hidden] {
+  display: none;
+}
+/* (they would be under it) */
+.yarding #yardbtn,
+.yarding #atlasbtn,
+.yarding #gear {
+  visibility: hidden;
+}
+#yard button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+#yard .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#yard .title {
+  font-size: 19px;
+  letter-spacing: 0.14em;
+}
+#yard .x {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 26px;
+  line-height: 30px;
+}
+#yard .tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  border-bottom: 1px solid rgba(233, 223, 196, 0.28);
+}
+#yard .tab {
+  position: relative;
+  flex: 1;
+  padding: 7px 4px 8px;
+  border-radius: 8px 8px 0 0;
+  white-space: nowrap;
+  opacity: 0.72;
+}
+#yard .tab.on {
+  opacity: 1;
+  background: rgba(233, 223, 196, 0.13);
+  box-shadow: inset 0 2px 0 #d9b566;
+}
+#yard .tab.new::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd98a;
+}
+#yard .tab:hover,
+#yard .arrow:hover,
+#yard .x:hover {
+  opacity: 1;
+  background: rgba(233, 223, 196, 0.14);
+}
+#yard .body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 10px;
+}
+#yard .arrow {
+  flex: none;
+  width: 42px;
+  height: 38px;
+  border-radius: 8px;
+  font-size: 26px;
+  line-height: 34px;
+}
+#yard .name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+#yard .called {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: inherit;
+  text-align: center;
+  text-transform: uppercase;
+  font:
+    700 18px/1.2 'Arial Narrow',
+    'Roboto Condensed',
+    Arial,
+    sans-serif;
+  letter-spacing: 0.08em;
+}
+#yard input.called {
+  padding-left: 36px;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#yard input.called::placeholder {
+  color: inherit;
+  opacity: 0.45;
+}
+#yard .name:focus-within {
+  box-shadow: inset 0 0 0 1px #d9b566;
+}
+#yard .pen {
+  width: 36px;
+  text-align: center;
+  opacity: 0.6;
+  pointer-events: none;
+}
+#yard .note {
+  padding-right: 10px;
+  font-size: 11px;
+  line-height: 1.25;
+  opacity: 0.65;
+  max-width: 46%;
+}
+#yard .what {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+#yard .is {
+  opacity: 0.7;
+  font-style: italic;
+}
+#yard .swatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+#yard .sw {
+  position: relative;
+  height: 34px;
+  border-radius: 7px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.22), transparent 45%) var(--c);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+#yard .sw:hover {
+  box-shadow: inset 0 0 0 2px rgba(255, 240, 200, 0.75);
+}
+#yard .sw.on {
+  box-shadow:
+    inset 0 0 0 2px #0b1830,
+    0 0 0 3px #ffd98a;
+}
+#yard .sw.shut {
+  opacity: 0.55;
+}
+#yard .sw.shut::after,
+#yard .extra.shut .tick::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 15px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 18'%3E%3Cpath d='M4 8V5a3.5 3.5 0 0 1 7 0v3' fill='none' stroke='%23fff6dc' stroke-width='2'/%3E%3Crect x='1.5' y='7.5' width='12' height='9' rx='1.6' fill='%23fff6dc' stroke='%23000' stroke-opacity='.45'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+#yard .foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+}
+#yard .hint {
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #cfe3ea;
+}
+#yard .walk {
+  display: flex;
+}
+#yard .list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#yard .extra {
+  position: relative;
+  flex: 0 1 46px;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: rgba(120, 170, 200, 0.1);
+  text-align: left;
+}
+#yard .extra:hover {
+  background: rgba(120, 170, 200, 0.22);
+}
+#yard .extra .nm {
+  flex: 1;
+}
+#yard .extra .by {
+  font-size: 12px;
+  opacity: 0.65;
+}
+#yard .extra.shut .nm {
+  opacity: 0.6;
+}
+#yard .tick {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 2px rgba(233, 223, 196, 0.55);
+}
+#yard .extra.shut .tick {
+  box-shadow: none;
+}
+#yard .extra.on .tick {
+  background: #ffd98a;
+  box-shadow: none;
+}
+#yard .extra.on .tick::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 6px;
+  height: 11px;
+  border: solid #1c2740;
+  border-width: 0 3px 3px 0;
+  transform: rotate(42deg);
+}
+#yard .aw {
+  position: relative;
+  flex: 0 0 53px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 10px 0 6px;
+  border-radius: 9px;
+  background: rgba(120, 170, 200, 0.08);
+}
+#yard .aw.got {
+  background: rgba(217, 181, 102, 0.14);
+}
+#yard .medal,
+#award .medal {
+  flex: none;
+}
+#yard .aw .txt {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+#yard .aw .txt > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#yard .aw.got .nm {
+  color: #ffd98a;
+}
+#yard .aw .how {
+  font-size: 12px;
+  opacity: 0.75;
+}
+#yard .aw .when {
+  font-size: 11px;
+  color: #cfe3ea;
+  opacity: 0.85;
+}
+#yard .far {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+#yard .far .bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(241, 232, 205, 0.18);
+}
+#yard .far .bar div {
+  height: 100%;
+  background: #d9b566;
+}
+#yard .tag {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #ffd98a;
+  color: #1c2740;
+  font-size: 10px;
+  font-weight: 700;
+}
+#award {
+  position: fixed;
+  left: 50%;
+  top: 24px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: min(460px, 92vw);
+  padding: 10px 20px 10px 12px;
+  border: 2px solid #b98a3a;
+  border-radius: 40px;
+  background: linear-gradient(170deg, rgba(19, 44, 74, 0.95), rgba(7, 18, 37, 0.95));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  color: #f1e8cd;
+  font-family: Georgia, 'Times New Roman', serif;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -30px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s ease;
+}
+#award.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+#award .k {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: #ffd98a;
+}
+#award .nm {
+  font-size: 19px;
+  line-height: 1.2;
+}
+#award .g {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
 /* what is known when there is no picture (js/watch.js; ?diag=1) */
 #diag {
   position: fixed;
@@ -839,6 +1255,7 @@ canvas#c {
     text-overflow: ellipsis;
   }
   #compass .hd {
+    display: block;
     font-size: 17px;
     line-height: 24px;
   }
@@ -930,6 +1347,23 @@ canvas#c {
     width: 58px;
     height: 58px;
   }
+  #yardbtn {
+    right: 12px;
+    bottom: 126px;
+    width: 58px;
+    height: 58px;
+  }
+  #award {
+    top: 186px;
+    width: max-content;
+  }
+  #yard {
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    width: min(392px, 50vw);
+    padding: 8px 12px 6px;
+  }
   #card,
   #board {
     left: 10px;
@@ -961,5 +1395,89 @@ canvas#c {
     height: calc(var(--top) + var(--card) + 6px);
     padding-top: calc(var(--top) + 14px);
     border-bottom: 0;
+  }
+}
+/* … upright: the yard takes the lower half, she is seen over it */
+@media (max-width: 760px) and (orientation: portrait) {
+  #yard {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: max(50vh, 408px);
+    max-height: none;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+    border-width: 2px 0 0;
+    border-radius: 14px 14px 0 0;
+  }
+  #yard .body {
+    gap: 4px;
+    padding-top: 6px;
+  }
+  #yard .sw {
+    height: 28px;
+  }
+  #yard .what {
+    margin-bottom: 2px;
+    font-size: 13px;
+  }
+  #yard .called {
+    padding: 4px 2px;
+  }
+}
+/* … on its side there is no height for two lines a part: its name stands before its paints, all in one row */
+@media (max-height: 480px) {
+  #yard .x {
+    height: 28px;
+    line-height: 26px;
+  }
+  #yard .tabs {
+    margin-top: 0;
+  }
+  #yard .tab {
+    padding: 4px;
+  }
+  #yard .body {
+    gap: 3px;
+    padding-top: 5px;
+  }
+  #yard .called {
+    padding: 4px 2px;
+  }
+  #yard .part {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #yard .what {
+    flex: 0 0 58px;
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 1.1;
+  }
+  #yard .is {
+    display: none;
+  }
+  #yard .swatches {
+    flex: 1;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+  }
+  #yard .sw {
+    height: 29px;
+  }
+  #yard .foot {
+    min-height: 34px;
+  }
+  #yard .hint {
+    font-size: 11.5px;
+    line-height: 1.2;
+  }
+  #yard .arrow {
+    height: 32px;
+    line-height: 28px;
   }
 }

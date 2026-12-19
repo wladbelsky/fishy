@@ -636,7 +636,7 @@ test('the compass: the view from above — a click on the card is a course, on t
       step(0.05);
       return [HELM.mode, !!HELM.mark, !!HELM.crs, HUD.l2.textContent, HUD.l1.textContent];
     });
-    expect(c.slice(0, 4)).toEqual(['skipper', false, false, 'THE SKIPPER HAS HER']);
+    expect(c.slice(0, 4)).toEqual(['skipper', false, false, '']);
     expect(c[4]).toMatch(/^\d{3}° [NESW]{1,3}  ·  \d+\.\d kn$/);
   }
   // a course is not held for ever, and the property hides the compass

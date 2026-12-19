@@ -90,6 +90,17 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     __t.props({ camera: 'iso' });
     __t.sim(1);
     __t.render();
+    // the yard: every ornament, another name, the panel's view
+    for (const a of AWARDS.LIST) LOG.d.awards[a.id] = 1;
+    LOG.d.look.extras = AWARDS.EXTRAS.map(q => q.id);
+    CFG.shipName = 'Kittiwake';
+    RIG.dress();
+    YARD.toggle(true);
+    __t.props({ camera: 'horizon' });
+    __t.sim(4);
+    __t.render();
+    YARD.toggle(false);
+    __t.sim(1);
     return window.__pipes;
   });
   expect(after).toBe(before);

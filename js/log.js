@@ -11,8 +11,11 @@
 const LOG = {
   KEY: 'fishy.log.v1',
   EVERY: 30, // s between two notes of her place
+  FULL: 0.06, // of a month to either side of a full moon that is still one
+  DAWN: 1.25, // h to either side of sunrise
   d: null,
   t: 0,
+  lull: 0, // s she has lain so now
 
   blank: () => ({
     v: 1,
@@ -26,6 +29,19 @@ const LOG = {
     landed: 0,
     kinds: {},
     at: null,
+    // (what the awards ask about, js/awards.js: the largest haul, the deepest, how many by night, at dawn, under a full
+    // moon, in which waters, the harbours landed at, how far she has sailed — m)
+    big: 0,
+    deep: 0,
+    nights: 0,
+    dawns: 0,
+    moons: 0,
+    waters: {},
+    ports: {},
+    sailed: 0,
+    still: 0, // s: the longest she lay with her engine stopped by the user's order
+    awards: {}, // id → when
+    look: null,
   }),
   read() {
     let o = null;
@@ -36,7 +52,10 @@ const LOG = {
     }
     const d = this.blank(),
       num = v => (Number.isFinite(v) && v >= 0 ? v : 0);
-    if (!o || o.v !== 1) return d;
+    if (!o || o.v !== 1) {
+      d.look = AWARDS.look(null, d);
+      return d;
+    }
     d.began = num(o.began) || d.began;
     d.hauls = Math.floor(num(o.hauls));
     d.kg = num(o.kg);
@@ -55,6 +74,14 @@ const LOG = {
         water: String(q.water || '').slice(0, 40),
       };
     }
+    for (const k of ['big', 'deep', 'sailed', 'still']) d[k] = num(o[k]);
+    for (const k of ['nights', 'dawns', 'moons']) d[k] = Math.floor(num(o[k]));
+    for (const z of WORLD.ZONES)
+      if (o.waters && num(o.waters[z.name]) > 0) d.waters[z.name] = Math.floor(o.waters[z.name]);
+    for (const id of Object.keys(o.ports || {}).slice(0, 500))
+      if (num(o.ports[id]) > 0) d.ports[id.slice(0, 40)] = Math.floor(o.ports[id]);
+    for (const q of AWARDS.LIST) if (o.awards && num(o.awards[q.id]) > 0) d.awards[q.id] = o.awards[q.id];
+    d.look = AWARDS.look(o.look, d);
     const a = o.at;
     // (a place in another world is no place in this one)
     if (o.seed === WORLD.SEED && Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)) d.at = a;
@@ -76,6 +103,9 @@ const LOG = {
     }
   },
   tick(dt) {
+    this.d.sailed += Math.max(0, SHIP.v) * dt;
+    this.lull = HELM.eng && HELM.eng.k === 0 && !PORT.holds() ? this.lull + dt : 0;
+    this.d.still = Math.max(this.d.still, this.lull);
     if ((this.t += dt) < this.EVERY) return;
     this.t = 0;
     this.save();
@@ -96,6 +126,17 @@ const LOG = {
       water = WORLD.zone(WORLD.temp(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z)).name;
     d.hauls++;
     d.kg += h.kg;
+    if (h.kg > 0) {
+      const hour = sceneHour(T);
+      d.big = Math.max(d.big, h.kg);
+      d.deep = Math.max(d.deep, WORLD.depth(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z));
+      d.waters[water] = (d.waters[water] || 0) + 1;
+      if (SKYB.night > 0.6) {
+        d.nights++;
+        if (Math.abs(SKY.phase - 0.5) < this.FULL) d.moons++;
+      }
+      if (Math.abs(hour - SUNRISE) < this.DAWN) d.dawns++;
+    }
     for (const r of h.rows) {
       const was = d.kinds[r.kind.id];
       r.fresh = !was;
@@ -108,11 +149,12 @@ const LOG = {
     }
     this.save();
   },
-  /* so many kilos landed at a harbour; `left`: the part of the hold that stayed in it */
-  land(kg, left) {
+  /* so many kilos landed at a harbour (its island's id); `left`: the part of the hold that stayed in it */
+  land(kg, left, port) {
     const d = this.d;
     d.landings++;
     d.landed += kg;
+    if (port) d.ports[port] = (d.ports[port] || 0) + 1;
     for (const id in d.cargo)
       if (left > 0) d.cargo[id] *= left;
       else delete d.cargo[id];

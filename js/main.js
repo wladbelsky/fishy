@@ -83,6 +83,8 @@ function applyUserProperties(p, src) {
   bool('instruments', 'instruments');
   bool('card', 'catchcard');
   bool('atlas', 'atlas');
+  bool('awards', 'awards');
+  str('shipName', 'shipname');
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -230,6 +232,7 @@ function init() {
   LIFE.init(scene);
   HELM.init(scene, canvas);
   HARBOUR.init(scene);
+  RIG.init();
   TRAFFIC.init(scene);
   HUD.init();
   BRIDGE.init();
@@ -237,6 +240,7 @@ function init() {
   ATLAS.init();
   CARD.init();
   BOARD.init();
+  YARD.init();
   CAM.follow(0, true);
   LAND.refresh();
   initPipeline();
@@ -519,6 +523,7 @@ function step(dt) {
   HELM.update(dt);
   SHIP.update(dt);
   PORT.update(dt);
+  RIG.update(dt);
   TRAWL.update(dt);
   CREW.update(dt);
   if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
@@ -537,6 +542,7 @@ function step(dt) {
   BRIDGE.update(dt);
   CARD.update();
   ATLAS.update();
+  YARD.update(dt);
   LOG.tick(dt);
   updateLights();
 }

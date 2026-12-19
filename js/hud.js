@@ -9,8 +9,9 @@
    - a flag on the rim is the bearing of the marker buoy; **a small fish that of the nearest shoal** worth fishing — a
      click on it sends her there to fish it (`HELM.goFish`), and it turns to brass while she is on her way.
    - a small anchor that of the nearest harbour in range: a click on it sends her there (`PORT.order`).
-   Under it: her heading and speed, and who has the helm; the water she is in and its depth (stage 3: js/world.js's
-   zones), and the nearest island in sight with its bearing.
+   Under it: the water she is in and its depth (stage 3: js/world.js's zones), the nearest island in sight with its
+   bearing, and what the user has ordered — nothing when the skipper has her (the user, 2026-12-19). Her heading and
+   speed in figures only on a telephone, which has no dials.
    It is an SVG built here (no file is loaded, no font: the letters are the system's serif). Its parts are turned by
    their `transform` and only when the angle has changed by a tenth of a degree; the words are written when they
    change. Property `compass` (CFG.compass) hides it. */
@@ -294,7 +295,7 @@ const HUD = {
     this.l3.className = 'zn';
     this.l4 = document.createElement('div');
     this.l4.className = 'md';
-    box.append(this.l1, this.l2, this.l3, this.l4);
+    box.append(this.l1, this.l3, this.l4, this.l2);
     document.body.appendChild(box);
     svg.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
@@ -390,9 +391,9 @@ const HUD = {
           ? `COURSE ${String(((Math.round(H.crs.hdg / DEG) % 360) + 360) % 360).padStart(3, '0')}°`
           : H.mode === 'fish' && q
             ? `TO THE SHOAL · ${Math.round(q.dist / 10) * 10} m`
-            : H.mode === 'port' && PORT.p
+            : H.mode === 'port' && PORT.p && PORT.asked
               ? PORT.words()
-              : 'THE SKIPPER HAS HER'
+              : ''
     );
     // the water: its zone and depth (to the metre in shallows, to ten in deep water)
     const wx = ORIGIN.x + S.x,

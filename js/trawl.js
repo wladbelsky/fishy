@@ -186,6 +186,7 @@ const TRAWL = {
       if (this.t >= tm.spill + 1.6) {
         LOG.take(this.last);
         ATLAS.took(this.last);
+        YARD.check();
         this.go('sort');
       }
     } else if (this.phase === 'sort') {

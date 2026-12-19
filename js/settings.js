@@ -51,6 +51,15 @@
     applyUserProperties(asProps({ [key]: v }), 'web');
   };
 
+  /* for what is set elsewhere than in the drawer (her name: js/yard.js): kept, applied, and shown in the drawer too */
+  window.SETTINGS = {
+    set(key, v) {
+      set(key, v);
+      const el = drawer.querySelector(`[data-k="${key}"]`);
+      if (el && el.type === 'text') el.value = v;
+    },
+  };
+
   // (not a colour — Wallpaper Engine's own scheme — nor what only Wallpaper Engine has: in a browser the view always
   // follows the ship)
   const WE_ONLY = ['camerafollow'];
@@ -71,7 +80,7 @@
           .map(o => `<option value="${o.value}"${String(o.value) === String(v) ? ' selected' : ''}>${o.label}</option>`)
           .join('') +
         '</select>';
-    else html += `<input type="text" data-k="${key}" value="${v}">`;
+    else html += `<input type="text" data-k="${key}" maxlength="40">`;
     html += '</label>';
   }
   html +=
@@ -81,6 +90,8 @@
     '<input type="file" id="aPick" accept="audio/*" hidden>' +
     '<div class="note">Everything here mirrors the Wallpaper Engine properties and is stored in this browser.</div>';
   drawer.innerHTML = html;
+  // (what was typed is a value, never a piece of the page)
+  for (const el of drawer.querySelectorAll('input[type="text"]')) el.value = val(el.dataset.k);
 
   /* project.json conditions are tiny expressions like "timemode.value == 'fixed'": matching key and value is enough
      for the shapes in use */

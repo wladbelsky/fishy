@@ -73,10 +73,37 @@ const CAM = {
     this.persp.aspect = a;
     this.persp.updateProjectionMatrix();
     // a frame taller than 3:2 keeps its width instead: a telephone held upright sees as far to the sides
-    const H = ((this.ISO_H * 100) / CFG.zoom) * Math.max(1, 1.5 / a);
-    Object.assign(this.ortho, { left: (-H * a) / 2, right: (H * a) / 2, top: H / 2, bottom: -H / 2 });
+    const H = ((this.ISO_H * 100) / (CFG.zoom * this.near)) * Math.max(1, 1.5 / a),
+      // (beside an open panel the middle of the picture is not the window's: the whole of it is moved over)
+      [ox, oy] = this.off,
+      mx = (-ox / innerWidth) * H * a,
+      my = (oy / innerHeight) * H;
+    Object.assign(this.ortho, {
+      left: (-H * a) / 2 + mx,
+      right: (H * a) / 2 + mx,
+      top: H / 2 + my,
+      bottom: -H / 2 + my,
+    });
+    if (ox || oy) this.persp.setViewOffset(innerWidth, innerHeight, -ox, -oy, innerWidth, innerHeight);
+    else this.persp.clearViewOffset();
     this.ortho.updateProjectionMatrix();
     this.zoomed = CFG.zoom;
+  },
+  off: [0, 0], // px right and down the middle of the picture is moved by (js/yard.js)
+  near: 1, // how much nearer than the zoom says
+  EASE: 0.28, // s
+  /* towards what an open panel asks for */
+  make(dt) {
+    const [x, y] = YARD.shift(),
+      n = YARD.close(),
+      o = this.off;
+    if (o[0] === x && o[1] === y && this.near === n) return;
+    const k = 1 - Math.exp(-dt / this.EASE),
+      there = Math.abs(o[0] - x) + Math.abs(o[1] - y) < 0.5 && Math.abs(this.near - n) < 0.002;
+    o[0] = there ? x : lerp(o[0], x, k);
+    o[1] = there ? y : lerp(o[1], y, k);
+    this.near = there ? n : lerp(this.near, n, k);
+    this.resize();
   },
   LAG: 1.4, // s: how far behind the ship the camera's target runs
   LEAD: 14, // m ahead of her at full speed: more of the sea she is sailing into
@@ -95,7 +122,10 @@ const CAM = {
     this.tgt.z += (z - this.tgt.z) * a;
     if (this.held) return;
     // (a view held on the south would stand among the houses of a harbour that lies north of its pier)
-    const want = this.follows() || PORT.behind() ? SHIP.hdg + PORT.view(this.QUARTER) * DEG : this.SOUTH * DEG;
+    const want =
+      this.follows() || PORT.behind() || (YARD.open && !this.held)
+        ? SHIP.hdg + YARD.view(PORT.view(this.QUARTER)) * DEG
+        : this.SOUTH * DEG;
     if (snap) {
       this.az = want / DEG;
       this.azv = 0;
@@ -121,8 +151,9 @@ const CAM = {
   },
   update(dt) {
     if (this.zoomed !== CFG.zoom) this.resize();
+    this.make(dt);
     const t = this.tgt,
-      k = 100 / CFG.zoom;
+      k = 100 / (CFG.zoom * this.near);
     if (CFG.cam === 'iso') {
       const az = this.ISO_AZ * DEG,
         el = this.ISO_EL * DEG,

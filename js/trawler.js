@@ -632,6 +632,8 @@ const TRAWLER = {
       parts,
       lamps,
       tris,
+      // where her ornaments stand (js/rig.js): the forecastle's break, the boat deck, the wheelhouse and its roof
+      spots: { xb, bd, wxa, ry: wy1 + 0.12 },
       // where her two floodlights' light comes from, in her own frame (the material wants them in the world)
       floodA: new V3(xc - 1.6, yb + 0.6, 0),
       floodB: new V3(gx + 0.6, gy - 0.3, 0),

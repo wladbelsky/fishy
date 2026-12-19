@@ -226,6 +226,7 @@ const ATLAS = {
     this.open = on;
     this.el.hidden = !on;
     if (on) {
+      if (YARD.open) YARD.toggle(false);
       // (it opens where something new is)
       const id = [...this.news][0];
       if (id) this.tab = FISH.kind(id).z;

@@ -358,7 +358,10 @@ const PORT = {
   settle() {
     if (this.phase !== 'land') return;
     if (this.tub) this.landed();
-    if (this.left < this.full) LOG.land(this.full - this.left, this.left / this.full);
+    if (this.left < this.full) {
+      LOG.land(this.full - this.left, this.left / this.full, this.p.f.id);
+      YARD.check();
+    }
     TRAWL.hold = this.left;
   },
   done() {

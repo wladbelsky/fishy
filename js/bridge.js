@@ -331,8 +331,8 @@ const BRIDGE = {
     this.t2 = div('md', a);
     this.w1 = div('hd', b);
     this.w2 = div('md', b);
-    // (two lines more, empty: the compass has them, and the dials stand level with it)
-    for (const e of [a, b]) for (const c of ['zn', 'md']) div(c, e).textContent = '\u00a0';
+    // (a line more, empty: the compass has three, and the dials stand level with it)
+    for (const e of [a, b]) div('md', e).textContent = '\u00a0';
     document.body.appendChild(this.el);
     this.strip();
     this.update(0);
@@ -466,7 +466,7 @@ const BRIDGE = {
       });
     }
     this.text(this.t1, 't1', o.say);
-    this.text(this.t2, 't2', mine ? 'YOUR ORDER' : 'AS THE SKIPPER WILL');
+    this.text(this.t2, 't2', mine ? 'YOUR ORDER' : '');
     this.needle('speed', (Math.max(0, S.v) * this.KNOT) / 12);
     this.needle('depth', this.deep(WORLD.depth(ORIGIN.x + S.x, ORIGIN.z + S.z)));
     this.needle('hold', TRAWL.hold / TRAWL.CAP);

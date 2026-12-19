@@ -458,7 +458,7 @@ test('the telegraph: a click on an order is the engine’s whoever steers, the h
       }, sec);
   const own = await look(1);
   expect(own.eng).toBe(null);
-  expect(own.say[1]).toBe('AS THE SKIPPER WILL');
+  expect(own.say[1]).toBe('');
   await wp.page.mouse.click(...(await at(1)));
   const full = await look(40);
   expect(full.eng).toBe(1);

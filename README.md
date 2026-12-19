@@ -46,12 +46,14 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Time of day | the PC's clock, a fixed hour, or a day that cycles in so many minutes |
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
 | Steer by clicking | a marker in the isometric view, the compass in both (below). Off, the skipper always has her |
-| Compass | a ship's compass in the corner: her heading and speed, who has the helm — and a way to steer (below) |
+| Compass | a ship's compass in the corner, the water she is in and the island in sight — and a way to steer (below) |
 | Telegraph and gauges | the engine telegraph (below), her speed, the depth, how full the hold is, her rudder, the strain on the trawl's warps, a clock, and what the trawl is doing. After dark all the dials glow |
 | Catch card | what each haul was, for a few seconds once it is on the deck |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
 | Atlas of species | the round button of the atlas (below) |
+| Awards and paint | the medal's button (below) and the slips that tell of an award |
+| Ship's name | what is painted on her bows and stern, up to 18 letters; empty: FISHY. In a browser also at the top of the yard |
 | Graphics quality | *Auto* picks by the graphics card (and measures one it does not know), *Low* (30 fps, lighter picture), *High* |
 | Bloom | a glow round what is brighter than white |
 
@@ -103,6 +105,13 @@ water to look for it in. Click one for its own page. The skipper makes for the w
 The log — the atlas, the records, the hold, where she is — is kept in the browser's storage (Wallpaper Engine's own, a
 monitor each) and goes on after a restart.
 
+## Awards and paint
+
+There are 28 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
+moon, for miles sailed. They open paints for her hull, house, trim and funnel, and things to carry: a ship's cat, a
+string of lights, eyes on her bows. The medal, over the atlas' button, opens the yard, where you dress her; in a browser you can
+type her name there too (in Wallpaper Engine it is among the properties). A lock says which award opens it.
+
 ## Development
 
 Plain JavaScript, no build step: `index.html` loads classic scripts, three.js r187 (`WebGPURenderer`, WebGL 2 as the
@@ -118,4 +127,5 @@ fallback) is vendored as `js/three.min.js`. npm is only for the tests, Prettier 
 
 ## Licence
 
-GPL-3.0 (`LICENSE.md`). three.js is MIT (`js/three.LICENSE.txt`).
+Copyright (C) 2026 wladbelsky. Fishy is free software under the GNU General Public License, version 3 (`LICENSE.md`);
+it comes with no warranty. three.js is MIT (`js/three.LICENSE.txt`).

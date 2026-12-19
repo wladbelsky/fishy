@@ -37,8 +37,8 @@ already moves on its own, don't drive it from zero.
 **History.** Until 2026-12-19 this was a 2.5D pixel-art lake (three.js r149, layers of Stable Diffusion sprites, a man
 with a rod in a rowboat, 50 freshwater species). It is in git before the commit "Stage 0"; nothing of its art or its SD
 pipeline is used. What is kept: the audio analyser, the music → world mapping (`MOOD`), the day palettes, the settings
-drawer, and the lessons below. Its catch log (`fishy.catch` in localStorage) is never touched: finding one earns an
-award (stage 7).
+drawer, and the lessons below. Its catch log (`fishy.catch` in localStorage) is not read or
+written by anything here.
 
 ## Plan (stages) — keep this list, it is the source of truth
 **Stop rule: after each stage show screenshots in both cameras and STOP. Move to the next stage only when the user
@@ -72,7 +72,9 @@ Update the status here when a stage is finished.
    himself, a click on the compass' anchor sends her; the pilot berths her, a crane lands the catch, a tally board; the
    hold's gauge and a clock. With it the telephone (the user, 2026-12-19): a band of instruments along the top, and what
    to do when there is no picture. See "Harbour and landing", "A telephone".
-7. **Awards and paint**: the awards' table, the paint panel, cosmetics on the model, names.
+7. **Awards and paint** — done: the awards' table, the yard (a panel of paints, ornaments and
+   awards), four painted parts, her name on the hull, eight ornaments, the slip that tells of an award. See "Awards and
+   paint".
 8. **Weather and the whole of the music**: weather kinds, storm and lightning, the full band → world map, the haul on
    the beat; aurora and a glowing sea.
 9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk).
@@ -83,6 +85,10 @@ Update the status here when a stage is finished.
 
 Backlog (not in the plan): a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
 moved by a code / QR, installing as an app, a pixel filter as a property.
+
+**The licence** (the user, 2026-12-19): GPL-3.0 (`LICENSE.md`, `package.json`, README). **If sound is ever added, the
+licence is changed with it to PolyForm Noncommercial** — in those three places, in the commit that brings the sound;
+what was published before stays under the GPL.
 
 ### Decided with the user (2026-12-18)
 - **Procedural 3D**, like the sibling wallpapers; nothing is loaded from a file, no Stable Diffusion.
@@ -212,8 +218,9 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   sea would: the card turns under a fixed lubber's mark, the ship in its middle lies as she heads, a brass bug at the
   course ordered, a flag at the marker's bearing, a small
   fish at the nearest shoal's (`HUD.shoal`; brass while she is sent there). A click on the card: `HELM.setCourse`; on the
-  ship in the middle: `HELM.release`. Under it her heading and speed and who has the helm. Its DOM is written only
-  where something changed. Under it too (stage 3) the water she is in and its depth, and the island in sight.
+  ship in the middle: `HELM.release`. Under it the water she is in and its depth, the island in sight, and what the
+  user has ordered; nothing while the skipper has her, nor her heading and speed, which the dials have (the user,
+  2026-12-19; on a telephone, without dials, they are there). Its DOM is written only where something changed.
 - **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
   s), and every frame ribbons are drawn from it, from above, into one half-float texture round her (`HALF` m): foam,
   the slick, the slope of the V's arms — a row of short slanting crests each (`CREST`, `SLANT`; as one smooth band an
@@ -368,6 +375,28 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - `BOARD`: the slate with the tally; with the catch card's property.
 - By hand: `TRAWL.hold = 4500` and wait; `PORT.begin(PORT.near, true)`. Sheet: `-g harbour`.
 
+## Awards and paint (stage 7)
+- **js/awards.js is pure** (the log is given to it): `LIST` — 28 awards, a row each: a number to reach (`of`) and where
+  the log has it (`get`); `PAINT` — the colours of hull, house, trim and funnel band; `EXTRAS` — the ornaments; each
+  from the start or `by` an award. **An id is in people's logs: never changed, never used again.** A new award or paint
+  is a row; an ornament also wants its mesh in js/rig.js. No number is asked for that the world cannot give (tested).
+- **What the awards ask about is kept by the log** (js/log.js): `big`, `deep`, `nights`, `dawns`, `moons`, `waters`,
+  `ports`, `sailed`, `still` (the hidden award: to stop her engine and sit for ten minutes, as on the lake this was; it
+  was first for having that lake's log, which nobody can have — the user, 2026-12-19). Additive fields:
+  the record is still `v: 1`, an older one reads as noughts. `awards`: id → when; `look`: what she wears, always put
+  through `AWARDS.look` (what is not open gives way to what she had).
+- **On her** (`RIG`, js/rig.js): paint is the kit's uniforms, run over in `DRY` s; the name is a canvas on a skin of the
+  hull's own shape (`BOW`, `STERN`), dark on a light hull; the ornaments are hidden meshes of her material, there from
+  the start; the string of lights adds its glows with her lamps.
+- **The yard** (`YARD`, js/yard.js; property `awards`): the medal over the atlas' button; tabs Paint, Extras, Awards.
+  While it is open the view goes to her side and nearer, and her into the middle of what the panel leaves (`view`,
+  `close`, `shift`; `CAM.make` eases to it: `setViewOffset` / the isometric frame moved). Awards are asked for after a
+  haul, a landing and every `EVERY` s (`check`), told one slip at a time, many at once by one.
+- **Her name is the user's own** (the user, 2026-12-19: no ready-made names): the property `shipname`, empty for FISHY.
+  In a browser it is typed at the top of the yard's paints (`SETTINGS.set`, js/settings.js: the drawer's setting, the
+  same one); Wallpaper Engine passes no keys, so there the yard says it is among the wallpaper's properties.
+- By hand: `LOG.d.awards.arctic = 1; YARD.toggle(true)`. Sheet: `-g yard`.
+
 ## A telephone (the user, 2026-12-19)
 - **Its instruments** (style.css, "SMALL": narrower than 760 px or lower than 480): a band along the top — the compass
   small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
@@ -404,7 +433,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → hud → bridge → atlas → card → camera → watch → main → properties → settings`.
+- Load order: `world → fish → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → hud → bridge → atlas → card → yard → camera → watch → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -413,6 +442,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/three.min.js` | vendored three.js r187 — never edit |
 | `js/world.js` | **pure**: `WORLD` — the sea as a function of a seed: noise (`hash`, `stream`, `noise`, `fbm`), the zones (`temp`, `zone`, `ZONES`), the ground (`base`, `ground(x, z, out)`, `depth`, `rise`, `clear`), the cells (`cell`, `make`, `finish`, `near`; islands, skerries, banks, buoys with `MARKS`, bergs, lights: `lightOn`), the floes (`floes`), names (`NAMES`, `name`) |
 | `js/fish.js` | **pure**: `FISH` — the kinds (`KINDS`), what lives where (`living`), shoals by place and time (`cell`, `near`), a haul's make-up (`haul`) |
+| `js/awards.js` | **pure**: `AWARDS` — the awards (`LIST`, `far`, `due`), paints and ornaments (`PAINT`, `EXTRAS`, `open`, `gifts`, `look`), a name as it is painted (`called`) |
 | `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `seeded`…), `CFG`, `QS`, the quality presets (`gpuName`, `weakGPU`, `CFG.low` / `samples` / `dpr`, `CFG.perf`), the day cycle (`DAY_KEYS`, `dayPalette`, `skyBodies`, `sceneHour`), `moonPhase`, the generated textures `TEX` (`noise`, `ripple`: tileable, from `seeded` streams — `tileNoise`, `dataTex`) |
 | `js/audio.js` | `AudioAnalyzer` — **a verbatim copy** of music-engine's `js/core/audio.js` (not formatted, in `.prettierignore`); `DemoSource`, `WebAudioSource` |
 | `js/mood.js` | `MOOD`: audio → `swell` / `gear` / `sparkle` / `energy` with non-zero idle floors, tagged beats; `WIND` |
@@ -432,10 +462,12 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/life.js` | `LIFE`: gulls, leaping fish, the shoals' patches given to the sea |
 | `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `setEngine` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
 | `js/port.js` | `PORT`: calling at a harbour (`phase`, `begin`, `order`, `ordered`, `holds`, `course`, `follow`, `crane`); `BOARD`: the tally |
+| `js/rig.js` | `RIG`: how she is dressed — paint (`dress`), her name (`names`, `write`), the ornaments (`build`, `toys`) |
 | `js/hud.js` | `LUME`: the dials after dark; `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
 | `js/bridge.js` | `BRIDGE`: the engine telegraph (`telegraph`, `click`, `ORDERS`) and the gauges (`gauge`, `needle`), the gear's work in words (`words`); `kilos` |
 | `js/atlas.js` | `STUDIO`: portraits of fish (`picture`, `show`, `tick`); `ATLAS`: the book (`sheet`, `leaf`) |
 | `js/card.js` | `CARD`: a haul's card |
+| `js/yard.js` | `YARD`: the panel of paints, ornaments and awards, the slips, what the camera does meanwhile |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
 | `js/watch.js` | `WATCH`: is there a picture — a black frame, a lost device, what is tried then, the report on the screen |
@@ -454,7 +486,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=118`.
+  WE's CEF caches aggressively. Current: `v=119`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -488,7 +520,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   middle of a dense line hid the code after it some ten times in the sibling projects; a test looks for it. A block
   comment before code on the same line is tied to that code by Prettier: put a note on the code before as `// …` at
   that line's end. `const` scratch vectors at module level; short comments that say *why*.
-- **Pure files** (js/world.js, js/fish.js; later the awards) use no THREE, DOM, `Date` or
+- **Pure files** (js/world.js, js/fish.js, js/awards.js) use no THREE, DOM, `Date` or
   `Math.random`: a seed is the same world everywhere and the rules can be tested without a screen. Generation draws
   from its own `seeded()` stream; a new thing drawn from a stream gets a stream of its own.
 - Sim time is `T` (advances only in `step(dt)`); real time is `RT()` (audio, beat gaps). `?simclock` makes `RT()` the
@@ -586,6 +618,9 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   - `tests/harbour.spec.js`: js/world.js run alone (a seed's harbours, deep water, clear ways, villages on dry ground),
     the skipper's whole call, the compass' anchor, orders before and during it, the full hold, the lee and a rebase, the
     lights, nothing piled up and no shader made.
+  - `tests/awards.spec.js`: js/awards.js run alone (rows, gifts, every award can be earned, a look of what is open), a
+    haul's marks in the log, the slip, the old lake, the yard clicked through and kept, nonsense, ornaments (budget, no
+    shader), the view to her side and back, the panel in three windows.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
     and on its side.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world
@@ -595,7 +630,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|quick"] --trace off` →
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
   bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
   its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in

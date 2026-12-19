@@ -53,6 +53,8 @@ const CFG = {
   instruments: true, // the engine telegraph and the gauges are
   card: true, // a haul's card is
   atlas: true, // the atlas' button is
+  awards: true, // the yard's button and the slips (js/yard.js)
+  shipName: '', // her name, if the user gives her one of their own
   bloom: true,
   scheme: [0.22, 0.35, 0.45],
   we: typeof window.wallpaperRegisterAudioListener === 'function',
