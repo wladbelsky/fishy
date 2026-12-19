@@ -1,144 +1,279 @@
 'use strict';
-/* Utils, runtime config, and the day cycle: palettes + where the sun/moon sits.
- * Everything here is pure — no THREE objects are built, no state is mutated per frame. */
-
-/* ---------------------------------------------------------------- utils */
-
-const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+/* ===== Shared utils, settings, the quality presets and the day cycle =====
+   three.js r187, WebGPURenderer (WebGL 2 as its fallback). **Colour management is on**: hex colours are sRGB, lit in
+   linear light, tone-mapped at the end of the render pipeline; light intensities are physical (no ×π).
+   1 unit = 1 m; +X east, +Y up, +Z south. */
+const V3 = THREE.Vector3;
+const DEG = Math.PI / 180,
+  TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
-const smoothstep = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
-const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const smoothstep = (e0, e1, x) => {
+  const t = clamp((x - e0) / (e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const rand = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const pick = arr => arr[(Math.random() * arr.length) | 0];
 const wrap01 = t => t - Math.floor(t);
-/* shortest-path interpolation on a 24 h clock */
-const lerpHour = (a, b, t) => { let d = b - a; if (d > 12) d -= 24; if (d < -12) d += 24; return wrap01((a + d * t) / 24) * 24; };
+function angleWrap(a) {
+  while (a > Math.PI) a -= TAU;
+  while (a < -Math.PI) a += TAU;
+  return a;
+}
+/* a small seeded stream (mulberry32) for what must be the same at every start: the world, the stars, a model's detail.
+   Generation never draws from Math.random. */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-/* Every image comes from the js/assets.js bundle (tools/gen_assets.py) as a data: URI.
- * Loading files instead breaks the wallpaper opened straight from disk: on file:// Chrome makes
- * each file its own origin, so the texture request is refused and WebGL would refuse the image
- * anyway. The bundle is cache-busted by its own ?v=N, so textures need no separate version. */
-const asset = path => {
-  const uri = typeof ASSETS !== 'undefined' && ASSETS[path];
-  if (!uri) console.warn('asset not bundled, run tools/gen_assets.py:', path);
-  return uri || path;
-};
-
-/* ---------------------------------------------------------------- config
- * Defaults mirror project.json. applyUserProperties() in main.js writes into this. */
-
+/* Settings. Defaults mirror project.json; applyUserProperties (js/main.js) writes into this, ?url parameters win. */
 const CFG = {
-  pixelHeight: 270,       // internal render height; width follows the aspect ratio
-  timeMode: 'real',       // real | fixed | cycle
+  cam: 'horizon', // 'horizon' (perspective, the sky in the frame) | 'iso' (orthographic, as the sibling wallpapers')
+  zoom: 100, // %
+  timeMode: 'real', // real | fixed | cycle
   fixedHour: 18,
   cycleMinutes: 20,
   audioSensitivity: 1,
   audioReactivity: 1,
-  bite: true,
-  biteFrequency: 5,
-  showCatchLog: true,
-  saveCatch: true,
-  fireflies: 1,
-  clouds: 1,
-  birds: true,
-  train: true,
-  reflections: true,
-  parallax: 1,
-  fpsLimit: 30,
+  quality: 'auto', // 'auto' | 'low' | 'high' — see the presets below
+  low: false,
+  samples: 4, // multisampling of the scene pass (the canvas itself has none)
+  dpr: 1.5, // the most the device's pixel ratio is taken as
+  bloom: true,
   scheme: [0.22, 0.35, 0.45],
+  we: typeof window.wallpaperRegisterAudioListener === 'function',
 };
 
-/* ---------------------------------------------------------------- day cycle
- * Key frames round the clock; everything between them is interpolated, so the scene
- * never switches state, it drifts. Hours must stay sorted and wrap 0..24.
- *
- *   sky*  sky gradient      sun   the light's own colour (sun or moon)
- *   amb   ambient fill      fog   atmospheric haze layers fade towards with distance
- *   water surface base      star  star visibility 0..1      fly  firefly visibility 0..1 */
-
-const DAY_KEYS = [
-  { h: 0.0,  skyTop: 0x060a1e, skyHor: 0x16203f, sun: 0xaebee0, amb: 0x1b2444, fog: 0x1a2240, water: 0x0b1130, star: 1.00, fly: 1.00 },
-  { h: 4.5,  skyTop: 0x0d1430, skyHor: 0x33304f, sun: 0x9fb0d8, amb: 0x252c4e, fog: 0x2b3050, water: 0x121a38, star: 0.65, fly: 0.70 },
-  { h: 6.0,  skyTop: 0x2a3566, skyHor: 0xe08a62, sun: 0xffb27a, amb: 0x4a4668, fog: 0x6a5873, water: 0x2d3356, star: 0.15, fly: 0.20 },
-  { h: 7.5,  skyTop: 0x5a86c4, skyHor: 0xf2c09a, sun: 0xffd9a8, amb: 0x7d87a6, fog: 0xa9b0c4, water: 0x4a6b9c, star: 0.00, fly: 0.00 },
-  { h: 10.0, skyTop: 0x4e8ad6, skyHor: 0xbcdcf0, sun: 0xfff2d0, amb: 0x9fb2c8, fog: 0xc2d4e4, water: 0x3f6fa8, star: 0.00, fly: 0.00 },
-  { h: 13.0, skyTop: 0x4a90e2, skyHor: 0xcfe6f5, sun: 0xffffee, amb: 0xaec0d4, fog: 0xcfe0ee, water: 0x3a74b4, star: 0.00, fly: 0.00 },
-  { h: 16.5, skyTop: 0x5a92d2, skyHor: 0xe8d8bc, sun: 0xffe9bc, amb: 0xa8aec0, fog: 0xc8c4c8, water: 0x45709e, star: 0.00, fly: 0.00 },
-  { h: 19.0, skyTop: 0x44497e, skyHor: 0xef8f63, sun: 0xff9e62, amb: 0x6a5a74, fog: 0x8c6e78, water: 0x3a3f70, star: 0.05, fly: 0.25 },
-  { h: 20.5, skyTop: 0x20244c, skyHor: 0x8a5a76, sun: 0xd88a86, amb: 0x3c3a5e, fog: 0x4a3f60, water: 0x1c2244, star: 0.45, fly: 0.75 },
-  { h: 22.0, skyTop: 0x0a0f26, skyHor: 0x1d2748, sun: 0xaebee0, amb: 0x202848, fog: 0x1e2644, water: 0x0d1332, star: 0.95, fly: 1.00 },
-];
-
-const _COL_KEYS = ['skyTop', 'skyHor', 'sun', 'amb', 'fog', 'water'];
-const _NUM_KEYS = ['star', 'fly'];
-
-/* Mixes two key frames into `out` (an object of THREE.Color + numbers), allocation-free. */
-function _mixKeys(a, b, t, out) {
-  for (const k of _COL_KEYS) out[k].setHex(a[k]).lerp(_tmpCol.setHex(b[k]), t);
-  for (const k of _NUM_KEYS) out[k] = lerp(a[k], b[k], t);
-  return out;
+/* ===== Quality (Pit Wall's scheme, by way of Earth Fleet) =====
+   low: no multisampling (in Pit Wall it was more than half of every frame), fewer pixels, 30 frames a second.
+   auto: the graphics card's name, where the browser tells it, decides first (Intel UHD / HD / Iris, AMD's built-in
+   Radeon Graphics / Vega, a telephone's, drawing without a card: low); a card it does not know starts on high and is
+   measured a minute in (AUTOQ, js/main.js) — too slow, and it gets low from then on, kept by the card's name in
+   fishy.autoq. ?q=low|high|auto; the WE property `quality`, kept in fishy.quality (WE gives its properties once, and a
+   change of preset loads the page again). */
+const QS = new URLSearchParams(location.search);
+if (QS.has('q')) CFG.quality = QS.get('q');
+else
+  try {
+    CFG.quality = localStorage.getItem('fishy.quality') || 'auto';
+  } catch (e) {
+    /* no storage: auto */
+  }
+/* the card's name, asked as the renderer asks (high-performance: a PC with a card and Intel graphics is judged by the
+   card); the probe context is let go at once */
+function gpuName() {
+  try {
+    const g = document.createElement('canvas').getContext('webgl', { powerPreference: 'high-performance' }),
+      e = g && g.getExtension('WEBGL_debug_renderer_info'),
+      n = e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : g ? String(g.getParameter(g.RENDERER)) : '';
+    const lose = g && g.getExtension('WEBGL_lose_context');
+    if (lose) lose.loseContext();
+    return n;
+  } catch (q) {
+    return '';
+  }
+}
+function weakGPU(n) {
+  return (
+    (/Intel/i.test(n) && /(UHD|HD Graphics|Iris)/i.test(n) && !/Arc/i.test(n)) ||
+    (/AMD|ATI/i.test(n) &&
+      /Radeon/i.test(n) &&
+      /(Radeon\(TM\) (R\d |Vega \d+ )?Graphics|Vega \d+|\b\d{3}M\b)/i.test(n) &&
+      !/\bRX\b|\bPro\b/i.test(n)) ||
+    /Mali|Adreno|PowerVR/i.test(n) ||
+    (!navigator.webdriver && /SwiftShader|llvmpipe|softpipe|Basic Render/i.test(n))
+  );
+}
+CFG.gpu = CFG.quality === 'auto' ? gpuName() : '';
+CFG.autoq = (() => {
+  try {
+    const a = JSON.parse(localStorage.getItem('fishy.autoq') || 'null');
+    // low is tried afresh after three days: it may have been a busy PC's verdict, not the card's (AUTOQ, js/main.js)
+    const old = a && a.q === 'low' && Date.now() - a.at > 3 * 864e5;
+    return a && a.gpu === CFG.gpu && !old ? a : null;
+  } catch (e) {
+    return null;
+  }
+})();
+CFG.phone =
+  typeof matchMedia === 'function' &&
+  matchMedia('(pointer: coarse)').matches &&
+  Math.min(screen.width, screen.height) < 900;
+CFG.low =
+  CFG.quality === 'low' ||
+  (CFG.quality === 'auto' && (CFG.autoq ? CFG.autoq.q === 'low' : CFG.phone || weakGPU(CFG.gpu)));
+// a telephone's screen is dense: at 1.25 it would be drawn at a third of its pixels; RES takes it down where it cannot keep up
+if (CFG.low) Object.assign(CFG, { samples: 0, dpr: CFG.phone ? 2 : 1.25 });
+if (QS.has('aa')) CFG.samples = +QS.get('aa') || 0;
+// one thing off for a measurement (perfFlags, js/main.js: Wallpaper Engine passes no address)
+CFG.perf = {};
+try {
+  const f = (CFG.perf = JSON.parse(localStorage.getItem('fishy.perf') || '{}') || {});
+  if (f.bloom === false) CFG.bloom = false;
+} catch (e) {
+  /* no storage */
 }
 
-let _tmpCol = null;
-
+/* ===== The day cycle =====
+   Key frames round the clock; everything between them is interpolated, so the scene never switches state, it drifts.
+   Hours must stay sorted and wrap 0..24. Colours are sRGB hex, mixed in linear light.
+     skyTop / skyHor  the sky's gradient      sun   the light's own colour (the sun's or the moon's)
+     amb   the ambient fill                   fog   what the distance fades towards
+     water the sea's base colour              star  how visible the stars are, 0..1 */
+const DAY_KEYS = [
+  {
+    h: 0.0,
+    skyTop: 0x060a1e,
+    skyHor: 0x16203f,
+    sun: 0xaebee0,
+    amb: 0x1b2444,
+    fog: 0x1a2240,
+    water: 0x0b1130,
+    star: 1.0,
+  },
+  {
+    h: 4.5,
+    skyTop: 0x0d1430,
+    skyHor: 0x33304f,
+    sun: 0x9fb0d8,
+    amb: 0x252c4e,
+    fog: 0x2b3050,
+    water: 0x121a38,
+    star: 0.65,
+  },
+  {
+    h: 6.0,
+    skyTop: 0x2a3566,
+    skyHor: 0xe08a62,
+    sun: 0xffb27a,
+    amb: 0x4a4668,
+    fog: 0x6a5873,
+    water: 0x2d3356,
+    star: 0.15,
+  },
+  { h: 7.5, skyTop: 0x5a86c4, skyHor: 0xf2c09a, sun: 0xffd9a8, amb: 0x7d87a6, fog: 0xa9b0c4, water: 0x4a6b9c, star: 0 },
+  {
+    h: 10.0,
+    skyTop: 0x4e8ad6,
+    skyHor: 0xbcdcf0,
+    sun: 0xfff2d0,
+    amb: 0x9fb2c8,
+    fog: 0xc2d4e4,
+    water: 0x3f6fa8,
+    star: 0,
+  },
+  {
+    h: 13.0,
+    skyTop: 0x4a90e2,
+    skyHor: 0xcfe6f5,
+    sun: 0xffffee,
+    amb: 0xaec0d4,
+    fog: 0xcfe0ee,
+    water: 0x3a74b4,
+    star: 0,
+  },
+  {
+    h: 16.5,
+    skyTop: 0x5a92d2,
+    skyHor: 0xe8d8bc,
+    sun: 0xffe9bc,
+    amb: 0xa8aec0,
+    fog: 0xc8c4c8,
+    water: 0x45709e,
+    star: 0,
+  },
+  {
+    h: 19.0,
+    skyTop: 0x44497e,
+    skyHor: 0xef8f63,
+    sun: 0xff9e62,
+    amb: 0x6a5a74,
+    fog: 0x8c6e78,
+    water: 0x3a3f70,
+    star: 0.05,
+  },
+  {
+    h: 20.5,
+    skyTop: 0x20244c,
+    skyHor: 0x8a5a76,
+    sun: 0xd88a86,
+    amb: 0x3c3a5e,
+    fog: 0x4a3f60,
+    water: 0x1c2244,
+    star: 0.45,
+  },
+  {
+    h: 22.0,
+    skyTop: 0x0a0f26,
+    skyHor: 0x1d2748,
+    sun: 0xaebee0,
+    amb: 0x202848,
+    fog: 0x1e2644,
+    water: 0x0d1332,
+    star: 0.95,
+  },
+];
+const PAL_COLS = ['skyTop', 'skyHor', 'sun', 'amb', 'fog', 'water'];
+const _palTmp = new THREE.Color();
 function makePalette() {
-  if (!_tmpCol) _tmpCol = new THREE.Color();
-  const p = { star: 0, fly: 0 };
-  for (const k of _COL_KEYS) p[k] = new THREE.Color();
+  const p = { star: 0 };
+  for (const k of PAL_COLS) p[k] = new THREE.Color();
   return p;
 }
-
-/* hour in [0,24) -> palette. Writes into `out` so the main loop allocates nothing. */
+/* hour in [0, 24) → palette, written into `out` so the main loop allocates nothing */
 function dayPalette(hour, out) {
   hour = wrap01(hour / 24) * 24;
   let i = DAY_KEYS.length - 1;
   for (let k = 0; k < DAY_KEYS.length; k++) if (DAY_KEYS[k].h <= hour) i = k;
-  const a = DAY_KEYS[i], b = DAY_KEYS[(i + 1) % DAY_KEYS.length];
-  let span = b.h - a.h; if (span <= 0) span += 24;
-  let into = hour - a.h; if (into < 0) into += 24;
-  return _mixKeys(a, b, span > 0 ? clamp(into / span, 0, 1) : 0, out);
+  const a = DAY_KEYS[i],
+    b = DAY_KEYS[(i + 1) % DAY_KEYS.length];
+  let span = b.h - a.h;
+  if (span <= 0) span += 24;
+  let into = hour - a.h;
+  if (into < 0) into += 24;
+  const t = span > 0 ? clamp(into / span, 0, 1) : 0;
+  for (const k of PAL_COLS) out[k].setHex(a[k]).lerp(_palTmp.setHex(b[k]), t);
+  out.star = lerp(a.star, b.star, t);
+  return out;
 }
 
-/* Where the light sits.
- *
- * Sun and moon each ride their own arc and are tracked independently, because around dawn and
- * dusk *both* are in the sky and neither is simply "the other one". An arc is parameterised so
- * that `up` = sin(angle): +1 at the zenith, 0 at the horizon, negative once it has set — so a
- * body is simply hidden while `up < 0`, and `up` doubles as the light's strength.
- *
- * `x` = -cos(angle): -1 where it rises (east, screen left) through +1 where it sets (screen right).
- *
- * A long summer day, 05:30 -> 20:00, chosen to match DAY_KEYS: 6:00 still reads as sunrise and
- * 19:00 as sunset, which a 6->18 arc got wrong (it had the sun already down at 19:00). */
-const SUNRISE = 5.5, SUNSET = 20.0;
-
-/* One body's elevation over the whole 24 h: a positive hump of length `len` while it is up,
- * then a negative one of length 24-len while it is under the world. Continuous at both crossings.
- * Feeding the whole day into one hump (the first attempt) lapped the short moon arc 2.5x and had
- * it rising and setting several times a night. */
-function _arc(hour, rise, len) {
-  const e = wrap01((hour - rise) / 24) * 24;          // hours since it rose
-  const up = e <= len;
-  const a = Math.PI * (up ? e / len : (e - len) / (24 - len));
+/* Where the light sits. The sun and the moon each ride their own arc and are tracked apart, because around dawn and
+   dusk both are in the sky. An arc is parameterised so that `up` = sin(angle): +1 at the zenith, 0 at the horizon,
+   negative once it has set — a body is hidden while `up` < 0, and `up` doubles as the light's strength.
+   `x` = −cos(angle): −1 where it rises through +1 where it sets.
+   A long summer day, 05:30 → 20:00, chosen to match DAY_KEYS: 6:00 still reads as sunrise and 19:00 as sunset. */
+const SUNRISE = 5.5,
+  SUNSET = 20.0;
+/* one body's elevation over the whole 24 h: a positive hump of `len` hours while it is up, then a negative one of
+   24 − len while it is under the world; continuous at both crossings */
+function skyArc(hour, rise, len) {
+  const e = wrap01((hour - rise) / 24) * 24,
+    up = e <= len,
+    a = Math.PI * (up ? e / len : (e - len) / (24 - len));
   return up ? { up: Math.sin(a), x: -Math.cos(a) } : { up: -Math.sin(a), x: Math.cos(a) };
 }
-
 function skyBodies(hour) {
-  const dayLen = SUNSET - SUNRISE;
-  const sun = _arc(hour, SUNRISE, dayLen);
-  const moon = _arc(hour, SUNSET, 24 - dayLen);
+  const dayLen = SUNSET - SUNRISE,
+    sun = skyArc(hour, SUNRISE, dayLen),
+    moon = skyArc(hour, SUNSET, 24 - dayLen);
   // a body fades out as it touches the horizon instead of popping
   sun.vis = smoothstep(-0.06, 0.03, sun.up);
-  moon.vis = smoothstep(-0.04, 0.04, moon.up) * (1 - smoothstep(0.02, 0.30, sun.up));
-  // darkness follows the sun's elevation, not the clock — one source of truth for light
-  const night = 1 - smoothstep(-0.10, 0.22, sun.up);
+  moon.vis = smoothstep(-0.04, 0.04, moon.up) * (1 - smoothstep(0.02, 0.3, sun.up));
+  // darkness follows the sun's elevation, not the clock: one source of truth for the light
+  const night = 1 - smoothstep(-0.1, 0.22, sun.up);
   return { sun, moon, night, day: sun.up > 0 };
 }
-
-/* The hour the scene should show, from CFG + wall clock. `rt` is seconds since start. */
-function sceneHour(rt) {
+/* the hour the scene shows, from CFG and the wall clock; `t` is the sim's seconds (the cycle stops with a pause) */
+function sceneHour(t) {
   if (CFG.timeMode === 'fixed') return clamp(CFG.fixedHour, 0, 24) % 24;
-  if (CFG.timeMode === 'cycle') return wrap01(rt / (Math.max(1, CFG.cycleMinutes) * 60)) * 24;
+  if (CFG.timeMode === 'cycle') return wrap01(t / (Math.max(1, CFG.cycleMinutes) * 60)) * 24;
   const d = new Date();
   return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 }

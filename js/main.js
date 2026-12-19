@@ -1,238 +1,667 @@
 'use strict';
-/* Scene init, the WE property listener, and the main loop.
- * Sim time is T (advances only in step); real time is RT(). */
-
-let T = 0, paused = false, _raf = 0, _last = 0, _due = 0;
-const RT = () => performance.now() / 1000;
+/* ===== Renderer, the scene, the render pipeline, the main loop, Wallpaper Engine properties =====
+   The machinery round the frame is Pit Wall's, by way of Earth Fleet: the canvas has no multisampling and no depth
+   (the scene pass multisamples itself, CFG.samples), colour management with the tone mapping at the end, the frame
+   limit (VSYNC), the resolution that follows the frame rate on the low preset (RES), the quality measured on an unknown
+   card (AUTOQ), every shader made under the splash and a few frames waited for (warm, settle), perfReport.
+   Sim time is T (advances only in step); real time is RT(). */
+let renderer,
+  scene,
+  sunLight,
+  hemi,
+  probe = null;
+let T = 0,
+  paused = false,
+  fpsLimit = CFG.low ? 30 : 60,
+  lastMs = 0,
+  ready = false,
+  shadersReady = false;
+/* ?simclock: real time is the sim's (the tests: the audio analyzer and everything timed by RT() go by the steps) */
+const SIMCLOCK = QS.has('simclock');
+const RT = () => (SIMCLOCK ? T : performance.now() / 1000);
+if (QS.has('fps')) fpsLimit = parseFloat(QS.get('fps')) || 0; // 0: no limit (to measure)
+const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
 
 const PAL = makePalette();
 let SKYB = skyBodies(12);
-const CAM = { x: 0, y: 0 };
-
-/* The cursor, -1..1 across the window, eased. WE forwards mouse movement to wallpapers; when the
- * cursor leaves (or never arrives — a wallpaper under other windows) it settles back to centre. */
-const MOUSE = { x: 0, y: 0, tx: 0, ty: 0 };
-addEventListener('mousemove', e => {
-  const de = document.documentElement;
-  MOUSE.tx = clamp(e.clientX / de.clientWidth * 2 - 1, -1, 1);
-  MOUSE.ty = clamp(e.clientY / de.clientHeight * 2 - 1, -1, 1);
-});
-document.addEventListener('mouseleave', () => { MOUSE.tx = MOUSE.ty = 0; });
 const AUD = new AudioAnalyzer();
 let AUDIO_SRC = null;
-
-/* WE hands us 128 floats ~30x a second. Registered at the end of <body>, per the WE docs. */
+/* WE hands over 128 floats ~30 times a second; registered at the end of <body>, as its docs ask */
 window.onAudio = arr => AUD.push(arr, RT());
 
-/* ---------------------------------------------------------------- properties */
-
-/* WE sends only the keys that changed, so every read is guarded. */
-function applyUserProperties(p) {
-  if (!p) return;
-  const num = (k, f = 1) => p[k] !== undefined ? (p[k].value !== undefined ? p[k].value : p[k]) * f : undefined;
-  const set = (cfgKey, key, f = 1) => { const v = num(key, f); if (v !== undefined) CFG[cfgKey] = v; };
-
-  set('fixedHour', 'fixedhour');
-  set('cycleMinutes', 'cycleminutes');
-  set('audioSensitivity', 'audiosensitivity', 0.01);
-  set('audioReactivity', 'audioreactivity', 0.01);
-  set('biteFrequency', 'bitefrequency');
-  set('fireflies', 'fireflies', 0.01);
-  set('clouds', 'clouds', 0.01);
-  set('parallax', 'parallax', 0.01);
-  set('fpsLimit', 'fpslimit');
-
-  const str = k => p[k] !== undefined ? String(p[k].value !== undefined ? p[k].value : p[k]) : undefined;
-  const bool = k => p[k] !== undefined ? !!(p[k].value !== undefined ? p[k].value : p[k]) : undefined;
-  const tm = str('timemode'); if (tm !== undefined) CFG.timeMode = tm;
-  const ph = str('pixelheight'); if (ph !== undefined) CFG.pixelHeight = parseInt(ph, 10) || 270;
-  for (const [c, k] of [['bite', 'bite'], ['showCatchLog', 'showcatchlog'], ['saveCatch', 'savecatch'],
-                        ['birds', 'birds'], ['train', 'train'], ['reflections', 'reflections']]) {
-    const v = bool(k); if (v !== undefined) CFG[c] = v;
-  }
-  const sc = str('schemecolor');
-  if (sc !== undefined) CFG.scheme = sc.split(' ').map(Number);
-  relayout();
-}
-
-/* Everything sized in render-target pixels has to be laid out again whenever the target changes —
- * a window resize *or* a pixel-size change. Resizing only the target (as this once did) left every
- * layer at its old size inside a bigger target: the scene shrank and slid apart. One function, so
- * no caller can do half of it. */
-function relayout() {
-  if (!RENDER.renderer) return;           // properties can arrive before init
-  RENDER.resize();
-  LAYERS.layout();
-  FISHER.layout();
-  if (CLOUDS.items.length) CLOUDS.layout();
-  VILLAGE.layout();
-  TRAIN.layout();
-}
-
-window.wallpaperPropertyListener = {
-  applyUserProperties,
-  setPaused: v => { paused = !!v; if (paused) CATCH.save(true); },
-};
-
-// the only moments a wallpaper reliably gets to persist anything
-addEventListener('pagehide', () => CATCH.save(true));
-addEventListener('visibilitychange', () => { if (document.hidden) CATCH.save(true); });
-
-/* ---------------------------------------------------------------- init */
-
-function init() {
-  const canvas = document.getElementById('c');
-  RENDER.init(canvas);
-  SKY.init(RENDER.bgScene);
-  WATER.init(RENDER.fgScene, RENDER.rtBG.texture);
-  FX.init(RENDER.fgScene);
-
-  addEventListener('resize', relayout);
-  addEventListener('orientationchange', () => setTimeout(relayout, 250));
-
-  // the splash covers both loaders; the scene is built only once *both* have finished, or the
-  // sprites silently miss their build and never appear
-  let waiting = 4;
-  const ready = () => {
-    if (--waiting) return;
-    LAYERS.build(RENDER.bgScene, RENDER.nearScene);
-    CLOUDS.build(RENDER.cloudScene);
-    BIRDS.build(RENDER.bgScene);
-    VILLAGE.build(RENDER.bgScene);
-    TRAIN.build(RENDER.bgScene, RENDER.trainScene);
-    FISHER.build(RENDER.boatScene);
-    UI.init();
-    step(0);
-    RENDER.draw();
-    splash(1);
-    startLoop();
-    window.__ready = true;     // tools/snap.py and the harness wait on this, not on a timer
-  };
-  FISHER.load(ready);
-  TRAIN.load(ready);
-  CATCH.load(ready);
-  LAYERS.load(p => splash(p * 0.85), ready);
-
-  if (!window.wallpaperRegisterAudioListener) {
-    // no WE: feed the analyzer a synthetic track so the preview is not silent
-    AUDIO_SRC = new DemoSource(arr => window.onAudio(arr));
-  }
-}
-
-let _splashGone = false;
-function splash(p) {
-  const bar = document.getElementById('splashbar');
-  if (bar) bar.style.width = Math.round(clamp(p, 0, 1) * 100) + '%';
-  if (p >= 1 && !_splashGone) {
-    _splashGone = true;
-    const el = document.getElementById('splash');
-    if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 600); }
-  }
-}
-
-/* ---------------------------------------------------------------- loop */
-
-/* Discrete peaks break the surface. Bass lands out on the open water, mid lands near the float
- * (so the rod and the splash read as the same event); highs drive sparkle, not splashes. */
-function answerBeats() {
-  for (const b of WORLD.takeBeats()) {
-    CATCH.onBeat(b.strength);
-    if (b.band === 'high' || b.strength < 0.15) continue;
-    if (b.band === 'mid' && FISHER.floatPos) {
-      const x = FISHER.floatPos.x + rand(-6, 6), y = FISHER.floatPos.y - 2;
-      WATER.splash(x, y, b.strength * 0.8);
-      FX.splash(x, y, b.strength * 0.5);
-    } else {
-      const W = RENDER.W, H = RENDER.H, horizonY = (HORIZON_UV - 0.5) * H;
-      const x = rand(-W * 0.45, W * 0.45), y = rand(-H * 0.46, horizonY - 6);
-      WATER.splash(x, y, b.strength);
-      FX.splash(x, y, b.strength * 0.7);
-    }
-  }
-}
-
-/* The bite's own splashes: the strike, and the fish coming out of the water. */
-let _lastCatchState = 'idle';
-function catchSplashes() {
-  const st = CATCH.state;
-  if (st !== _lastCatchState && FISHER.floatPos) {
-    const { x, y } = FISHER.floatPos;
-    if (st === 'hooked') { WATER.splash(x, y, 0.7); FX.splash(x, y, 0.6); }
-    if (st === 'show') { WATER.splash(x, y, 1.0); FX.splash(x, y, 1.0); }
-  }
-  _lastCatchState = st;
-}
-
-function step(dt) {
-  T += dt;
-  AUD.gain = clamp(CFG.audioSensitivity, 0.2, 3);
-  AUD.tick(RT());
-  WORLD.update(dt, AUD);
-  WIND.update(dt);
-  const hour = sceneHour(RT());
-  dayPalette(hour, PAL);
-  SKYB = skyBodies(hour);
-  SKY.update(PAL, SKYB, RENDER.W / RENDER.H);
-  // the camera follows the cursor with a little lag, plus a slow drift underneath so the layers are
-  // never quite still. Offsets are in px at depth 1 (the nearest layer); each layer scales them by its
-  // depth, so the far shore barely moves and the reeds in front move most. The drift alone was all
-  // there used to be — ~9 px over 90 s, under a pixel on the far shore — and read as no parallax.
-  const ease = 1 - Math.exp(-dt * 3);
-  MOUSE.x += (MOUSE.tx - MOUSE.x) * ease; MOUSE.y += (MOUSE.ty - MOUSE.y) * ease;
-  // 16 px moved the near layers ~5 % of the frame edge to edge — too much for a background
-  CAM.x = (Math.sin(T * 0.07) * 4 + MOUSE.x * 10) * CFG.parallax;
-  CAM.y = (Math.sin(T * 0.045 + 1.3) * 1.5 - MOUSE.y * 4) * CFG.parallax;
-  LAYERS.update(CAM.x, CAM.y, PAL, T);
-  // the far shore, village and train move in whole pixels; pass C slides their band by the rest
-  const fx = -CAM.x * VILLAGE.depth, fy = -CAM.y * VILLAGE.depth * 0.4;
-  RENDER.bgShift.x = fx - Math.round(fx); RENDER.bgShift.y = fy - Math.round(fy);
-  CLOUDS.update(dt, PAL, SKYB);
-  BIRDS.update(dt, PAL, SKYB);
-  VILLAGE.update(dt, PAL, clamp(SKYB.night, 0, 1), hour);
-  TRAIN.update(dt, PAL, clamp(SKYB.night, 0, 1));
-  WATER.update(T, dt, PAL, SKYB, WORLD.swell * (0.88 + 0.3 * WIND.k));   // wind roughens the lake a little
-  FISHER.update(T, PAL, WORLD.swell, WORLD.rodLife, clamp(SKYB.night, 0, 1));
-  FX.update(dt, PAL, SKYB, clamp(SKYB.night, 0, 1));
-  CATCH.update(dt, clamp(SKYB.night, 0, 1));
-  catchSplashes();
-  answerBeats();
-  RENDER.setGrade(PAL, clamp(SKYB.night, 0, 1));
-}
-
-/* One rAF chain only — stacking loops was a real bug in music-engine. */
-function startLoop() {
-  if (_raf) return;
-  _last = RT(); _due = 0;
-  _raf = requestAnimationFrame(frame);
-}
-
-function frame() {
-  _raf = requestAnimationFrame(frame);
-  const now = RT();
-  let dt = now - _last; _last = now;
-  if (dt > 0.25) dt = 0.25;              // a WE pause or a sleeping monitor must not integrate at once
-
-  _due -= dt;
-  if (_due > 0) return;
-  _due += 1 / Math.max(10, CFG.fpsLimit);
-
-  if (!paused) {
-    for (let left = dt; left > 0; left -= 0.05) step(Math.min(0.05, left));
-  }
-  RENDER.draw();
-}
-
-/* URL params mirror the WE properties, for browser testing: ?hour=22&pixelheight=180 */
-(function fromUrl() {
-  const q = new URLSearchParams(location.search);
-  if (!q.toString()) return;
+/* ---- URL parameters: every property by its key (?camera=iso&bloom=0), and ?hour=22 for a fixed hour, ?cam= for
+   short. What the address names wins over the properties and the browser's settings. ---- */
+const URLP = (() => {
   const p = {};
-  for (const [k, v] of q) p[k.toLowerCase()] = { value: isNaN(+v) ? v : +v };
-  if (p.hour) { p.timemode = { value: 'fixed' }; p.fixedhour = p.hour; }
-  window.__urlProps = p;
+  for (const [k, v] of QS) p[k.toLowerCase()] = { value: v === '' || isNaN(+v) ? v : +v };
+  if (p.hour) {
+    p.timemode = { value: 'fixed' };
+    p.fixedhour = p.hour;
+  }
+  if (p.cam) p.camera = p.cam;
+  return p;
 })();
 
-addEventListener('DOMContentLoaded', () => {
-  if (window.__urlProps) applyUserProperties(window.__urlProps);
-  init();
-});
+/* ---- Wallpaper Engine properties. `src`: undefined — Wallpaper Engine's own call; 'web' — the browser's settings
+   (js/settings.js); 'cache' — what Wallpaper Engine gave before the page was loaded again (WECACHE); 'url'. WE sends
+   only the keys that changed, so every read is guarded. ---- */
+function applyUserProperties(p, src) {
+  if (!p) return;
+  if (src === undefined) {
+    CFG.we = true;
+    WECACHE.keep('fishy.we', p, ['quality']);
+  }
+  const val = k =>
+    p[k] === undefined || p[k] === null || (src !== 'url' && URLP[k] !== undefined)
+      ? undefined
+      : p[k].value !== undefined
+        ? p[k].value
+        : p[k];
+  const num = (cfg, k, f = 1) => {
+    const v = val(k);
+    if (v !== undefined && Number.isFinite(+v)) CFG[cfg] = +v * f;
+  };
+  const bool = (cfg, k) => {
+    const v = val(k);
+    if (v !== undefined) CFG[cfg] = v === true || v === 1 || v === '1' || v === 'true';
+  };
+  const str = (cfg, k, ok) => {
+    const v = val(k);
+    if (v !== undefined && (!ok || ok.includes(String(v)))) CFG[cfg] = String(v);
+  };
+  str('cam', 'camera', ['horizon', 'iso']);
+  num('zoom', 'zoom');
+  CFG.zoom = clamp(CFG.zoom, 40, 300);
+  str('timeMode', 'timemode', ['real', 'fixed', 'cycle']);
+  num('fixedHour', 'fixedhour');
+  num('cycleMinutes', 'cycleminutes');
+  num('audioSensitivity', 'audiosensitivity', 0.01);
+  num('audioReactivity', 'audioreactivity', 0.01);
+  bool('bloom', 'bloom');
+  if (CFG.perf.bloom === false) CFG.bloom = false;
+  const sc = val('schemecolor');
+  if (sc !== undefined) CFG.scheme = String(sc).split(' ').map(Number);
+  const q = val('quality');
+  if (q !== undefined && src !== 'url') {
+    // the presets set the passes' samples and the pixel ratio: a change starts the page again (kept, since WE gives
+    // its properties once)
+    const want = ['auto', 'low', 'high'].includes(q) ? q : 'auto';
+    let was = null;
+    try {
+      was = localStorage.getItem('fishy.quality');
+      localStorage.setItem('fishy.quality', want);
+    } catch (e) {
+      /* no storage: the quality stays as it is */
+    }
+    if (!QS.has('q') && want !== (was || 'auto') && want !== CFG.quality) {
+      location.reload();
+      return;
+    }
+  }
+  applySettings();
+}
+window.wallpaperPropertyListener = {
+  applyUserProperties,
+  applyGeneralProperties(p, cached) {
+    if (!cached) WECACHE.keep('fishy.weg', p);
+    if (p && p.fps !== undefined) fpsLimit = p.fps;
+  },
+  setPaused(v) {
+    paused = !!v;
+  },
+};
+function applySettings() {
+  if (!ready) return;
+  CAM.setMode(CFG.cam);
+  updatePipeline();
+  resize();
+}
+/* Wallpaper Engine gives its properties once, when the wallpaper starts: a page loaded again (a change of quality, F5 in
+   its devtools) gets none. So the last ones it gave are kept and given again as the page starts; what it sends later
+   wins. Only Wallpaper Engine's own calls are written, so a browser never has them; under automation only with
+   ?wecache. (Pit Wall's: there the taskbar's room and the frame limit were lost after a reload.) */
+const WECACHE = {
+  keep(key, p, skip = []) {
+    if (!p) return;
+    try {
+      const o = JSON.parse(localStorage.getItem(key) || '{}') || {};
+      for (const k of Object.keys(p)) if (p[k] !== undefined && p[k] !== null && !skip.includes(k)) o[k] = p[k];
+      localStorage.setItem(key, JSON.stringify(o));
+    } catch (e) {
+      /* no storage: lost on a reload, as before */
+    }
+  },
+  get(key) {
+    try {
+      return JSON.parse(localStorage.getItem(key) || 'null');
+    } catch (e) {
+      return null;
+    }
+  },
+  apply() {
+    if (navigator.webdriver && !QS.has('wecache')) return;
+    const u = this.get('fishy.we'),
+      g = this.get('fishy.weg');
+    if (u) applyUserProperties(u, 'cache');
+    if (g) window.wallpaperPropertyListener.applyGeneralProperties(g, true);
+  },
+};
+
+/* ---- init: the scene is built at once (everything is procedural: nothing is loaded), then the renderer, then the
+   shaders; the loop starts when they are all made ---- */
+function init() {
+  WECACHE.apply();
+  applyUserProperties(URLP, 'url');
+  const canvas = document.getElementById('c');
+  // the scene is drawn in a pass of its own (PIPE.scene), multisampled there: the canvas only takes the finished picture
+  renderer = new THREE.WebGPURenderer({
+    canvas,
+    antialias: false,
+    depth: false,
+    powerPreference: 'high-performance',
+    forceWebGL: QS.get('gl') === 'webgl2',
+    trackTimestamp: GPU.timing,
+  });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.dpr));
+  RES.init();
+  /* Neutral: colours under ~0.8 come out as they were written (the palettes are authored for the screen), bright ones
+     roll off; ?tm=aces|agx to compare, ?exp= the exposure */
+  renderer.toneMapping = {
+    agx: THREE.AgXToneMapping,
+    aces: THREE.ACESFilmicToneMapping,
+    neutral: THREE.NeutralToneMapping,
+  }[QS.get('tm') || 'neutral'];
+  renderer.toneMappingExposure = parseFloat(QS.get('exp') || '1');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color();
+  scene.fog = new THREE.Fog(0x000000, 1, 2);
+  sunLight = new THREE.DirectionalLight(0xffffff, 1);
+  scene.add(sunLight, sunLight.target);
+  hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 1);
+  scene.add(hemi);
+  CAM.init();
+  SKY.init(scene);
+  WATER.init(scene);
+  probe = buildProbe();
+  scene.add(probe);
+  initPipeline();
+  updatePipeline();
+  ready = true;
+  addEventListener('resize', resize);
+  addEventListener('orientationchange', () => setTimeout(resize, 250));
+  resize();
+  step(0);
+  if (!CFG.we && (!navigator.webdriver || QS.has('demo'))) {
+    // no WE: a synthetic track feeds the analyzer, so the preview is not silent (the settings swap it for a file or the microphone)
+    AUDIO_SRC = new DemoSource(arr => window.onAudio(arr));
+  }
+  renderer
+    .init()
+    .then(() => {
+      GPU.webgpu = !!renderer.backend.isWebGPUBackend;
+      return warm();
+    })
+    .then(settle)
+    .then(
+      () => {
+        shadersReady = true;
+        renderer.setAnimationLoop(frame);
+      },
+      e => {
+        console.error('renderer could not start', e);
+        const s = document.querySelector('#splash .s');
+        if (s) s.textContent = 'NO WEBGPU / WEBGL 2 — CANNOT RENDER';
+      }
+    );
+}
+function resize() {
+  if (!ready) return;
+  // the canvas is sized by CSS; its buffer by the document's box (innerWidth bit a sibling on a telephone's rotation)
+  const de = document.documentElement,
+    w = de.clientWidth || innerWidth,
+    h = de.clientHeight || innerHeight;
+  if (!(w > 0 && h > 0)) return; // a window of no size: the last good one is kept
+  renderer.setSize(w, h, false);
+  CAM.resize();
+}
+/* Every shader before the splash goes (Pit Wall's): what is hidden is shown while it compiles, an instanced mesh with
+   none drawn shows one, frustum culling is off (the compile skips what the first view does not see) — and all of it
+   put back only once the compile is done. Then one whole frame is drawn: the bloom and the output are only made by
+   drawing. **Anything that appears later must exist, hidden, at this point**: a shader made mid-run is a hitch. */
+async function warm() {
+  const H = [],
+    C = [],
+    F = [];
+  scene.traverse(o => {
+    if (!o.visible) {
+      H.push(o);
+      o.visible = true;
+    }
+    if (o.isInstancedMesh && o.count === 0) {
+      C.push(o);
+      o.count = 1;
+    }
+    if (o.frustumCulled) {
+      F.push(o);
+      o.frustumCulled = false;
+    }
+  });
+  try {
+    await PIPE.scene.compileAsync(renderer);
+    renderFrame();
+  } catch (e) {
+    console.warn('shader warm-up failed', e);
+  } finally {
+    for (const o of H) o.visible = false;
+    for (const o of C) o.count = 0;
+    for (const o of F) o.frustumCulled = true;
+  }
+}
+/* a few frames more under the splash, each waited for until the card has done it (Pit Wall: the card was still at the
+   first frame's work when the picture came up) — WebGPU only */
+const SETTLE = 4;
+async function settle() {
+  const d = renderer.backend.device;
+  if (!d) return;
+  for (let i = 0; i < SETTLE; i++) {
+    renderFrame();
+    await d.queue.onSubmittedWorkDone();
+  }
+}
+
+/* A test object until the trawler comes (stage 2): a lateral buoy, 4 m of it above the water — something lit to judge
+   the light, the scale and both cameras by */
+function buildProbe() {
+  const g = new THREE.Group(),
+    red = new THREE.MeshStandardMaterial({ color: 0xb4322a, roughness: 0.55, metalness: 0.1 }),
+    dark = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.8 }),
+    white = new THREE.MeshStandardMaterial({ color: 0xe8e6de, roughness: 0.6 });
+  const put = (geo, mat, y) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.y = y;
+    g.add(m);
+    return m;
+  };
+  put(new THREE.CylinderGeometry(1.5, 1.7, 1.2, 20), red, 0.5); // the float
+  put(new THREE.CylinderGeometry(1.52, 1.52, 0.25, 20), dark, 1.05);
+  put(new THREE.CylinderGeometry(0.28, 1.0, 2.2, 12), red, 2.25); // the tower
+  put(new THREE.CylinderGeometry(0.3, 0.3, 0.35, 12), white, 3.5);
+  put(new THREE.ConeGeometry(0.42, 0.5, 12), red, 3.95); // the topmark
+  return g;
+}
+
+/* ---- the render pipeline: the scene pass, bloom of what is brighter than white; then three's own output transform
+   (tone mapping, sRGB) ---- */
+const PIPE = { rp: null, scene: null, bloom: null, key: null };
+function initPipeline() {
+  PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: CFG.samples });
+  PIPE.rp = new THREE.RenderPipeline(renderer);
+}
+function updatePipeline() {
+  PIPE.scene.camera = CAM.view;
+  const key = CFG.bloom ? 'b' : '-';
+  if (key === PIPE.key) return;
+  PIPE.key = key;
+  const { vec4 } = THREE.TSL,
+    s = PIPE.scene;
+  if (PIPE.bloom) {
+    PIPE.bloom.dispose();
+    PIPE.bloom = null;
+  }
+  let out = s;
+  if (CFG.bloom) {
+    PIPE.bloom = THREE.bloom(s, 0.5, 0.4, 1.0);
+    PIPE.bloom.smoothWidth.value = 0.5;
+    out = s.add(PIPE.bloom);
+  }
+  PIPE.rp.outputNode = vec4(out.rgb, 1);
+  PIPE.rp.needsUpdate = true;
+}
+/* the only place a frame is drawn (the tests' harness uses it too) */
+function renderFrame() {
+  PIPE.scene.camera = CAM.view;
+  PIPE.rp.render();
+}
+
+/* ---- the light on the scene: whichever of the sun and the moon is up, and the sky's fill ---- */
+function updateLights() {
+  const t = CAM.tgt;
+  sunLight.position.copy(SKY.light).multiplyScalar(600).add(t);
+  sunLight.target.position.copy(t);
+  sunLight.color.copy(PAL.sun);
+  sunLight.intensity = SKY.lightK * (SKY.moonlit ? 0.5 : 3);
+  hemi.color.copy(PAL.amb);
+  hemi.groundColor.copy(PAL.water);
+  hemi.intensity = 1.5;
+  const f = CAM.fog();
+  scene.fog.color.copy(PAL.skyHor);
+  scene.fog.near = f[0];
+  scene.fog.far = f[1];
+  scene.background.copy(CFG.cam === 'iso' ? PAL.water : PAL.skyHor);
+}
+
+/* ---- main loop ---- */
+let splash = document.getElementById('splash');
+function frame(ms) {
+  if (paused) return;
+  if (lastMs && ms - lastMs > 3000) {
+    // the page stood (hidden, asleep): no catching up, and nothing measured across the gap
+    lastMs = ms - 250;
+    AUTOQ.reset();
+  }
+  VSYNC.tick(ms);
+  if (VSYNC.skip(ms)) return;
+  const raw = (ms - lastMs) / 1000,
+    el = clamp(raw, 0, 0.25),
+    n = Math.max(1, Math.ceil(el / 0.05)),
+    t0 = performance.now();
+  lastMs = ms;
+  for (let i = 0; i < n * TIME_SCALE; i++) step(el / n);
+  const t1 = performance.now();
+  RES.tick(el);
+  AUTOQ.tick(raw);
+  renderFrame();
+  AUTOQ.probe(performance.now() - t0);
+  if (PERF.recs.length) PERF.sample(ms, t1 - t0, performance.now() - t1);
+  GPU.read(ms);
+}
+function step(dt) {
+  T += dt;
+  if (splash && shadersReady && T > 0.6) {
+    const s = splash;
+    splash = null;
+    s.classList.add('off');
+    setTimeout(() => s.remove(), 700);
+  }
+  AUD.gain = clamp(CFG.audioSensitivity, 0.2, 3);
+  AUD.tick(RT());
+  MOOD.update(dt, AUD);
+  WIND.update(dt);
+  const hour = sceneHour(T);
+  dayPalette(hour, PAL);
+  SKYB = skyBodies(hour);
+  CAM.update(dt);
+  SKY.update(PAL, SKYB);
+  WATER.update(dt, PAL);
+  updateLights();
+}
+
+/* The frame limit (Pit Wall's): Wallpaper Engine's own (applyGeneralProperties), else 60 — 30 on the low preset — and
+   ?fps= to measure (0: none). In a browser a step of n of the screen's frames when that is within 5 % over the limit
+   and 25 % under it (the frames stay even); in Wallpaper Engine its limit exactly. A late frame is drawn at once. */
+const VSYNC = {
+  last: 0,
+  d: [],
+  hz: 60,
+  due: 0,
+  tick(ms) {
+    const d = ms - this.last;
+    this.last = ms;
+    if (d > 2 && d < 50) {
+      this.d.push(d);
+      if (this.d.length >= 90) {
+        // the mean of the usual ones, not their median: the browser gives tenths of a millisecond, and a frame of
+        // 16.67 measured as 16.7
+        const m = [...this.d].sort((a, b) => a - b)[this.d.length >> 1],
+          u = this.d.filter(x => Math.abs(x - m) < m * 0.25);
+        this.hz = 1000 / (u.reduce((a, x) => a + x, 0) / u.length);
+        this.d = [];
+      }
+    }
+  },
+  skip(ms) {
+    if (!(fpsLimit > 0)) return false;
+    const vs = 1000 / this.hz,
+      want = 1000 / fpsLimit,
+      snap = Math.max(1, Math.round(want / vs)) * vs,
+      whole = !CFG.we && snap >= want * 0.95 && snap <= want * 1.25,
+      step = whole ? snap : want;
+    if (ms < this.due - vs * 0.5) return true;
+    // whole frames of the screen are counted from the one just shown: added up, the least error in `hz` came to a
+    // frame left out every eight seconds
+    if (whole) {
+      this.due = ms + step;
+      return false;
+    }
+    this.due += step;
+    if (this.due <= ms) this.due = ms + step;
+    return false;
+  },
+};
+/* The picture's resolution follows the frame rate, on the low preset only (Pit Wall: a frame is spent on pixels): when
+   the median frame of a second runs long the picture is drawn smaller and stretched, and grows back when there is time
+   to spare; a step up that does not hold makes the next one wait longer. The high preset is drawn whole — a card too
+   slow for it is put on low by AUTOQ. ?res=0.7 fixes it. */
+const RES = {
+  k: 1,
+  base: 1,
+  min: 0.5,
+  d: [],
+  t: 0,
+  age: 0,
+  wait: 6,
+  calm: 0,
+  up: -1e9,
+  hz: 60,
+  auto: !QS.has('res'),
+  init() {
+    this.base = renderer.getPixelRatio();
+    if (!this.auto) this.set(clamp(parseFloat(QS.get('res')) || 1, 0.3, 1));
+  },
+  set(k) {
+    k = Math.round(k * 20) / 20;
+    if (k === this.k) return;
+    this.k = k;
+    renderer.setPixelRatio(this.base * k);
+    if (ready) resize();
+  },
+  tick(dt) {
+    if (!this.auto || !CFG.low || !(dt > 0)) return;
+    dt = Math.min(dt, 0.25);
+    this.age += dt;
+    if (this.age < 4) return;
+    this.d.push(dt);
+    if ((this.t += dt) < 1) return;
+    this.t = 0;
+    const D = this.d.sort((a, b) => a - b),
+      med = D[D.length >> 1],
+      best = 1 / D[Math.floor(D.length * 0.1)];
+    this.d = [];
+    if (this.k === 1 && best > 40 && best < 58) this.hz = lerp(this.hz, best, 0.3);
+    else if (best >= 58) this.hz = 60;
+    const want = Math.min(this.hz, fpsLimit > 0 ? fpsLimit : 60),
+      fps = 1 / med;
+    if (fps < want * 0.8 && this.k > this.min) {
+      if (this.age - this.up < 5) this.wait = Math.min(120, this.wait * 2);
+      this.set(Math.max(this.min, this.k - (fps < want * 0.55 ? 0.2 : 0.1)));
+      this.calm = 0;
+    } else if (fps > want * 0.93 && this.k < 1) {
+      if (++this.calm >= this.wait) {
+        this.set(Math.min(1, this.k + 0.1));
+        this.up = this.age;
+        this.calm = 0;
+      }
+    } else this.calm = 0;
+  },
+};
+/* `auto` measured (Pit Wall's): a card `weakGPU` does not know starts on the full picture; `AFTER` s in, the frames of
+   `WIN` s are looked at, `WARM` s on (the page hidden, paused or a frame over `STALL` s start them again). Over `LATE`
+   of them longer than 1.5 of the limit's step, or RES at 0.8 or less all that time → slow. On time: the full picture
+   kept for that card in fishy.autoq.
+   **Slow is not yet low**: late frames are laid to this page only if the card needs over `OWN` of the step for a frame
+   (`probe`: from the order to its end, WebGPU) or the page's own work does — else the PC is busy with something else,
+   and it is looked at again `AGAIN` s later. Slow `TIMES` windows running → low, the page starts again; and that is
+   tried afresh after three days (js/core.js). Not under the tests but ?autoq. */
+const AUTOQ = {
+  d: [],
+  k: [],
+  age: 0,
+  WARM: 5,
+  WIN: 20,
+  STALL: 0.5,
+  LATE: 0.15,
+  AFTER: 60,
+  OWN: 0.6,
+  TIMES: 3,
+  AGAIN: 60,
+  bad: 0, // slow windows running
+  card: [], // ms the card took for a frame, now and then
+  work: [], // ms the page did
+  n: 0,
+  done: false,
+  on() {
+    return (
+      CFG.quality === 'auto' && !CFG.low && !CFG.autoq && (!navigator.webdriver || QS.has('autoq')) && T > this.AFTER
+    );
+  },
+  reset() {
+    this.age = 0;
+    this.d.length = this.k.length = this.card.length = this.work.length = 0;
+  },
+  /* a frame drawn: what it cost here, and every tenth time what it takes the card */
+  probe(ms) {
+    if (this.done || this.age < this.WARM || !this.on()) return;
+    this.work.push(ms);
+    const d = renderer.backend.device;
+    if (!d || this.n++ % 10) return;
+    const t = performance.now();
+    d.queue.onSubmittedWorkDone().then(() => this.card.push(performance.now() - t));
+  },
+  tick(dt) {
+    if (this.done || !this.on()) return;
+    if (paused || document.hidden || !(dt > 0) || dt > this.STALL) {
+      this.reset();
+      return;
+    }
+    this.age += dt;
+    if (this.age < this.WARM) return;
+    this.d.push(dt);
+    this.k.push(RES.k);
+    if (this.age < this.WARM + this.WIN) return;
+    const step = 1 / (fpsLimit > 0 ? fpsLimit : 60),
+      late = this.d.filter(x => x > step * 1.5).length / this.d.length,
+      // the fifth of the least of the card's: a busy processor stretches the rest
+      part = (a, k) => [...a].sort((x, y) => x - y)[Math.floor(a.length * k)] || 0,
+      card = part(this.card, 0.2),
+      work = part(this.work, 0.5),
+      own = !this.card.length || Math.max(card, work) > step * 1000 * this.OWN,
+      slow = (late > this.LATE && own) || (RES.auto && Math.max(...this.k) <= 0.8);
+    if (slow ? ++this.bad < this.TIMES : late > this.LATE) {
+      if (!slow) this.bad = 0;
+      this.reset();
+      this.age = -this.AGAIN;
+      return;
+    }
+    this.done = true;
+    const rec = {
+      gpu: CFG.gpu,
+      q: slow ? 'low' : 'high',
+      late: +late.toFixed(3),
+      card: +card.toFixed(1),
+      work: +work.toFixed(1),
+      res: RES.k,
+      at: Date.now(),
+    };
+    console.log('auto quality: ' + JSON.stringify(rec));
+    try {
+      localStorage.setItem('fishy.autoq', JSON.stringify(rec));
+    } catch (e) {
+      return;
+    }
+    if (slow) location.reload();
+  },
+};
+
+/* ---- How fast it runs (the siblings'): in Wallpaper Engine, Settings → General → "CEF devtools port", open it in
+   Chrome, pick the wallpaper, then perfReport(60); perfFlags({ gputime: true }) once (+ reload) for the card's own
+   time, perfFlags({ bloom: false }) to measure without it, perfFlags({}) back to normal. ---- */
+const PERF = {
+  recs: [],
+  flags: CFG.perf,
+  sample(ms, sim, draw) {
+    const I = renderer.info.render;
+    for (const r of this.recs) {
+      if (r.last) r.frame.push(ms - r.last);
+      r.last = ms;
+      r.sim.push(sim);
+      r.draw.push(draw);
+      r.calls.push(I.drawCalls || 0);
+      r.tris.push(I.triangles || 0);
+      r.res.push(RES.k);
+      if (GPU.timing) r.gpu.push(GPU.ms);
+    }
+  },
+};
+const GPU = {
+  webgpu: false,
+  timing: QS.get('gputime') === '1' || CFG.perf.gputime === true,
+  ms: 0,
+  tsT: 0,
+  read(ms) {
+    if (!this.timing || ms - this.tsT < 500 || !renderer.backend.isWebGPUBackend) return;
+    this.tsT = ms;
+    renderer
+      .resolveTimestampsAsync(THREE.TimestampQuery.RENDER)
+      .then(v => {
+        if (v > 0) this.ms = v;
+      })
+      .catch(() => {});
+  },
+};
+function perfFlags(f) {
+  try {
+    localStorage.setItem('fishy.perf', JSON.stringify(f || {}));
+  } catch (e) {
+    return 'localStorage unavailable';
+  }
+  return 'saved — reload to apply: ' + JSON.stringify(f || {});
+}
+function perfReport(sec = 30) {
+  const r = { frame: [], sim: [], draw: [], calls: [], tris: [], res: [], gpu: [], last: 0 };
+  PERF.recs.push(r);
+  console.log(`perfReport: measuring ${sec} s…`);
+  return new Promise(done =>
+    setTimeout(() => {
+      PERF.recs.splice(PERF.recs.indexOf(r), 1);
+      const avg = a => (a.length ? +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2) : null),
+        p95 = a => (a.length ? +[...a].sort((x, y) => x - y)[Math.floor(a.length * 0.95)].toFixed(2) : null),
+        top = a => (a.length ? +Math.max(...a).toFixed(1) : null);
+      const out = {
+        backend: GPU.webgpu ? 'WebGPU' : 'WebGL 2',
+        preset: CFG.low ? 'low' : 'high',
+        quality: CFG.quality,
+        samples: CFG.samples,
+        bloom: CFG.bloom,
+        size: `${renderer.domElement.width}x${renderer.domElement.height}`,
+        resolution: avg(r.res),
+        fpsLimit,
+        cam: CFG.cam,
+        frames: r.frame.length,
+        fps: r.frame.length ? +(1000 / avg(r.frame)).toFixed(1) : 0,
+        frameMs: avg(r.frame),
+        frameMsP95: p95(r.frame),
+        frameMsMax: top(r.frame),
+        hitches: r.frame.filter(t => t > (1.5 * 1000) / (fpsLimit > 0 ? fpsLimit : 60)).length,
+        simMs: avg(r.sim),
+        simMsMax: top(r.sim),
+        drawMs: avg(r.draw),
+        drawMsP95: p95(r.draw),
+        drawMsMax: top(r.draw),
+        gpuMs: GPU.timing ? avg(r.gpu) : 'perfFlags({ gputime: true }) + reload',
+        gpuMsP95: GPU.timing ? p95(r.gpu) : null,
+        drawCalls: avg(r.calls),
+        triangles: avg(r.tris),
+        programs: renderer.info.memory.programs,
+        geometries: renderer.info.memory.geometries,
+        textures: renderer.info.memory.textures,
+        gpu: CFG.gpu,
+      };
+      console.log('perfReport ' + JSON.stringify(out));
+      done(out);
+    }, sec * 1000)
+  );
+}
+
+/* once every script has run: a browser's settings (js/settings.js, after this file) are the page's before it starts */
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init, { once: true });
+else init();
