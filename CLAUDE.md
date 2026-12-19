@@ -377,7 +377,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   (`CreateGraphicsPipelines failed with VK_ERROR_UNKNOWN`), and **WebGPU drops a whole pass for one bad pipeline in it**.
   It is the kit's material, in every way it is drawn (a first guess, colours an instance, was wrong: 2026-12-19). What of
   it is looked for by the page itself on the telephone: `KIT.PARTS` / `off` leave parts out, `WATCH.least` finds the
-  fewest still refused. Until then that telephone falls back to WebGL 2 by itself. (The kit's instances are coloured by
+  fewest still refused (each try `salt`ed: the renderer keeps its pipelines, the refused ones too, without a word). Until then that telephone falls back to WebGL 2 by itself. (The kit's instances are coloured by
   `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
 - What stands against the next one (`WATCH`): a refusal is noticed at the end of the warm-up (`checked`) and the page
   starts again with WebGL 2, kept for three days or until the next version; a few frames are looked at, and black ones
@@ -451,7 +451,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=116`.
+  WE's CEF caches aggressively. Current: `v=117`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

@@ -258,41 +258,61 @@ const WATCH = {
     }
     return { need: parts.filter(p => !off.has(p)), without };
   },
-  /* the kit's material, which the Adreno 750's driver refuses: what of it? */
+  /* the kit's material, which the Adreno 750's driver refuses: in which of the ways it is drawn, and what of it?
+     (Every try is salted: the renderer keeps the pipelines it has made, the refused ones too, and says nothing the
+     second time — the first such search took that for a yes.) */
   async probes() {
     const hid = scene.children.filter(o => !o.isLight && o.visible),
-      d = renderer.backend.device;
+      d = renderer.backend.device,
+      geo = HARBOUR.boxes.geometry,
+      was = this.refused.slice();
     for (const o of hid) o.visible = false;
     let n = 0;
-    const refuses = async off => {
-      const mat = KIT.material(KIT.uniforms(), false, off),
-        m = new THREE.Mesh(HARBOUR.boxes.geometry, mat),
-        was = this.refused.length;
-      m.frustumCulled = false;
-      m.position.set(SHIP.x, SHIP.heave + 4, SHIP.z);
-      scene.add(m);
-      renderer._nodes.nodeFrame.update();
-      renderFrame();
-      if (d) {
-        // (the driver's word on a pipeline comes before the answer to anything asked after it)
-        d.pushErrorScope('internal');
-        await d.popErrorScope();
-        await d.queue.onSubmittedWorkDone();
-      }
-      await new Promise(r => setTimeout(r, 30));
-      scene.remove(m);
-      mat.dispose();
-      this.say(`looking for the part refused · ${++n}`);
-      const bad = this.refused.slice(was).some(q => q.endsWith('_' + mat.id));
-      this.refused.length = was;
-      return bad;
-    };
-    const r = await this.least(KIT.PARTS, refuses);
-    this.say(
-      r
-        ? `KIT REFUSED FOR: ${r.need.join(' + ') || 'nothing of its own'}\nTAKEN WITHOUT: ${r.without.join(' | ') || 'no single part'}\n(${n} tried)`
-        : 'the kit is taken'
-    );
+    const WAYS = {
+        one: mat => new THREE.Mesh(geo, mat),
+        many: mat => new THREE.InstancedMesh(geo, mat, 1),
+      },
+      refuses = async (way, shadow, off) => {
+        const mat = KIT.material(KIT.uniforms(), false, off, ++n * 1e-4),
+          m = WAYS[way](mat);
+        if (m.isInstancedMesh) m.setMatrixAt(0, new THREE.Matrix4());
+        m.frustumCulled = false;
+        m.receiveShadow = shadow;
+        m.position.set(SHIP.x, SHIP.heave + 4, SHIP.z);
+        scene.add(m);
+        this.refused = [];
+        renderer._nodes.nodeFrame.update();
+        renderFrame();
+        // (a pass with a refused pipeline in it is dropped whole)
+        const black = this.look().black;
+        if (d) {
+          // (the driver's word on a pipeline comes before the answer to anything asked after it)
+          d.pushErrorScope('internal');
+          await d.popErrorScope();
+          await d.queue.onSubmittedWorkDone();
+        }
+        await new Promise(r => setTimeout(r, 30));
+        scene.remove(m);
+        if (m.isInstancedMesh) m.dispose();
+        mat.dispose();
+        const bad = black || this.refused.length > 0;
+        this.refused = was;
+        this.say(`looking for the part refused · ${n}`);
+        return bad;
+      };
+    const ways = [];
+    for (const way in WAYS)
+      for (const shadow of [false, true]) ways.push([way, shadow, await refuses(way, shadow, new Set())]);
+    const bad = ways.find(q => q[2]),
+      all = `KIT: ${ways.map(q => `${q[0]}${q[1] ? ' shadowed' : ''} ${q[2] ? 'REFUSED' : 'taken'}`).join(', ')}`;
+    if (bad) {
+      const r = await this.least(KIT.PARTS, off => refuses(bad[0], bad[1], off));
+      this.say(
+        r
+          ? `${all}\nREFUSED FOR: ${r.need.join(' + ') || 'nothing of its own'}\nTAKEN WITHOUT: ${r.without.join(' | ') || 'no single part'}\n(${n} tried)`
+          : `${all}\nrefused once, then taken`
+      );
+    } else this.say(all);
     for (const o of hid) o.visible = true;
   },
   say(t) {

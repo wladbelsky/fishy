@@ -196,7 +196,7 @@ test('a shader refused: the page again with WebGL 2, kept for this version; ?dia
   expect(new Set(['nothing', 'SKY.mesh', 'WATER'].map(mean)).size).toBe(3);
   for (const part of ['everything', 'no bloom', 'nothing', 'the wake map', 'SKY.mesh', 'WATER'])
     expect(r.tried.some(l => l.includes(part))).toBe(true);
-  expect(r.kit).toBe('the kit is taken');
+  expect(r.kit).toBe('KIT: one taken, one shadowed taken, many taken, many shadowed taken');
   expect(r.least).toEqual({ need: ['mirror', 'rust'], without: ['mirror', 'rust'] });
   expect(r.any.without).toEqual([]);
   expect(r.any.need).toEqual(['net']);

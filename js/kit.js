@@ -314,7 +314,8 @@ const KIT = {
     a.needsUpdate = true;
   },
   /* what the material does, part by part: `off` (a Set of these) leaves some out — only for js/watch.js, which looks for
-     the one a driver cannot make (`least`) */
+     the one a driver cannot make (`least`). `salt`: a trace of light that is in no other, so that the shader is made
+     anew and not taken from those the renderer keeps */
   PARTS: [
     'fog',
     'flood',
@@ -336,7 +337,7 @@ const KIT = {
     'two sides',
     'standard',
   ],
-  material(U, tinted, off = new Set()) {
+  material(U, tinted, off = new Set(), salt = 0) {
     const {
       Fn,
       attribute,
@@ -452,6 +453,7 @@ const KIT = {
       if (on('mirror') || on('fresnel'))
         c.assign(mix(c, mix(vec3(0.03, 0.05, 0.07), on('mirror') ? sky : U.skyUp, on('fresnel') ? fr : 0.4), isGlass));
       if (on('wet')) c.assign(mix(c, c.mul(0.62), wet));
+      if (salt) c.addAssign(salt);
       return c;
     })();
     if (!on('standard')) return m;
