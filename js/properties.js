@@ -7,8 +7,32 @@ const WE_PROPERTIES = {
   "type": "color",
   "value": "0.22 0.35 0.45"
  },
- "timemode": {
+ "camera": {
   "order": 1,
+  "text": "Camera",
+  "type": "combo",
+  "value": "horizon",
+  "options": [
+   {
+    "label": "Horizon and sky",
+    "value": "horizon"
+   },
+   {
+    "label": "Isometric",
+    "value": "iso"
+   }
+  ]
+ },
+ "zoom": {
+  "order": 2,
+  "text": "Zoom, %",
+  "type": "slider",
+  "min": 50,
+  "max": 200,
+  "value": 100
+ },
+ "timemode": {
+  "order": 3,
   "text": "Time of day",
   "type": "combo",
   "value": "real",
@@ -22,13 +46,13 @@ const WE_PROPERTIES = {
     "value": "fixed"
    },
    {
-    "label": "Cycle continuously",
+    "label": "Cycle",
     "value": "cycle"
    }
   ]
  },
  "fixedhour": {
-  "order": 2,
+  "order": 4,
   "text": "Fixed hour",
   "type": "slider",
   "min": 0,
@@ -39,33 +63,13 @@ const WE_PROPERTIES = {
   "condition": "timemode.value == 'fixed'"
  },
  "cycleminutes": {
-  "order": 3,
+  "order": 5,
   "text": "Minutes per full day",
   "type": "slider",
   "min": 1,
   "max": 120,
   "value": 20,
   "condition": "timemode.value == 'cycle'"
- },
- "pixelheight": {
-  "order": 4,
-  "text": "Pixel size",
-  "type": "combo",
-  "value": "270",
-  "options": [
-   {
-    "label": "Chunky (320x180)",
-    "value": "180"
-   },
-   {
-    "label": "Classic 16-bit (480x270)",
-    "value": "270"
-   },
-   {
-    "label": "Fine (640x360)",
-    "value": "360"
-   }
-  ]
  },
  "audiosensitivity": {
   "order": 10,
@@ -83,83 +87,30 @@ const WE_PROPERTIES = {
   "max": 200,
   "value": 100
  },
- "bite": {
-  "order": 20,
-  "text": "Fish bite",
-  "type": "bool",
-  "value": true
- },
- "bitefrequency": {
-  "order": 21,
-  "text": "Bite frequency",
-  "type": "slider",
-  "min": 1,
-  "max": 10,
-  "value": 5,
-  "condition": "bite.value == true"
- },
- "showcatchlog": {
-  "order": 22,
-  "text": "Catch log (click the chest on the boat)",
-  "type": "bool",
-  "value": true,
-  "condition": "bite.value == true"
- },
- "savecatch": {
-  "order": 23,
-  "text": "Remember the catch between sessions",
-  "type": "bool",
-  "value": true,
-  "condition": "bite.value == true"
- },
- "fireflies": {
-  "order": 30,
-  "text": "Fireflies at night",
-  "type": "slider",
-  "min": 0,
-  "max": 200,
-  "value": 100
- },
- "clouds": {
-  "order": 31,
-  "text": "Clouds",
-  "type": "slider",
-  "min": 0,
-  "max": 200,
-  "value": 100
- },
- "birds": {
-  "order": 32,
-  "text": "Birds",
-  "type": "bool",
-  "value": true
- },
- "train": {
-  "order": 33,
-  "text": "Lakeside train",
-  "type": "bool",
-  "value": true
- },
- "reflections": {
-  "order": 34,
-  "text": "Water reflections",
-  "type": "bool",
-  "value": true
- },
- "parallax": {
-  "order": 35,
-  "text": "Mouse parallax, %",
-  "type": "slider",
-  "min": 0,
-  "max": 200,
-  "value": 100
- },
- "fpslimit": {
+ "quality": {
   "order": 40,
-  "text": "FPS limit",
-  "type": "slider",
-  "min": 15,
-  "max": 60,
-  "value": 30
+  "text": "Graphics quality",
+  "type": "combo",
+  "value": "auto",
+  "options": [
+   {
+    "label": "Auto",
+    "value": "auto"
+   },
+   {
+    "label": "Low (30 fps)",
+    "value": "low"
+   },
+   {
+    "label": "High",
+    "value": "high"
+   }
+  ]
+ },
+ "bloom": {
+  "order": 41,
+  "text": "Bloom",
+  "type": "bool",
+  "value": true
  }
 };

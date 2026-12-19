@@ -1,0 +1,10 @@
+# vendored: not ours
+js/three.min.js
+# a verbatim copy of music-engine's js/core/audio.js: fixes go into both copies, formatting would diverge them
+js/audio.js
+# generated from project.json by tools/gen_properties.py
+js/properties.js
+node_modules
+review
+test-results
+playwright-report

@@ -1,0 +1,17 @@
+{
+  "name": "fishy-tests",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "description": "Automated tests and tooling for the Fishy wallpaper (the wallpaper itself has no build step)",
+  "scripts": {
+    "test": "playwright test",
+    "format": "prettier --write --log-level=warn \"js/**/*.js\" \"tests/**/*.js\" \"tools/**/*.js\" playwright.config.js",
+    "three": "bash tools/build_three.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3",
+    "three": "0.187.0"
+  }
+}
