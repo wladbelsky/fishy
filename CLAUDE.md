@@ -377,10 +377,11 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   (`CreateGraphicsPipelines failed with VK_ERROR_UNKNOWN`), and **WebGPU drops a whole pass for one bad pipeline in it**.
   It is the kit's material, in every way it is drawn. The page found on the telephone what of it: `KIT.PARTS` / `off`
   leave parts out, `WATCH.least` finds the fewest still refused (each try `salt`ed: the renderer keeps its pipelines, the
-  refused ones too, without a word) — **`flood`, the floodlights' light**: `d / length(d)` summed in a vec3 variable. It
-  is written otherwise now (`KIT.FLOODS.scalar`: the same light, numbers only, `inverseSqrt`); `?diag=1` tries every
-  way of writing it. Whether the telephone takes the new one is not known yet; if not, it falls back to WebGL 2 by
-  itself. (The kit's instances are coloured by `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
+  refused ones too, without a word) — **`flood`, the floodlights' light**. Written otherwise it is taken
+  (`KIT.FLOODS.scalar`; confirmed on that telephone, 2026-12-19: WebGPU draws there, nothing refused). The three ways
+  it refuses share two things, `d.div(length(d))` and a `vec3` variable the lamps are summed in; which of the two it is
+  was not tried apart. **So in a standard material: `normalize(d)` or `inverseSqrt`, never a vector over its own
+  length, and scalars summed as scalars.** (The kit's instances are coloured by `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
 - What stands against the next one (`WATCH`): a refusal is noticed at the end of the warm-up (`checked`) and the page
   starts again with WebGL 2, kept for three days or until the next version; a few frames are looked at, and black ones
   go a step down — no bloom, then WebGL 2, then a note on the screen; a lost device starts the page again; `sound`
