@@ -468,3 +468,56 @@ test('weather', async ({ wp }) => {
     540
   );
 });
+
+/* Wallpaper Engine's thumbnail (project.json, `preview`), animated: a few seconds of her → review/cover-<name>.gif; the
+   one chosen is copied to preview.gif. Under 1 MB: the Workshop takes no more. */
+const FILMS = {
+  dusk: "LOG.d.look.extras = ['lights']; RIG.dress(true); CFG.fixedHour = 19.7; CFG.zoom = 148; PORT.view = () => 62; __t.sim(20);",
+};
+for (const [name, code] of Object.entries(FILMS))
+  test('cover ' + name, async ({ wp }) => {
+    test.setTimeout(300000);
+    const { gif } = require('./gif.js'),
+      W = 300,
+      N = 30,
+      DT = 0.1;
+    await wp.page.setViewportSize({ width: W * 2, height: W * 2 });
+    await wp.boot({ query: '?hour=13&at=0,0&bloom=1' });
+    await wp.page.evaluate(code => {
+      TRAWL.rest = 1e9;
+      new Function(code)();
+    }, code);
+    const frames = [];
+    for (let k = 0; k < N; k++) {
+      const b64 = await wp.page.evaluate(
+        async ([W, DT]) => {
+          __t.sim(DT);
+          await __t.render();
+          const c = document.createElement('canvas');
+          c.width = c.height = W;
+          const x = c.getContext('2d', { willReadFrequently: true });
+          renderFrame();
+          x.drawImage(renderer.domElement, 0, 0, W, W);
+          const d = x.getImageData(0, 0, W, W).data;
+          let s = '';
+          for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
+          return btoa(s);
+        },
+        [W, DT]
+      );
+      frames.push(new Uint8Array(Buffer.from(b64, 'base64')));
+    }
+    for (const still of [12, 18]) {
+      const out = gif(frames, W, W, Math.round(DT * 100), still);
+      fs.writeFileSync(path.join(OUT, `cover-${name}-${still}.gif`), out);
+      console.log(`cover-${name}-${still}.gif`, out.length, 'bytes');
+    }
+    const strip = await wp.page.evaluate(
+      async ([W]) => {
+        renderFrame();
+        return renderer.domElement.toDataURL('image/jpeg', 0.92).split(',')[1];
+      },
+      [W]
+    );
+    save(`cover-${name}.jpg`, strip);
+  });

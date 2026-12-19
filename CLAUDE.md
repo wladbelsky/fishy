@@ -80,10 +80,10 @@ Update the status here when a stage is finished.
    "Weather, and the music in it".
 9. ~~The director~~ — dropped (the user, 2026-12-19: "there is enough as it is"): a camera that jumps about by itself
    distracts on a wallpaper, and the view already turns to a harbour's village and to her side in the yard.
-10. **Finish**: measured on both PCs (UHD 770 — low, 30 fps; RTX 5080 — high, 60), a soak test, README, the preview,
-    `project.json`, this file, a welcome at the first start. **`?diag=1` goes before the release** (the user,
-    2026-12-19): the trial and the probes of js/watch.js, `PARTS` / `off` of js/kit.js, its line in the README; what notices a refused shader or a
-    black frame stays.
+10. **Finish** — done but for what needs the user's other machines: measured on the RTX 5080 (see "Quality …"), a day's
+   voyage in fast time (memory level at 38 MB; what it found is under "Performance & memory invariants" and "The skipper's
+   voyages"), the welcome, the cover, README, `project.json`, the search page `?diag=1` taken out. **Left**: the basic PC
+   (UHD 770) measured, a look in Wallpaper Engine itself, the Workshop.
 
 Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
 director), a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
@@ -281,6 +281,11 @@ what was published before stays under the GPL.
   square root, the warmth, land), worked out a few rows a step when the camera has gone `MAP.SNAP` m from its middle
   and swapped in whole: deep water tinted by the zone (`cold`, `warm`), shallows the bottom's colour (`shallowC`
   greenish, `shallowW` turquoise only in the warmest seas) in patches of sand and weed.
+- **The skipper's voyages** (js/helm.js, `TRIP` … `passage`; the user, 2026-12-19, asked whether he ever leaves his
+  waters — he did not: 24 h within 15 km, one zone nine tenths of it). After `TRIP` hauls he is `bound` for other
+  `grounds` 5–17 km off: the water of species still missing, else the far side of the world's warmth; under way he stops
+  for a haul every `PASSING` s at most, and for nothing behind him. Kept in the log. Six ships sailed a day each: every
+  one saw all five waters and 4–6 harbours. `rut`: ten minutes within 250 m, and he thinks of something else.
 - **The pilot** (js/helm.js, `pilot` / `plan`): whoever steers she keeps `SAFE` m of water under her and off the bergs —
   the heading wanted if it is clear for `LOOK` m, else the nearest that is, slower for a sharp one; stopped with none.
   A marker on land is moved out to the water (`seaward`).
@@ -368,6 +373,10 @@ what was published before stays under the GPL.
   from the start, and put at the harbour she calls at (`stage`).
 - **The lee**: `WAVE.lee`, one round place of quiet water (the nearest harbour's), multiplies the waves' amplitude in JS
   (`calm`) and in both materials (`high`): the sea there is still the one that floats things.
+- **Every harbour can be come to**: both ends of its fairway have open deep water before them (`WORLD.open`, `PORT.SEA`
+  of js/world.js): one of 43 had its sea buoy in 6.9 m, where the pilot at sea (7 m under her) would not go, and she went
+  round before it for sixteen hours. Should it happen all the same (`LOST` s no nearer): near the buoy the harbour's
+  pilot takes her, far from it she gives that one up for `SHUN` s.
 - **The call** (`PORT`, js/port.js): steam → in → moor → land → rest → cast → out. `holds()`: the pilot has her — no
   order takes her from him, an order waits (and its time with it). Her lines hold her at the berth; the sea still works
   her. The skipper goes when the hold is `FULL` (0.8 of `TRAWL.CAP`); with a full one nothing is shot. `course`
@@ -432,23 +441,21 @@ what was published before stays under the GPL.
 - **Its instruments** (style.css, "SMALL": narrower than 760 px or lower than 480): a band along the top — the compass
   small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
   hold as a bar. On its side the two halves stand next to each other. The card and the board come up at the bottom.
-- **A black picture** (js/watch.js): in Chrome on the user's Android telephone the ship sailed and the canvas was black,
-  with WebGPU; with WebGL 2 all was drawn. `?diag=1` told why: the driver refused one shader
-  (`CreateGraphicsPipelines failed with VK_ERROR_UNKNOWN`), and **WebGPU drops a whole pass for one bad pipeline in it**.
-  It is the kit's material, in every way it is drawn. The page found on the telephone what of it: `KIT.PARTS` / `off`
-  leave parts out, `WATCH.least` finds the fewest still refused (each try `salt`ed: the renderer keeps its pipelines, the
-  refused ones too, without a word) — **`flood`, the floodlights' light**. Written otherwise it is taken
-  (`KIT.flood`; confirmed on that telephone, 2026-12-19: WebGPU draws there, nothing refused). The three ways
-  it refuses share two things, `d.div(length(d))` and a `vec3` variable the lamps are summed in; which of the two it is
-  was not tried apart. **So in a standard material: `normalize(d)` or `inverseSqrt`, never a vector over its own
-  length, and scalars summed as scalars.** (The kit's instances are coloured by `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
+- **A black picture** (js/watch.js): in Chrome on the user's Android telephone (Adreno 750) the ship sailed and the
+  canvas was black, with WebGPU; with WebGL 2 all was drawn. The driver refused one shader (`CreateGraphicsPipelines
+  failed with VK_ERROR_UNKNOWN`), and **WebGPU drops a whole pass for one bad pipeline in it**. It was the kit's, for the
+  floodlights' light as it was first written; written otherwise (`KIT.flood`) it is taken. What it refused had two things
+  in it, `d.div(length(d))` and a `vec3` variable the lamps were summed in. **So in a standard material: `normalize(d)` or
+  `inverseSqrt`, never a vector over its own length, and scalars summed as scalars.** The page that found it on the
+  telephone itself (`?diag=1`: each part of the scene alone, then the shader with parts left out) went before the
+  release; it is in git, commit 69f1410, should another driver do the like.
+  (The kit's instances are coloured by `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
 - What stands against the next one (`WATCH`): a refusal is noticed at the end of the warm-up (`checked`) and the page
   starts again with WebGL 2, kept for three days or until the next version; a few frames are looked at, and black ones
   go a step down — no bloom, then WebGL 2, then a note on the screen; a lost device starts the page again; `sound`
   (js/main.js) keeps a pixel that is not a number out of the bloom, which would spread it over the whole frame; under
   the splash a telephone warms its shaders at a small picture (`WARM_K`).
-- `?diag=1` is for finding out: WebGPU whatever is kept, what the driver refused, every part of the scene drawn by
-  itself (`trial`) and the part of the kit's shader it refuses (`probes`). `?gl=webgl2` / `webgpu` is an order.
+- `?gl=webgl2` / `webgpu` is an order.
 
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
@@ -464,7 +471,7 @@ what was published before stays under the GPL.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → front → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → camera → watch → main → properties → settings`.
+- Load order: `world → fish → front → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -500,6 +507,7 @@ what was published before stays under the GPL.
 | `js/bridge.js` | `BRIDGE`: the engine telegraph (`telegraph`, `click`, `ORDERS`) and the gauges (`gauge`, `needle`), the gear's work in words (`words`); `kilos` |
 | `js/atlas.js` | `STUDIO`: portraits of fish (`picture`, `show`, `tick`); `ATLAS`: the book (`sheet`, `leaf`) |
 | `js/card.js` | `CARD`: a haul's card |
+| `js/hello.js` | `HELLO`: a word at the first start, once (`?hello=1` shows it) |
 | `js/yard.js` | `YARD`: the panel of paints, ornaments and awards, the slips, what the camera does meanwhile |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
@@ -509,7 +517,7 @@ what was published before stays under the GPL.
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
 | `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, and the preview audio sources; returns early inside WE |
 | `project.json` | the WE manifest and its properties |
-| `preview.jpg` | the WE / Workshop cover — **still the old lake's**, replaced in stage 10 |
+| `preview.gif` | the WE / Workshop cover, animated: `-g cover` films it (`tools/gif.js`), the one chosen is copied here |
 | `tools/build_three.sh` / `.ps1`, `tools/three-entry.js` | rebuild `js/three.min.js` from the `three` devDependency with esbuild |
 | `tools/test.ps1`, `tools/format.ps1` | the tests and Prettier in the Playwright Docker image (no local Node) |
 | `tools/preview.spec.js`, `tools/preview.config.js` | the review sheets → `review/*.jpg` |
@@ -519,7 +527,7 @@ what was published before stays under the GPL.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=120`.
+  WE's CEF caches aggressively. Current: `v=121`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -596,6 +604,10 @@ what was published before stays under the GPL.
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
 - Never create geometry, materials or textures per spawn and drop them. Pools and `InstancedMesh`; anything removed
   for good is disposed.
+- **A mesh taken out of the scene for good is told to `forget()`** (js/main.js), not only its geometry disposed: three
+  keeps a record of every object it has drawn until its *material* is disposed, and ours are shared and never are. Every
+  island ever passed stayed in memory, 5 MB an hour (found by a day's voyage in fast time before the release). A test
+  sails one round over and over.
 - Spawn rates use time accumulators, never per-frame counts (they must not scale with FPS).
 - Shared scratch vectors must not be passed into a function that also writes them.
 - The main loop keeps cadence with the frame limit; simulation runs in sub-steps of at most 50 ms, a stall (WE pause,
@@ -671,7 +683,7 @@ what was published before stays under the GPL.
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|quick"] --trace off` →
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|cover|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
   bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
   its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in

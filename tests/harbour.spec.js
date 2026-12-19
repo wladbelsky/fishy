@@ -57,6 +57,26 @@ test('harbours: the same for a seed, one on the first island, a pier in deep wat
   }
 });
 
+test('every harbour can be come to from the open sea by a ship that keeps off the shallows', () => {
+  const W = pure();
+  let n = 0;
+  for (const p of ports(W, 45000)) {
+    n++;
+    for (const [x, z] of [p.way.in[0], p.way.out.at(-1)]) {
+      let ways = 0;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        let clear = true;
+        // (7 m: what she keeps under her at sea, js/helm.js, SAFE)
+        for (let d = 0; d <= 600 && clear; d += 20) clear = W.depth(x + Math.sin(a) * d, z - Math.cos(a) * d) > 7;
+        if (clear) ways++;
+      }
+      expect(ways, p.name).toBeGreaterThan(0);
+    }
+  }
+  expect(n).toBeGreaterThan(30);
+});
+
 test('villages stand on dry ground, off the road from the pier, a church in most', () => {
   const W = pure(),
     all = ports(W);

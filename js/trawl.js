@@ -90,8 +90,12 @@ const TRAWL = {
     const x = ORIGIN.x + SHIP.x,
       z = ORIGIN.z + SHIP.z;
     let best = null;
+    // (on his way to other grounds he stops seldom, and not for what is behind him)
+    const way = HELM.passage();
+    if (way && T - HELM.lastHaul < HELM.PASSING) return null;
     for (const s of this.shoals) {
       if (s.k < 0.5 || this.fished.has(s.id)) continue;
+      if (way && Math.abs(angleWrap(Math.atan2(s.x - x, -(s.z - z)) - way.brg)) > 1.1) continue;
       const turn = Math.abs(angleWrap(Math.atan2(s.x - x, -(s.z - z)) - SHIP.hdg)),
         // (a kind not in the atlas yet is worth a way)
         cost = s.dist * (1 + 0.25 * turn) - 500 * s.rich - (LOG.has(s.kind.id) ? 0 : this.NEWS);
@@ -216,6 +220,7 @@ const TRAWL = {
       x = ORIGIN.x + SHIP.x,
       z = ORIGIN.z + SHIP.z;
     this.hauls++;
+    HELM.hauled();
     this.last = FISH.haul(
       {
         main: s && s.kind,

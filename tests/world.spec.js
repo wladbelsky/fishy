@@ -328,3 +328,99 @@ test('ships pass on the horizon through clear water, and are let go when they ar
   }
   expect(r[3]).toBe(0);
 });
+
+test('an island sailed past is forgotten: the same voyage over and over leaves nothing behind', async ({ wp }) => {
+  test.setTimeout(150000);
+  await wp.boot({ query: '?hour=13&camera=iso' });
+  const r = await wp.page.evaluate(async () => {
+    TRAWL.rest = 1e9;
+    const there = [
+        [0, 0],
+        [-9100, 15000],
+        [14000, -9000],
+      ],
+      out = [];
+    for (let k = 0; k < 4; k++) {
+      for (const [x, z] of there) {
+        jumpTo(x, z);
+        LAND.refresh();
+        for (let i = 0; i < 300 && ![...LAND.items.values()].every(q => q.mesh); i++) step(0.05);
+        await __t.render();
+      }
+      // (what the renderer keeps of every object it has drawn, and who listens for the end of the land's material)
+      out.push([renderer._objects._renderObjects.size, LAND.mat._listeners.dispose.length]);
+    }
+    return out;
+  });
+  expect(r[1][0]).toBeGreaterThan(20);
+  expect(r[3][0]).toBeLessThanOrEqual(r[1][0] + 2);
+  expect(r[3][1]).toBeLessThanOrEqual(r[1][1] + 2);
+});
+
+test('the skipper goes to other waters after a few hauls, stops seldom on the way, and is not held in a rut', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=13' });
+  const r = await wp.page.evaluate(() => {
+    const o = {};
+    for (const k of FISH.KINDS) if (k.t[1] > -0.5) LOG.d.kinds[k.id] = { n: 1, kg: 1, best: 1, first: 1, water: '' };
+    HELM.trip = 2;
+    HELM.hauled();
+    o.one = HELM.bound;
+    HELM.hauled();
+    const b = HELM.bound;
+    // (only the cold's species are missing: north)
+    o.temp = [WORLD.temp(0, 0), WORLD.temp(b.x, b.z)];
+    o.far = Math.hypot(b.x, b.z);
+    o.words = BRIDGE.words()[0];
+    LOG.save();
+    o.kept = LOG.read().bound;
+    // just hauled: no stop, whatever shoals there are
+    TRAWL.rest = TRAWL.choiceT = 0;
+    o.choice = TRAWL.choice();
+    TRAWL.rest = 1e9;
+    const from = Math.hypot(b.x - ORIGIN.x - SHIP.x, b.z - ORIGIN.z - SHIP.z);
+    __t.sim(300);
+    o.nearer = from - Math.hypot(b.x - ORIGIN.x - SHIP.x, b.z - ORIGIN.z - SHIP.z);
+    jumpTo(b.x + 500, b.z);
+    HELM.leg = null;
+    __t.sim(1);
+    o.there = [HELM.bound, HELM.trip > 1];
+    // held on the spot: other grounds
+    const x = SHIP.x,
+      z = SHIP.z;
+    for (let i = 0; i < 620; i++) {
+      HELM.rut(1);
+      SHIP.x = x;
+      SHIP.z = z;
+    }
+    o.rut = !!HELM.bound;
+    return o;
+  });
+  expect(r.one).toBe(null);
+  expect(r.temp[1]).toBeLessThan(r.temp[0] - 0.15);
+  expect(r.far).toBeGreaterThan(4900);
+  expect(r.words).toContain('BOUND FOR');
+  expect(r.kept).toHaveLength(2);
+  expect(r.choice).toBe(null);
+  expect(r.nearer).toBeGreaterThan(500);
+  expect(r.there).toEqual([null, true]);
+  expect(r.rut).toBe(true);
+});
+
+test('a harbour she cannot come to is given up for another', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const r = await wp.page.evaluate(() => {
+    const p = WORLD.port(WORLD.near(0, 0, 6000, 'land').find(f => f.name === 'Gannet Rock'));
+    jumpTo(0, 0);
+    TRAWL.rest = 1e9;
+    PORT.begin(p, false);
+    // (as if the way were barred: she gets no nearer)
+    const hold = SHIP.update;
+    SHIP.update = () => {};
+    for (let i = 0; i < 260 && PORT.phase; i++) (PORT.helm(1), (T += 1));
+    SHIP.update = hold;
+    return [PORT.phase, PORT.shun.get(p.f.id) > T, PORT.list().includes(p.f)];
+  });
+  expect(r).toEqual([null, true, false]);
+});

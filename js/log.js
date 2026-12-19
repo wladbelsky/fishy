@@ -29,6 +29,7 @@ const LOG = {
     landed: 0,
     kinds: {},
     at: null,
+    bound: null, // the grounds the skipper is bound for: [x, z]
     // (what the awards ask about, js/awards.js: the largest haul, the deepest, how many by night, at dawn, under a full
     // moon, in which waters, the harbours landed at, how far she has sailed — m)
     big: 0,
@@ -85,7 +86,9 @@ const LOG = {
       if (num(o.ports[id]) > 0) d.ports[id.slice(0, 40)] = Math.floor(o.ports[id]);
     for (const q of AWARDS.LIST) if (o.awards && num(o.awards[q.id]) > 0) d.awards[q.id] = o.awards[q.id];
     d.look = AWARDS.look(o.look, d);
-    const a = o.at;
+    const a = o.at,
+      g = o.bound;
+    if (o.seed === WORLD.SEED && Array.isArray(g) && g.length === 2 && g.every(Number.isFinite)) d.bound = g;
     // (a place in another world is no place in this one)
     if (o.seed === WORLD.SEED && Array.isArray(a) && a.length === 3 && a.every(Number.isFinite)) d.at = a;
     return d;
@@ -98,6 +101,7 @@ const LOG = {
     // (in a harbour's hands she is noted at the end of its fairway: she is started in open water)
     const b = PORT.holds() ? PORT.p.way.out.at(-1) : [ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z];
     this.d.at = [b[0], b[1], SHIP.hdg].map(v => Math.round(v * 100) / 100);
+    this.d.bound = HELM.bound ? [Math.round(HELM.bound.x), Math.round(HELM.bound.z)] : null;
     this.d.seed = WORLD.SEED;
     try {
       localStorage.setItem(this.KEY, JSON.stringify(this.d));

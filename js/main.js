@@ -243,6 +243,7 @@ function init() {
   CARD.init();
   BOARD.init();
   YARD.init();
+  HELLO.init();
   CAM.follow(0, true);
   LAND.refresh();
   initPipeline();
@@ -435,6 +436,13 @@ function updatePipeline() {
   PIPE.rp.outputNode = vec4(mix(out.rgb, PIPE.veilCol, ss(0.25, 0.7, bank).mul(0.6).add(0.4).mul(PIPE.veil)), 1);
   PIPE.rp.needsUpdate = true;
 }
+/* a mesh that is gone for good. three keeps a record of every object it has ever drawn, with the object and its geometry
+   in it, until the *material* is disposed — and the land's and the kit's are everybody's and never are: every island
+   ever sailed past stayed in memory (5 MB an hour under way; found by a long run, 2026-12-19). It is told here. */
+function forget(mesh) {
+  const all = renderer._objects && renderer._objects._renderObjects;
+  if (all) for (const r of all) if (r.object === mesh) r.dispose();
+}
 /* the only place a frame is drawn (the tests' harness uses it too) */
 function renderFrame() {
   PIPE.scene.camera = CAM.view;
@@ -577,6 +585,7 @@ function step(dt) {
   CARD.update();
   ATLAS.update();
   YARD.update(dt);
+  HELLO.update(dt);
   LOG.tick(dt);
   updateLights();
 }

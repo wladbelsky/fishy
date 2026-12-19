@@ -141,31 +141,14 @@ for (const [name, size, most] of [
     }
   );
 
-test('a shader refused: the page again with WebGL 2, kept for this version; ?diag=1 tries every part and puts all back', async ({
-  wp,
-}) => {
-  await wp.boot({ query: '?hour=12&diag=1' });
+test('a shader refused: the page again with WebGL 2, kept for this version of it', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12' });
   const r = await wp.page.evaluate(async () => {
-    const o = {};
-    __t.sim(1);
-    const seen = () => scene.children.map(q => q.visible).join(),
-      key = PIPE.key,
-      draw = WAKE.draw;
-    o.was = seen();
-    await WATCH.trial();
-    o.same = o.was === seen() && PIPE.key === key && WAKE.draw === draw;
-    o.tried = WATCH.tried;
-    o.kit = WATCH.kit;
-    // (a driver that cannot do two of the parts together, and one that is content)
-    o.least = await WATCH.least(KIT.PARTS, async off => !off.has('mirror') && !off.has('rust'));
-    o.any = await WATCH.least(KIT.PARTS, async off => !off.has('net') || !off.has('wet'));
-    o.shown = WATCH.el.textContent.includes('everything');
-    // a driver refuses a shader: told by the renderer, the page is loaded again, and the next start is WebGL 2
-    const has = QS.has.bind(QS);
-    QS.has = k => k !== 'gl' && k !== 'diag' && has(k);
-    QS.get = k => null;
-    WATCH.diag = WATCH.webgl = false;
-    WATCH.refused = [];
+    const o = {},
+      has = QS.has.bind(QS);
+    QS.has = k => k !== 'gl' && has(k);
+    QS.get = () => null;
+    WATCH.webgl = false;
     let loads = 0;
     WATCH.reload = () => loads++;
     const real = renderer.backend.device;
@@ -183,24 +166,6 @@ test('a shader refused: the page again with WebGL 2, kept for this version; ?dia
     o.newer = WATCH.webgl;
     return o;
   });
-  expect(r.same).toBe(true);
-  expect(r.shown).toBe(true);
-  expect(r.tried.length).toBeGreaterThan(8);
-  expect(r.tried.filter(l => l.startsWith('BLACK'))).toEqual([]);
-  // (each was drawn anew: an empty frame is unlike the sky, and both unlike the sea)
-  const mean = p =>
-    +r.tried
-      .find(l => l.includes(p))
-      .split(' ')
-      .at(-1);
-  expect(new Set(['nothing', 'SKY.mesh', 'WATER'].map(mean)).size).toBe(3);
-  for (const part of ['everything', 'no bloom', 'nothing', 'the wake map', 'SKY.mesh', 'WATER'])
-    expect(r.tried.some(l => l.includes(part))).toBe(true);
-  expect(r.kit).toContain('KIT: one taken, one shadowed taken, many taken, many shadowed taken');
-  expect(r.kit).not.toContain('REFUSED');
-  expect(r.least).toEqual({ need: ['mirror', 'rust'], without: ['mirror', 'rust'] });
-  expect(r.any.without).toEqual([]);
-  expect(r.any.need).toEqual(['net']);
   expect(r.fine).toEqual([false, 0]);
   expect(r.refused).toEqual([true, 1, 'renderPipeline_MeshStandardNodeMaterial_21']);
   expect([r.next, r.newer]).toEqual([true, false]);
@@ -213,7 +178,7 @@ test('no instance of the kit takes its colour to the pixels by itself: one kind 
       bad = [];
     scene.traverse(o => {
       if (!o.isInstancedMesh || !o.geometry.attributes.kit) return;
-      if (o.instanceColor) bad.push(WATCH.name(o));
+      if (o.instanceColor) bad.push(o.geometry.attributes.position.count);
       if (o.geometry.attributes.tint)
         kit.push([o.geometry.attributes.tint.count >= o.instanceMatrix.count, o.material.userData.U !== undefined]);
     });
@@ -225,26 +190,4 @@ test('no instance of the kit takes its colour to the pixels by itself: one kind 
   expect(r.kit.length).toBeGreaterThan(6);
   expect(r.kit.every(k => k[0] && k[1])).toBe(true);
   expect(r.coats).toBeGreaterThan(2);
-});
-
-test('every part of the kit’s shader can be left out, alone and with all the others', async ({ wp }) => {
-  await wp.boot({ query: '?hour=12' });
-  const r = await wp.page.evaluate(async () => {
-    const all = KIT.PARTS,
-      code = [];
-    for (const off of [[], ...all.map(p => [p]), all]) {
-      const mat = KIT.material(KIT.uniforms(), false, new Set(off)),
-        m = new THREE.Mesh(HARBOUR.boxes.geometry, mat);
-      scene.add(m);
-      const s = await renderer.debug.getShaderAsync(scene, CAM.view, m);
-      scene.remove(m);
-      code.push(s.fragmentShader.length);
-    }
-    return code;
-  });
-  const full = r[0];
-  // (each takes something away, but the sides a face has; all of them leave next to nothing)
-  for (let i = 1; i < r.length - 1; i++) expect(r[i], `part ${i}`).toBeLessThanOrEqual(full);
-  expect(r.slice(1, -1).filter(n => n < full).length).toBeGreaterThan(13);
-  expect(r.at(-1)).toBeLessThan(full * 0.3);
 });

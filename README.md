@@ -3,26 +3,21 @@
 A live wallpaper: a trawler at work on an endless sea, drawn in procedural 3D. The scene follows your PC clock through
 the whole day, and the music playing on your PC quietly animates the world around her.
 
+![The trawler at dusk, her lights on](preview.gif)
+
 **[Watch it in a browser](https://wladbelsky.github.io/fishy/)** — nothing to install.
 
-> **Being rewritten.** Fishy was a pixel-art fisherman on a lake; it is being rebuilt from the keel up as a 3D trawler
-> (the plan and its stages are in `CLAUDE.md`). Right now the sea, the sky, the trawler, the world and
-> the fishing are in: she sails where you send her (or by herself) on an endless sea — islands with lighthouses,
-> skerries and buoys, ice to the north and turquoise shallows to the south, ships passing on the horizon — finds a
-> shoal, shoots her trawl, tows it, hauls it and lands the catch on her deck, and every
-> species caught goes into the atlas. With her hold full she puts into a harbour, where a crane lands the catch. The
-> pixel-art lake is in the repository's history.
-
-## Where it is going
-
-- **Fishing by herself**: the trawl goes out, is towed, comes up; what is in it depends on where she is and how deep
-  the water is.
-- **You can take the helm**, with a marker on the water or the compass. Leave them alone and the skipper
-  sails her.
-- **An endless sea with zones**: colder to the north, warmer to the south, banks and deeps, islands with lighthouses,
-  harbours to land the catch in.
-- **A collection, not a game to manage**: an atlas of species with records, awards that unlock paint for the ship.
+- **She fishes by herself**: finds a shoal, shoots her trawl, tows it, hauls it, and lands the catch in a harbour. After a
+  few hauls the skipper goes looking for other waters.
+- **Or you take the helm**, with the compass or a marker on the water. Leave it alone, and the skipper sails her.
+- **An endless sea**: ice to the north, turquoise shallows to the south, islands with lighthouses and villages, ships
+  passing on the horizon.
+- **The weather comes and goes**, with storms, fog and snow, an aurora on some nights in the north and a glowing sea on
+  some in the south.
+- **A collection, not a game to manage**: an atlas of sixty species, 31 awards that open paints and ornaments for her.
 - **Music moves the world, it does not draw it.** Everything already moves in silence; music decides how lively it is.
+
+(Until December 2026 Fishy was a pixel-art fisherman on a lake. He is in the repository's history.)
 
 ## Install
 
@@ -94,7 +89,7 @@ she puts to sea again. An order given meanwhile is carried out once she is out.
 ## On a phone
 
 The instruments are a band along the top: a small compass and the telegraph's orders in a row. If the picture stays
-black, the page tries another way of drawing by itself; with `?diag=1` in the address it shows what it knows.
+black, the page tries another way of drawing by itself.
 
 ## Weather
 

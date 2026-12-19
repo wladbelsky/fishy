@@ -564,6 +564,7 @@ const WORLD = (() => {
       SHARE: 0.75, // of the others that have one
       DEEP: 6.2, // m of water off the pier's head
       WAY: 5.2, // m: the least along the fairway (she draws 3)
+      SEA: [9, 650], // m of water, and for how far, some way out from either end of it (she keeps 7 under her at sea)
       SHORT: 34, // m: no pier is shorter (there are boats behind it) …
       LONG: 190, // … or longer
       HEAD: 64, // m: its head, along which she lies
@@ -662,6 +663,20 @@ const WORLD = (() => {
         }
       return (f.port = null);
     },
+    /* is there a way from here to the open sea — a few of sixteen bearings with deep water all along? */
+    open(x, z) {
+      const [deep, far] = this.PORT.SEA;
+      let n = 0;
+      for (let k = 0; k < 16 && n < 3; k++) {
+        const a = (k / 16) * Math.PI * 2,
+          dx = Math.sin(a),
+          dz = -Math.cos(a);
+        let d = 0;
+        while (d <= far && this.depth(x + dx * d, z + dz * d) > deep) d += 50;
+        if (d > far) n++;
+      }
+      return n >= 3;
+    },
     berthAt(f, q, s) {
       const P = this.PORT,
         x = q.x + q.ox * q.D,
@@ -676,6 +691,8 @@ const WORLD = (() => {
           for (let k = 0; k <= n; k++)
             if (this.depth(lp(w[i][0], w[i + 1][0], k / n), lp(w[i][1], w[i + 1][1], k / n)) < P.WAY) return null;
         }
+      // … and to its sea buoy, and away from its end, by herself: there must be open deep water before them
+      if (!this.open(...way.in[0]) || !this.open(...way.out[way.out.length - 1])) return null;
       const b = at(0, 0),
         mark = (u, v, type) => {
           const [mx, mz] = at(u, v);

@@ -13,6 +13,8 @@
    through and out; its time does not run meanwhile. `SHIP` is sailed by `SHIP.want` as ever, but for the engine going
    astern to stop her and the lines that hold her at the berth. */
 const PORT = {
+  LOST: 240, // s she may be no nearer to the buoy than she was: then it is given another way
+  SHUN: 7200, // s a harbour she could not come to is left alone
   FULL: 0.8, // of the hold: the skipper makes for a harbour
   REACH: 20000, // m: a harbour further than this is not thought of
   BUOY: 55, // m: so near the fairway's first point the pilot takes over
@@ -42,6 +44,8 @@ const PORT = {
   seek: null, // the harbours still to be looked at: { list, job }
   near: null, // the nearest known: for the compass
   nearT: 0,
+  best: null, // { d, t }: the nearest she has come to the buoy, and when
+  shun: new Map(), // harbours she could not come to: island id → until
   side: {}, // island id → the side she goes round it
   look: null, // where `course` sends her, world
   lookT: 0,
@@ -59,7 +63,7 @@ const PORT = {
       z = ORIGIN.z + SHIP.z,
       off = f => Math.hypot(f.x - x, f.z - z) - f.R;
     return WORLD.near(x, z, this.REACH, 'land')
-      .filter(f => f.harbour && f.port !== null)
+      .filter(f => f.harbour && f.port !== null && !(this.shun.get(f.id) > T))
       .sort((a, b) => off(a) - off(b));
   },
   /* make for this harbour; `asked`: the user sends her */
@@ -70,6 +74,7 @@ const PORT = {
     this.look = null;
     this.lookT = 0;
     this.side = {};
+    this.best = null;
     this.go('steam');
     if (asked) {
       HELM.crs = HELM.mark = HELM.fish = null;
@@ -175,6 +180,20 @@ const PORT = {
     if (d < this.BUOY && TRAWL.phase === 'stowed') {
       this.go('in');
       HARBOUR.stage(this.p);
+      return;
+    }
+    // (no nearer for long — water the charts did not show: near the buoy the harbour's pilot comes out to her, far from it
+    // she tries another harbour. Once she went round and round before one for sixteen hours)
+    if (!this.best || d < this.best.d - 25) this.best = { d, t: T };
+    else if (T - this.best.t > this.LOST && TRAWL.phase === 'stowed') {
+      if (d < 320) {
+        this.go('in');
+        HARBOUR.stage(this.p);
+      } else {
+        this.shun.set(this.p.f.id, T + this.SHUN);
+        this.drop();
+        this.tryT = 5;
+      }
       return;
     }
     if ((this.lookT -= dt) <= 0) {

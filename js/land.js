@@ -189,8 +189,10 @@ const LAND = {
     this.items.delete(id);
     if (!it.mesh) return;
     this.scene.remove(it.mesh);
+    forget(it.mesh);
     for (const m of it.extra) {
       this.scene.remove(m);
+      forget(m);
       if (m.userData.own) m.geometry.dispose();
     }
     // (a buoy's and a lighthouse's geometry are everybody's)

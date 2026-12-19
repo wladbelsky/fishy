@@ -313,30 +313,6 @@ const KIT = {
     a.setXYZ(i, c.r, c.g, c.b);
     a.needsUpdate = true;
   },
-  /* what the material does, part by part: `off` (a Set of these) leaves some out — only for js/watch.js, which looks for
-     the one a driver cannot make (`least`). `salt`: a trace of light that is in no other, so that the shader is made
-     anew and not taken from those the renderer keeps */
-  PARTS: [
-    'fog',
-    'flood',
-    'lamps',
-    'windows',
-    'rough',
-    'wet',
-    'fresnel',
-    'mirror',
-    'net',
-    'seams',
-    'planks',
-    'worn',
-    'rust',
-    'weed',
-    'trim',
-    'hull',
-    'slots',
-    'two sides',
-    'standard',
-  ],
   /* the floodlights' light on a face, as a number: n its normal, p its place, a and b the lamps' places. Numbers only,
      and the length by way of its square: the driver of a telephone (Adreno 750) refused the whole shader for a vector
      over its own length and a vector the lamps were summed in. */
@@ -352,7 +328,7 @@ const KIT = {
       };
     return of(a).add(of(b));
   },
-  material(U, tinted, off = new Set(), salt = 0) {
+  material(U, tinted) {
     const {
       Fn,
       attribute,
@@ -376,10 +352,7 @@ const KIT = {
       cameraPosition,
       smoothstep: ss,
     } = THREE.TSL;
-    const on = p => !off.has(p),
-      m = on('standard') ? new THREE.MeshStandardNodeMaterial({ metalness: 0 }) : new THREE.MeshBasicNodeMaterial();
-    m.side = on('two sides') ? THREE.DoubleSide : THREE.FrontSide;
-    m.fog = on('fog');
+    const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
     m.userData.U = U;
     const K = varying(attribute('kit', 'vec4'), 'vKit'),
       own = attribute('color', 'vec3'),
@@ -397,7 +370,6 @@ const KIT = {
 
     const paint = Fn(() => {
       const c = vec3(VC).toVar();
-      if (!on('slots')) return c;
       c.assign(mix(c, U.c1, sl(1)));
       c.assign(mix(c, U.c2, sl(2)));
       c.assign(mix(c, U.c3, sl(3)));
@@ -419,28 +391,27 @@ const KIT = {
       const y = L.y,
         hullC = mix(
           mix(U.anti, U.boot, ss(0.3, 0.33, y)),
-          on('trim') ? mix(U.c1, U.c3, one(ss(0.26, 0.29, K.z)).mul(ss(0.02, 0.04, K.z))) : U.c1,
+          mix(U.c1, U.c3, one(ss(0.26, 0.29, K.z)).mul(ss(0.02, 0.04, K.z))),
           ss(0.56, 0.59, y)
         ).toVar();
       // weed and slime at the waterline, rust weeping down from the rail and the scuppers
-      if (on('weed'))
-        hullC.assign(
-          mix(
-            hullC,
-            vec3(0.16, 0.2, 0.12),
-            one(ss(-0.4, 0.5, y))
-              .mul(grime.g)
-              .mul(0.55)
-          )
-        );
+      hullC.assign(
+        mix(
+          hullC,
+          vec3(0.16, 0.2, 0.12),
+          one(ss(-0.4, 0.5, y))
+            .mul(grime.g)
+            .mul(0.55)
+        )
+      );
       const rust = ss(0.62, 0.9, streak)
         .mul(ss(0.5, 1.4, y))
         .mul(0.5);
-      if (on('rust')) hullC.assign(mix(hullC, vec3(0.3, 0.13, 0.06), rust));
-      if (on('hull')) c.assign(mix(c, hullC, isHull));
+      hullC.assign(mix(hullC, vec3(0.3, 0.13, 0.06), rust));
+      c.assign(mix(c, hullC, isHull));
       // every painted face: a little uneven, grimier low down
       const worn = grime.r.sub(0.5).mul(0.16).add(1);
-      if (on('worn')) c.mulAssign(mix(float(1), worn, one(isGlass).mul(one(isLamp))));
+      c.mulAssign(mix(float(1), worn, one(isGlass).mul(one(isLamp))));
       // the deck: planks along her, each its own tone, dark seams
       const pz = L.z.div(0.17),
         plank = texture(
@@ -448,14 +419,12 @@ const KIT = {
           vec2(floor(pz).mul(0.137), floor(L.x.div(2.6).add(floor(pz).mul(0.37))).mul(0.071))
         ).r,
         seam = ss(0.42, 0.5, abs(fract(pz).sub(0.5)));
-      const tone = on('planks') ? plank.mul(0.5).add(0.72) : float(1);
-      if (on('planks') || on('seams'))
-        c.assign(mix(c, c.mul(on('seams') ? tone.mul(one(seam.mul(0.45))) : tone), isDeck));
+      c.assign(mix(c, c.mul(plank.mul(0.5).add(0.72)).mul(one(seam.mul(0.45))), isDeck));
       // the net: a mesh of twine
       const nu = fract(L.x.mul(4.1).add(L.y.mul(4.1))),
         nv = fract(L.x.mul(4.1).sub(L.y.mul(4.1)).add(L.z.mul(5.3))),
         twine = max(ss(0.36, 0.5, abs(nu.sub(0.5))), ss(0.36, 0.5, abs(nv.sub(0.5))));
-      if (on('net')) c.assign(mix(c, c.mul(twine.mul(0.75).add(0.4)), isNet));
+      c.assign(mix(c, c.mul(twine.mul(0.75).add(0.4)), isNet));
       // glass by day mirrors the sky
       const V = normalize(cameraPosition.sub(positionWorld)),
         R = reflect(V.negate(), normalWorld),
@@ -464,15 +433,11 @@ const KIT = {
           .pow(3)
           .mul(0.7)
           .add(0.25);
-      if (on('mirror') || on('fresnel'))
-        c.assign(mix(c, mix(vec3(0.03, 0.05, 0.07), on('mirror') ? sky : U.skyUp, on('fresnel') ? fr : 0.4), isGlass));
-      if (on('wet')) c.assign(mix(c, c.mul(0.62), wet));
-      if (salt) c.addAssign(salt);
+      c.assign(mix(c, mix(vec3(0.03, 0.05, 0.07), sky, fr), isGlass));
+      c.assign(mix(c, c.mul(0.62), wet));
       return c;
     })();
-    if (!on('standard')) return m;
-    if (on('rough'))
-      m.roughnessNode = mix(mix(float(0.72), float(0.12), isGlass), float(0.3), wet).add(is(KIND.rope).mul(0.2));
+    m.roughnessNode = mix(mix(float(0.72), float(0.12), isGlass), float(0.3), wet).add(is(KIND.rope).mul(0.2));
     m.emissiveNode = Fn(() => {
       // lit windows (each its own chance, K.z), the lamps themselves, and the floodlights' light on whatever faces them
       const lit = step(K.z, U.lights.mul(1.4).sub(0.2)).mul(isGlass),
@@ -480,20 +445,19 @@ const KIT = {
         lamp = VC.mul(isLamp).mul(U.lights.mul(7).add(0.25));
       const base = mix(paint, U.c1, isHull),
         sum = vec3(0).toVar();
-      if (on('windows')) sum.addAssign(win);
-      if (on('lamps')) sum.addAssign(lamp);
-      if (on('flood'))
-        sum.addAssign(
-          base
-            .mul(U.lampCol)
-            .mul(
-              this.flood(normalWorld, positionWorld, U.lampA, U.lampB)
-                .mul(U.lights)
-                .mul(one(isGlass))
-                .mul(one(isLamp))
-                .mul(0.9)
-            )
-        );
+      sum.addAssign(win);
+      sum.addAssign(lamp);
+      sum.addAssign(
+        base
+          .mul(U.lampCol)
+          .mul(
+            this.flood(normalWorld, positionWorld, U.lampA, U.lampB)
+              .mul(U.lights)
+              .mul(one(isGlass))
+              .mul(one(isLamp))
+              .mul(0.9)
+          )
+      );
       return sum;
     })();
     return m;

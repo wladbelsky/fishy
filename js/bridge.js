@@ -426,6 +426,8 @@ const BRIDGE = {
     if (TRAWL.hold >= TRAWL.CAP) return ['THE HOLD IS FULL', this.hold()];
     if (WEATHER.now.storm > 0.5) return ['RIDING OUT THE STORM', this.hold()];
     if (HELM.mode === 'fish' || (HELM.leg && HELM.leg.shoal)) return ['MAKING FOR A SHOAL', this.hold()];
+    if (HELM.bound && HELM.mode === 'skipper')
+      return [`BOUND FOR ${WORLD.zone(WORLD.temp(HELM.bound.x, HELM.bound.z)).name.toUpperCase()}`, this.hold()];
     return ['GEAR ABOARD', this.hold()];
   },
   hold() {

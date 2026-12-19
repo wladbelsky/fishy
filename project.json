@@ -1,8 +1,8 @@
 {
 	"title": "Fishy",
-	"description": "A trawler at work on an endless sea, in procedural 3D. The scene follows your PC clock through the whole day, and the music playing on your PC quietly animates the world. Work in progress: the rewrite of the pixel-art lake.",
+	"description": "A trawler at work on an endless sea, drawn live in 3D.\n\nShe sails and fishes by herself: finds a shoal, shoots her trawl, hauls it, and lands the catch in a harbour. The sky follows your PC clock through the whole day, the weather comes and goes - sun, fog, rain, snow, storms with lightning - and on some nights there is an aurora in the north or a glowing sea in the south. The music playing on your PC quietly stirs the waves, the gulls and the lights; it never turns into a visualiser.\n\nIf you like, take the helm: click on the compass to set a course, on the little fish to go to the nearest shoal, on the anchor to go into harbour. 60 species to find, 31 awards, paints and ornaments for the ship, and a name of your own for her.\n\nTwo views: with the horizon, and isometric. A lighter preset for built-in graphics is picked automatically.",
 	"file": "index.html",
-	"preview": "preview.jpg",
+	"preview": "preview.gif",
 	"type": "web",
 	"version": 2,
 	"visibility": "public",

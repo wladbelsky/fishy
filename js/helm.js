@@ -56,6 +56,10 @@ const HELM = {
     canvas.addEventListener('pointerdown', e => {
       if (e.button === 0) this.click(e.clientX, e.clientY);
     });
+    // (the voyage the log left him on)
+    const g = LOG.d.bound;
+    if (g) this.bound = { x: g[0], z: g[1] };
+    this.trip = randi(...this.TRIP);
     this.buoy = this.buildMark();
     this.buoy.visible = false;
     scene.add(this.buoy);
@@ -219,8 +223,26 @@ const HELM = {
     this.course = Math.atan2(s.x - ORIGIN.x - SHIP.x, -(s.z - ORIGIN.z - SHIP.z));
     return { x: s.x - ORIGIN.x, z: s.z - ORIGIN.z, thr: 1, shoal: s.id, until: T + 900 };
   },
+  /* wherever he is, if the skipper has not got out of a circle of STUCK m in as many minutes of steaming he thinks of
+     something else: other grounds, another way */
+  STUCK: [250, 600], // m, s
+  stuck: null,
+  rut(dt) {
+    const S = SHIP,
+      x = ORIGIN.x + S.x,
+      z = ORIGIN.z + S.z,
+      k = this.stuck;
+    if (!k || Math.hypot(x - k.x, z - k.z) > this.STUCK[0]) this.stuck = { x, z, t: 0 };
+    else if ((k.t += dt) > this.STUCK[1]) {
+      this.stuck = null;
+      this.leg = this.avoid = null;
+      this.bound = this.grounds();
+      this.course = angleWrap(S.hdg + Math.PI);
+    }
+  },
   skipper(dt) {
     const S = SHIP;
+    this.rut(dt);
     // the gear is out: he keeps the tow's course, whatever he had in mind
     if (TRAWL.out() || TRAWL.phase === 'tow') {
       this.leg = null;
@@ -242,7 +264,7 @@ const HELM = {
     if (!L) {
       const f = this.fishLeg();
       if (f) L = this.leg = f;
-      else if (Math.random() < 0.14 && S.v > 2) {
+      else if (!this.bound && Math.random() < 0.14 && S.v > 2) {
         // hove to for a while: the engine eased, she lies to the sea
         L = this.leg = { x: S.x + S.fwd.x * 200, z: S.z + S.fwd.z * 200, thr: 0, until: T + rand(9, 22), own: true };
       } else L = this.leg = this.nextLeg();
@@ -250,16 +272,72 @@ const HELM = {
     this.steer(L.x, L.z, L.thr, L.thr === 0);
   },
   /* the skipper's next leg: of a few he could sail, clear water all the way, the best by where it ends */
+  /* ---- the skipper's voyages: he does not fish one water for ever. After a few hauls (`TRIP`) he is bound for other
+     grounds, some kilometres off: where species live that the atlas has not, or, with all of them found, wherever it has
+     been longest since he was. On the way he shoots his trawl only now and then (`PASSING`), and for what lies on it. ---- */
+  TRIP: [3, 6], // hauls on one ground
+  OFF: [5000, 17000], // m to the next
+  THERE: 1500, // m from it he has arrived
+  PASSING: 540, // s between two hauls under way
+  BOUND: 1.7, // how much a leg towards it is worth
+  bound: null, // { x, z } in the world, while he is on his way
+  trip: 0, // hauls left on this ground
+  lastHaul: -1e9,
+  grounds() {
+    const x = ORIGIN.x + SHIP.x,
+      z = ORIGIN.z + SHIP.z,
+      here = WORLD.temp(x, z),
+      quest = LOG.quest(here),
+      // (nothing is missing, or it is here: the far side of the waters he is in)
+      want = quest === null ? (here > 0 ? rand(-1, 0.1) : rand(-0.1, 1)) : quest;
+    let best = null;
+    for (let i = 0; i < 28; i++) {
+      const a = rand(TAU),
+        d = rand(...this.OFF),
+        px = x + Math.sin(a) * d,
+        pz = z - Math.cos(a) * d;
+      if (!WORLD.clear(px, pz, 25)) continue;
+      const score = -2.2 * Math.abs(WORLD.temp(px, pz) - want) - d / 30000 + rand(0.25);
+      if (!best || score > best.score) best = { score, x: px, z: pz };
+    }
+    return best && { x: best.x, z: best.z };
+  },
+  /* a haul has come up (js/trawl.js) */
+  hauled() {
+    this.lastHaul = T;
+    if (this.bound || --this.trip > 0) return;
+    this.bound = this.grounds();
+    // (and not first to the end of the leg he was on)
+    if (this.leg && this.leg.own) this.leg = null;
+  },
+  /* is he nearly there, and what is his bearing to it? */
+  passage() {
+    const b = this.bound;
+    if (!b) return null;
+    const dx = b.x - ORIGIN.x - SHIP.x,
+      dz = b.z - ORIGIN.z - SHIP.z,
+      dist = Math.hypot(dx, dz);
+    if (dist < this.THERE) {
+      this.bound = null;
+      this.trip = randi(...this.TRIP);
+      return null;
+    }
+    return { dist, brg: Math.atan2(dx, -dz) };
+  },
   nextLeg() {
     const S = SHIP,
       x = ORIGIN.x + S.x,
       z = ORIGIN.z + S.z,
+      way = this.passage(),
       // the water he would be in: where there are species the atlas has not (js/log.js)
       here = WORLD.temp(x, z),
       want = LOG.quest(here);
     let best = null;
-    for (let c = 0; c < 10; c++) {
-      const crs = angleWrap(this.course + (c < 9 ? rand(-1.2, 1.2) : Math.PI)),
+    for (let c = 0; c < (way ? 14 : 10); c++) {
+      const crs = angleWrap(
+          // (bound for somewhere he looks that way first, and round what lies in it)
+          way && c < 8 ? way.brg + rand(-0.9, 0.9) : this.course + (c < 9 ? rand(-1.2, 1.2) : Math.PI)
+        ),
         d = rand(400, 1100),
         dx = Math.sin(crs),
         dz = -Math.cos(crs);
@@ -272,7 +350,8 @@ const HELM = {
         isle = WORLD.near(ex, ez, 2400, 'sights').filter(f => f.kind !== 'skerries' || Math.random() < 0.5);
       let score = Math.random() * 0.5 - 0.35 * Math.abs(angleWrap(crs - this.course));
       if (dep > this.BANK[0] && dep < this.BANK[1]) score += 1.2;
-      if (want !== null)
+      if (way) score += this.BOUND * Math.cos(angleWrap(crs - way.brg));
+      else if (want !== null)
         score += this.QUEST * clamp((Math.abs(here - want) - Math.abs(WORLD.temp(ex, ez) - want)) / 0.05, -1, 1);
       for (const f of isle) {
         const k = Math.hypot(f.x - ex, f.z - ez) - (f.R || 200);

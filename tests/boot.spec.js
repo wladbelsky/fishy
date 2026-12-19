@@ -248,3 +248,56 @@ test('the frame limit: even frames on a 60, 120 and 165 Hz screen, 30 on the low
   expect(r.we165[0]).toBeGreaterThan(58); // Wallpaper Engine's limit exactly, frames two and three of the screen's apart
   expect(r.none[0]).toBe(144);
 });
+
+test('a word at the first start: once, for somebody new; a click or a while takes it away', async ({ wp }) => {
+  await wp.boot({ we: false, query: '?hour=13&hello=1' });
+  const r = await wp.page.evaluate(async () => {
+    const o = { none: !HELLO.el };
+    __t.sim(3);
+    const E = document.getElementById('hello'),
+      C = E.querySelector('.card').getBoundingClientRect();
+    o.rows = E.querySelectorAll('.row').length;
+    o.in = C.top >= 0 && C.bottom <= innerHeight && C.left >= 0 && C.right <= innerWidth;
+    o.kept = localStorage.getItem('fishy.hello');
+    o.first = HELLO.first();
+    E.querySelector('.go').click();
+    o.gone = HELLO.el === null;
+    // again, and nobody there to click
+    HELLO.show();
+    __t.sim(HELLO.STAY + 1);
+    o.alone = HELLO.el === null;
+    // new, and one who has fished already
+    localStorage.removeItem('fishy.hello');
+    o.fresh = HELLO.first();
+    LOG.d.hauls = 9;
+    o.old = HELLO.first();
+    return o;
+  });
+  expect(r).toEqual({
+    none: true,
+    rows: 6,
+    in: true,
+    kept: 'shown',
+    first: false,
+    gone: true,
+    alone: true,
+    fresh: true,
+    old: false,
+  });
+});
+
+for (const size of [
+  { width: 375, height: 740 },
+  { width: 800, height: 360 },
+])
+  test(`the first word fits a telephone, ${size.width} × ${size.height}`, async ({ wp }) => {
+    await wp.page.setViewportSize(size);
+    await wp.boot({ we: false, query: '?hour=13&hello=1' });
+    const r = await wp.page.evaluate(() => {
+      __t.sim(3);
+      const C = document.querySelector('#hello .card'),
+        b = C.getBoundingClientRect();
+      return [b.top >= 0, b.bottom <= innerHeight, C.scrollHeight <= C.clientHeight + 1, b.right <= innerWidth];
+    });
+    expect(r).toEqual([true, true, true, true]);
+  });
