@@ -1,8 +1,9 @@
 'use strict';
 /* ===== Is there a picture at all? =====
    On a telephone of the user's (2026-12-19) the ship sailed, the compass turned and the canvas stayed black: in Chrome
-   for Android, with WebGPU; with WebGL 2 (Firefox, or ?gl=webgl2) all is drawn. Until it is known what its WebGPU does
-   not take — the sibling wallpapers do draw with it there — an Android telephone starts with WebGL 2 (`ANDROID`). A page
+   for Android, with WebGPU; with WebGL 2 (Firefox, or ?gl=webgl2) all was drawn. Its driver refused one shader, the
+   kit's with a colour an instance (js/kit.js, `many`), and WebGPU drops a whole pass for one bad pipeline in it. So a
+   refusal is told under the splash (`refused`, `checked`) and the page starts again with WebGL 2. But for that, a page
    cannot ask a graphics driver what is the matter with it, but it can look at what came out: `look` reads a frame back,
    very small, a few times after the start (`AT`), and if all of it is black goes one step down —
      no bloom      one pixel that is not a number is spread by the glow's blur over the whole frame (js/main.js keeps
@@ -11,7 +12,8 @@
      a note        on the screen, with what is known (`report`): there is nothing else to try.
    A graphics device that is lost (a driver restarted, a telephone's page long in the background) leaves the last frame
    or none for ever: the page is loaded again, and if it is lost at the start or twice in `OFTEN` ms, with WebGL 2.
-   What helped is kept for `KEEP` ms for this browser (`fishy.gl`), then WebGPU is tried afresh.
+   What helped is kept for `KEEP` ms for this browser and this version of the page (`fishy.gl`), then WebGPU is tried
+   afresh.
    `?gl=webgpu|webgl2` is an order: nothing is changed of it. `?diag=1` is for finding out: WebGPU whatever the device,
    the report, and a trial of every part of the scene by itself (`trial`) — one that a driver refuses takes the whole
    frame with it (WebGPU drops all of a pass that holds one bad pipeline), so a black frame says nothing of which. */
@@ -22,7 +24,8 @@ const WATCH = {
   OFTEN: 10 * 6e4,
   START: 3e4, // ms from the start: a device lost sooner did not bear the start
   SIZE: 24,
-  ANDROID: CFG.phone && /Android/.test(navigator.userAgent),
+  V: (/[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '',
+  refused: [], // the pipelines a driver would not make
   diag: QS.has('diag'),
   tried: [], // what the trial found, a line a part
   noBloom: false,
@@ -42,9 +45,9 @@ const WATCH = {
       s = null;
     }
     // (another browser, or a new version of it, may do better)
-    this.state = s && s.ua === navigator.userAgent && Date.now() - s.at < this.KEEP ? s : {};
+    this.state = s && s.ua === navigator.userAgent && s.v === this.V && Date.now() - s.at < this.KEEP ? s : {};
     this.noBloom = !!this.state.noBloom;
-    this.webgl = QS.get('gl') === 'webgl2' || (!QS.has('gl') && !this.diag && (this.ANDROID || !!this.state.webgl));
+    this.webgl = QS.get('gl') === 'webgl2' || (!QS.has('gl') && !this.diag && !!this.state.webgl);
     if (this.diag)
       // (the renderer tells the console what a driver refused, and nobody else)
       for (const k of ['error', 'warn']) {
@@ -58,7 +61,7 @@ const WATCH = {
     addEventListener('unhandledrejection', e => this.note((e.reason && e.reason.message) || e.reason));
   },
   keep(o) {
-    Object.assign(this.state, o, { ua: navigator.userAgent, at: Date.now() });
+    Object.assign(this.state, o, { ua: navigator.userAgent, v: this.V, at: Date.now() });
     try {
       localStorage.setItem(this.KEY, JSON.stringify(this.state));
       return true;
@@ -68,7 +71,12 @@ const WATCH = {
     }
   },
   note(m) {
-    m = String(m).slice(0, 400);
+    m = String(m);
+    const bad = /(?:CreateGraphicsPipelines|pipeline creation) failed[^]*?(renderPipeline_\w+)/i.exec(m);
+    if (bad && !this.refused.includes(bad[1])) this.refused.push(bad[1]);
+    // (all that follows from one refusal is that one over again)
+    if (/Invalid (RenderPipeline|CommandBuffer)/.test(m) && this.refused.length) return;
+    m = m.slice(0, 260);
     if (this.errors.length < 12 && !this.errors.includes(m)) this.errors.push(m);
     if (this.el) this.report();
   },
@@ -85,6 +93,16 @@ const WATCH = {
       this.lost(e);
     };
     if (this.diag) this.report();
+  },
+  /* the end of the warm-up: every pipeline was asked for. → the page is being loaded again */
+  async checked() {
+    const d = renderer.backend.device;
+    if (!d || this.diag || QS.has('gl')) return false;
+    // (a refusal is told a little after the work it belongs to)
+    await d.queue.onSubmittedWorkDone();
+    if (!this.refused.length || !this.keep({ webgl: true })) return false;
+    this.reload();
+    return true;
   },
   lost(e) {
     this.note(`device lost: ${e.reason || ''} ${e.message || ''}`);
@@ -193,7 +211,8 @@ const WATCH = {
     await see('the wake map');
     WAKE.draw = () => {};
     parts.forEach((o, i) => (o.visible = shown[i]));
-    for (const i of await only(parts, names)) {
+    const bad = await only(parts, names);
+    for (const i of bad) {
       const o = parts[i],
         kids = o.children.filter(q => q.isMesh || q.isSprite);
       if (kids.length < 2) continue;
@@ -204,8 +223,10 @@ const WATCH = {
       );
       parts.forEach((p, k) => (p.visible = shown[k]));
     }
+    await this.probes(see);
     WAKE.draw = wake;
     WATER.look = look;
+    parts.forEach((o, i) => (o.visible = shown[i]));
     this.noBloom = false;
     updatePipeline();
     this.tried.push('— done —');
@@ -222,6 +243,44 @@ const WATCH = {
       this.n = 0;
     } else if (!this.webgl && !QS.has('gl') && this.keep({ webgl: true, noBloom: false })) this.reload();
     else this.report();
+  },
+  /* the kit's material in each way it is drawn, the one that was refused among them: for the next such driver */
+  async probes(see) {
+    const hid = scene.children.filter(o => !o.isLight && o.visible);
+    for (const o of hid) o.visible = false;
+    const geo = HARBOUR.boxes.geometry,
+      kit = SHIP.model.mat,
+      plain = new THREE.MeshStandardNodeMaterial({ color: 0x888888 }),
+      put = m => {
+        for (let i = 0; i < 2; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 2, 0, 0));
+        return m;
+      },
+      old = mat => {
+        const m = put(new THREE.InstancedMesh(geo, mat, 2));
+        for (let i = 0; i < 2; i++) m.setColorAt(i, new THREE.Color(1, 0.5, 0.2));
+        return m;
+      };
+    for (const [name, m] of [
+      ['one', new THREE.Mesh(geo, kit)],
+      ['many', put(new THREE.InstancedMesh(geo, kit, 2))],
+      ['many, tinted', put(KIT.many(geo, kit, 2))],
+      ['many, a colour an instance', old(kit)],
+      ['plain, a colour an instance', old(plain)],
+    ]) {
+      for (const shadow of [false, true]) {
+        m.frustumCulled = false;
+        m.receiveShadow = shadow;
+        m.position.set(SHIP.x, SHIP.heave + 4, SHIP.z);
+        // (large enough to tell in so small a look)
+        m.scale.setScalar(12);
+        scene.add(m);
+        await see(`kit: ${name}${shadow ? ', shadowed' : ''}`);
+        scene.remove(m);
+      }
+      if (m.isInstancedMesh) m.dispose();
+    }
+    for (const o of hid) o.visible = true;
+    plain.dispose();
   },
   /* what is known, on the screen: for a telephone, which has no console */
   report() {
@@ -240,7 +299,9 @@ const WATCH = {
       l
         ? `varyings ${l.maxInterStageShaderVariables} · textures ${l.maxSampledTexturesPerShaderStage} · uniforms ${l.maxUniformBufferBindingSize}`
         : '',
-      ...this.tried,
+      this.refused.length ? `REFUSED ${this.refused.join(', ')}` : 'no shader refused',
+      ...this.tried.filter(q => q.startsWith('BLACK')),
+      ...this.tried.filter(q => !q.startsWith('BLACK')),
       ...this.errors,
     ]
       .filter(Boolean)

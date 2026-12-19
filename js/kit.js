@@ -297,7 +297,24 @@ const KIT = {
     };
   },
   /* the one material. `U` from KIT.uniforms: a ship has her own, the program is everybody's. */
-  material(U) {
+  /* so many of one geometry, each in a colour of its own (`tint`): the colour goes with the vertex. three's own way
+     (`setColorAt`) takes it to every pixel beside the vertex's, and that shader the driver of the user's telephone
+     refused (Adreno, Chrome, 2026-12-19: VK_ERROR_UNKNOWN) — and WebGPU drops a whole frame for one such. */
+  many(geo, mat, n) {
+    const g = new THREE.BufferGeometry();
+    g.index = geo.index;
+    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    g.boundingSphere = geo.boundingSphere;
+    g.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3));
+    const own = mat.userData;
+    return new THREE.InstancedMesh(g, (own.tinted ??= this.material(own.U, true)), n);
+  },
+  tint(mesh, i, c) {
+    const a = mesh.geometry.attributes.tint;
+    a.setXYZ(i, c.r, c.g, c.b);
+    a.needsUpdate = true;
+  },
+  material(U, tinted) {
     const {
       Fn,
       attribute,
@@ -323,8 +340,10 @@ const KIT = {
       smoothstep: ss,
     } = THREE.TSL;
     const m = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, metalness: 0 });
+    m.userData.U = U;
     const K = varying(attribute('kit', 'vec4'), 'vKit'),
-      VC = varying(attribute('color', 'vec3'), 'vCol'),
+      own = attribute('color', 'vec3'),
+      VC = varying(tinted ? own.mul(attribute('tint', 'vec3')) : own, 'vCol'),
       L = varying(positionLocal, 'vLoc'),
       // (a number a face reaches the pixels interpolated: 2.9999 here, 3.0001 there — round it, never floor it)
       kind = floor(K.x.add(0.5)),

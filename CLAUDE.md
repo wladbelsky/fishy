@@ -77,7 +77,9 @@ Update the status here when a stage is finished.
    the beat; aurora and a glowing sea.
 9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk).
 10. **Finish**: measured on both PCs (UHD 770 — low, 30 fps; RTX 5080 — high, 60), a soak test, README, the preview,
-    `project.json`, this file, a welcome at the first start.
+    `project.json`, this file, a welcome at the first start. **`?diag=1` goes before the release** (the user,
+    2026-12-19): the trial and the probes of js/watch.js, its line in the README; what notices a refused shader or a
+    black frame stays.
 
 Backlog (not in the plan): a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
 moved by a code / QR, installing as an app, a pixel filter as a property.
@@ -371,14 +373,18 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
   hold as a bar. On its side the two halves stand next to each other. The card and the board come up at the bottom.
 - **A black picture** (js/watch.js): in Chrome on the user's Android telephone the ship sailed and the canvas was black,
-  with WebGPU; Firefox there and `?gl=webgl2` draw it. The cause is not found yet (a PC does not show it; the sibling
-  wallpapers do draw with WebGPU there), so **for the time being an Android telephone starts with WebGL 2**
-  (`WATCH.ANDROID`). `?diag=1` is for finding it: WebGPU, what the driver said, and each part of the scene drawn by
-  itself (`trial`) — a pass with one bad pipeline in it is dropped whole. Besides, three things stand against it: `sound` (js/main.js) keeps a pixel that is
-  not a number out of the bloom, which would spread it over the whole frame; under the splash a telephone warms its
-  shaders at a small picture (`WARM_K`); and `WATCH` looks at a few frames and goes a step down if they are black — no
-  bloom, then WebGL 2, then a note on the screen — and starts again when the device is lost. `?diag=1` shows what is
-  known on the page itself; `?gl=webgl2` / `webgpu` is an order.
+  with WebGPU; with WebGL 2 all was drawn. `?diag=1` told why: the driver refused one shader
+  (`CreateGraphicsPipelines failed with VK_ERROR_UNKNOWN`), and **WebGPU drops a whole pass for one bad pipeline in it**.
+  It was the kit's material on an `InstancedMesh` with `instanceColor`; nothing a PC shows. So **the kit's instances are
+  coloured by `KIT.many` / `KIT.tint`** (a `tint` attribute multiplied in the vertex shader, no varying of its own),
+  never by `setColorAt`.
+- What stands against the next one (`WATCH`): a refusal is noticed at the end of the warm-up (`checked`) and the page
+  starts again with WebGL 2, kept for three days or until the next version; a few frames are looked at, and black ones
+  go a step down — no bloom, then WebGL 2, then a note on the screen; a lost device starts the page again; `sound`
+  (js/main.js) keeps a pixel that is not a number out of the bloom, which would spread it over the whole frame; under
+  the splash a telephone warms its shaders at a small picture (`WARM_K`).
+- `?diag=1` is for finding out: WebGPU whatever is kept, what the driver refused, every part of the scene drawn by
+  itself (`trial`) and the kit in each way it is drawn (`probes`). `?gl=webgl2` / `webgpu` is an order.
 
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
@@ -444,7 +450,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=114`.
+  WE's CEF caches aggressively. Current: `v=115`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

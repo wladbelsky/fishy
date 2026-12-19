@@ -72,8 +72,8 @@ const LIFE = {
     K.ink(GREY, KIND.paint).quad([0.13, 0, 0], [0.06, 0, 0.26], [-0.05, 0, 0.26], [-0.04, 0, 0]);
     K.ink(BLACK, KIND.paint).tri([0.06, 0, 0.26], [-0.07, 0, 0.42], [-0.05, 0, 0.26]);
     this.outer = inst(K.mesh(mat), this.N * 2);
-    this.fish = new THREE.InstancedMesh(CATCH.meshes.tuna.geometry, mat, this.LEAPS);
-    for (let i = 0; i < this.LEAPS; i++) this.fish.setColorAt(i, this._c.setRGB(0.8, 0.85, 0.9));
+    this.fish = K.many(CATCH.meshes.tuna.geometry, mat, this.LEAPS);
+    for (let i = 0; i < this.LEAPS; i++) K.tint(this.fish, i, this._c.setRGB(0.8, 0.85, 0.9));
     this.fish.frustumCulled = false;
     this.fish.count = 0;
     scene.add(this.fish);
@@ -245,8 +245,7 @@ const LIFE = {
     l.roll = rand(-0.5, 0.5);
     l.p.set(x, waveH(x, z) - 0.2, z);
     l.v.set(Math.cos(a) * v, rand(3.2, 5) * Math.sqrt(big), Math.sin(a) * v);
-    if (kind) this.fish.setColorAt(i, this._c.setHex(kind.belly).lerp(_lBack.setHex(kind.back), 0.45));
-    this.fish.instanceColor.needsUpdate = true;
+    if (kind) KIT.tint(this.fish, i, this._c.setHex(kind.belly).lerp(_lBack.setHex(kind.back), 0.45));
     this.splash(x, z, 3);
   },
   splash(x, z, n) {

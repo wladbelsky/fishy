@@ -141,7 +141,7 @@ for (const [name, size, most] of [
     }
   );
 
-test('an Android telephone starts with WebGL 2; ?diag=1 tries every part of the scene and puts all back', async ({
+test('a shader refused: the page again with WebGL 2, kept for this version; ?diag=1 tries every part and puts all back', async ({
   wp,
 }) => {
   await wp.boot({ query: '?hour=12&diag=1' });
@@ -156,28 +156,27 @@ test('an Android telephone starts with WebGL 2; ?diag=1 tries every part of the 
     o.same = o.was === seen() && PIPE.key === key && WAKE.draw === draw;
     o.tried = WATCH.tried;
     o.shown = WATCH.el.textContent.includes('everything');
-    // (the same start as a telephone's: by its name, unless the address says otherwise)
-    const start = (android, q) => {
-      const has = QS.has,
-        get = QS.get;
-      QS.has = k => k in q;
-      QS.get = k => q[k] ?? null;
-      WATCH.ANDROID = android;
-      WATCH.diag = 'diag' in q;
-      const warn = [console.error, console.warn];
-      WATCH.init();
-      [console.error, console.warn] = warn;
-      QS.has = has;
-      QS.get = get;
-      return WATCH.webgl;
-    };
-    o.start = [
-      start(true, {}),
-      start(false, {}),
-      start(true, { gl: 'webgpu' }),
-      start(false, { gl: 'webgl2' }),
-      start(true, { diag: '1' }),
-    ];
+    // a driver refuses a shader: told by the renderer, the page is loaded again, and the next start is WebGL 2
+    const has = QS.has.bind(QS);
+    QS.has = k => k !== 'gl' && k !== 'diag' && has(k);
+    QS.get = k => null;
+    WATCH.diag = WATCH.webgl = false;
+    WATCH.refused = [];
+    let loads = 0;
+    WATCH.reload = () => loads++;
+    const real = renderer.backend.device;
+    renderer.backend.device = { queue: { onSubmittedWorkDone: async () => {} } };
+    o.fine = [await WATCH.checked(), loads];
+    WATCH.note(
+      'WebGPU GPUInternalError CreateGraphicsPipelines failed with VK_ERROR_UNKNOWN\n - While initializing [RenderPipeline "renderPipeline_MeshStandardNodeMaterial_21"]'
+    );
+    o.refused = [await WATCH.checked(), loads, WATCH.refused.join()];
+    renderer.backend.device = real;
+    WATCH.init();
+    o.next = WATCH.webgl;
+    WATCH.V += '9';
+    WATCH.init();
+    o.newer = WATCH.webgl;
     return o;
   });
   expect(r.same).toBe(true);
@@ -193,5 +192,33 @@ test('an Android telephone starts with WebGL 2; ?diag=1 tries every part of the 
   expect(new Set(['nothing', 'SKY.mesh', 'WATER'].map(mean)).size).toBe(3);
   for (const part of ['everything', 'no bloom', 'nothing', 'the wake map', 'SKY.mesh', 'WATER'])
     expect(r.tried.some(l => l.includes(part))).toBe(true);
-  expect(r.start).toEqual([true, false, false, true, false]);
+  for (const way of ['kit: one', 'kit: many', 'kit: many, tinted', 'kit: many, a colour an instance'])
+    expect(mean(way), way).not.toBe(mean('nothing'));
+  expect(r.tried.filter(l => l.includes('kit: ')).length).toBe(10);
+  expect(r.fine).toEqual([false, 0]);
+  expect(r.refused).toEqual([true, 1, 'renderPipeline_MeshStandardNodeMaterial_21']);
+  expect([r.next, r.newer]).toEqual([true, false]);
+});
+
+test('no instance of the kit takes its colour to the pixels by itself: a telephone’s driver refuses that shader', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=12' });
+  const r = await wp.page.evaluate(() => {
+    const kit = [],
+      bad = [];
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || !o.geometry.attributes.kit) return;
+      if (o.instanceColor) bad.push(WATCH.name(o));
+      if (o.geometry.attributes.tint)
+        kit.push([o.geometry.attributes.tint.count >= o.instanceMatrix.count, o.material.userData.U !== undefined]);
+    });
+    // what is tinted is tinted: the coats are of four colours
+    const t = CREW.coat.geometry.attributes.tint;
+    return { kit, bad, coats: new Set([0, 1, 2, 3].map(i => [t.getX(i), t.getY(i), t.getZ(i)].join())).size };
+  });
+  expect(r.bad).toEqual([]);
+  expect(r.kit.length).toBeGreaterThan(6);
+  expect(r.kit.every(k => k[0] && k[1])).toBe(true);
+  expect(r.coats).toBeGreaterThan(2);
 });

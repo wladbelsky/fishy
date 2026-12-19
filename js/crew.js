@@ -86,8 +86,9 @@ const CREW = {
     const K = KIT,
       mat = SHIP.model.mat,
       g = SHIP.model.group,
-      inst = n => {
-        const m = new THREE.InstancedMesh(K.mesh(mat).geometry, mat, n);
+      inst = (n, tinted) => {
+        const geo = K.mesh(mat).geometry,
+          m = tinted ? K.many(geo, mat, n) : new THREE.InstancedMesh(geo, mat, n);
         m.frustumCulled = false;
         m.castShadow = m.receiveShadow = true;
         g.add(m);
@@ -98,7 +99,7 @@ const CREW = {
     K.ink(0xffffff, KIND.paint).box(0, 1.1, 0, 0.3, 0.6, 0.46, [0.04, 0.04]);
     K.box(0, 1.46, 0, 0.2, 0.12, 0.26, [0.03, 0.05]);
     K.ink(0xdfe6e4, KIND.paint).box(0, 1.06, 0, 0.3, 0.05, 0.465);
-    this.coat = inst(this.N);
+    this.coat = inst(this.N, true);
     // the head: a face, a beanie
     K.open();
     K.ink(0xd9a383, KIND.paint).cyl([0.01, 1.5, 0], [0.02, 1.72, 0], 0.085, 0.1, 8);
@@ -108,7 +109,7 @@ const CREW = {
     K.open();
     K.ink(0xffffff, KIND.paint).cyl([0, 0.03, 0], [0.02, -0.52, 0], 0.075, 0.058, 6);
     K.ink(0x2b2d30, KIND.dark).box(0.03, -0.59, 0, 0.1, 0.15, 0.09);
-    this.arm = inst(this.N * 2);
+    this.arm = inst(this.N * 2, true);
     // a leg from the hip down, in a boot
     K.open();
     K.ink(0x2f3a46, KIND.paint).cyl([0, 0.06, 0], [0, -0.5, 0], 0.1, 0.085, 7);
@@ -118,9 +119,9 @@ const CREW = {
     const c = new THREE.Color();
     for (let i = 0; i < this.N; i++) {
       c.setHex(this.COATS[i]);
-      this.coat.setColorAt(i, c);
-      this.arm.setColorAt(i * 2, c);
-      this.arm.setColorAt(i * 2 + 1, c);
+      K.tint(this.coat, i, c);
+      K.tint(this.arm, i * 2, c);
+      K.tint(this.arm, i * 2 + 1, c);
       this.men.push({
         i,
         spot: 'below',

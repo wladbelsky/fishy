@@ -260,8 +260,11 @@ function init() {
       return warm();
     })
     .then(settle)
+    .then(() => WATCH.checked())
     .then(
-      () => {
+      again => {
+        // (the splash stays: the page is on its way to WebGL 2)
+        if (again) return;
         if (CFG.phone) renderer.setPixelRatio(RES.base * RES.k);
         shadersReady = true;
         renderer.setAnimationLoop(frame);

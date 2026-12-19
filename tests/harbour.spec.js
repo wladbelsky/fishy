@@ -290,7 +290,16 @@ test('a harbour is lit at night; coming and going leaves nothing behind and make
       Q = WORLD.near(0, 0, 14000, 'land')
         .filter(f => f.harbour && f.name !== 'Gannet Rock')
         .map(f => WORLD.port(f))[0],
-      o = { n: [], programs: renderer.info.memory.programs };
+      o = { n: [], programs: renderer.info.memory.programs, built: 0, let: 0 },
+      build = HARBOUR.build;
+    // (each harbour's own geometry, from its making to its end: the renderer's count alone also goes up by what is
+    // everybody's and only now came into the view)
+    HARBOUR.build = p => {
+      const r = build.call(HARBOUR, p);
+      o.built++;
+      r.mesh.geometry.addEventListener('dispose', () => o.let++);
+      return r;
+    };
     for (let i = 0; i < 3; i++) {
       go(P);
       await look();
@@ -300,6 +309,7 @@ test('a harbour is lit at night; coming and going leaves nothing behind and make
       go(Q);
       await look();
       o.n.push(renderer.info.memory.geometries);
+      o.here = [...LAND.items.values()].filter(i => i.port).length;
     }
     go(P);
     await look();
@@ -312,7 +322,9 @@ test('a harbour is lit at night; coming and going leaves nothing behind and make
     o.made = renderer.info.memory.programs - o.programs;
     return o;
   });
-  expect(r.n[2]).toBeLessThanOrEqual(r.n[1]);
+  expect(r.built).toBeGreaterThan(3);
+  expect(r.built - r.let).toBeLessThanOrEqual(r.here);
+  expect(r.n[2]).toBeLessThan(r.n[0] + 8);
   expect(r.night).toBeGreaterThan(r.day + 8);
   expect(r.made).toBe(0);
 });

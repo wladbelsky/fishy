@@ -668,8 +668,7 @@ const CATCH = {
   init() {
     const rnd = seeded(0xf15);
     for (const f in FISHGEN.FAM) {
-      const m = (this.meshes[f] = new THREE.InstancedMesh(FISHGEN.low(f), SHIP.model.mat, TRAWL.N));
-      for (let i = 0; i < TRAWL.N; i++) m.setColorAt(i, this._c.setRGB(1, 1, 1));
+      const m = (this.meshes[f] = KIT.many(FISHGEN.low(f), SHIP.model.mat, TRAWL.N));
       m.frustumCulled = false;
       m.receiveShadow = true;
       m.visible = false;
@@ -728,10 +727,9 @@ const CATCH = {
       it.s = clamp(0.5 * Math.pow(w.n === 1 ? w.best : k.kg[0], 0.2), this.SMALL, this.BIG) * rand(0.88, 1.12);
       it.fat = k.g.h && F.h ? clamp(k.g.h / F.h, 0.5, 1.9) : 1;
       // (wet scales: lighter than the back's own colour)
-      M.setColorAt(it.at, this._c.setHex(k.back).lerp(_belly.setHex(k.belly), 0.35 + 0.3 * Math.random()));
+      KIT.tint(M, it.at, this._c.setHex(k.back).lerp(_belly.setHex(k.belly), 0.35 + 0.3 * Math.random()));
       it.st = 0;
     }
-    for (const f in this.meshes) this.meshes[f].instanceColor.needsUpdate = true;
     this.poured = 0;
     this.acc = 0;
   },

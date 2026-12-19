@@ -103,9 +103,9 @@ const HARBOUR = {
     K.open();
     K.ink(0xffffff, KIND.paint).box(0, 0.16, 0, 0.84, 0.32, 0.56, [-0.03, -0.03]);
     K.ink(0x9fb0b8, KIND.paint).box(0, 0.33, 0, 0.72, 0.08, 0.44, [0.14, 0.1]);
-    const bx = (this.boxes = new THREE.InstancedMesh(K.mesh(mat).geometry, mat, this.BOXES));
+    const bx = (this.boxes = K.many(K.mesh(mat).geometry, mat, this.BOXES));
     for (let i = 0; i < this.BOXES; i++)
-      bx.setColorAt(i, this._c.setHex([0x5f9fd8, 0xf0cf68, 0xf2efe6][(i * 7 + (i >> 2)) % 3]));
+      K.tint(bx, i, this._c.setHex([0x5f9fd8, 0xf0cf68, 0xf2efe6][(i * 7 + (i >> 2)) % 3]));
     bx.count = 0;
     bx.frustumCulled = false;
     // ---- two lines, bow and stern
