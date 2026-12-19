@@ -198,80 +198,7 @@ test('she handles like a ship: she gathers way and carries it, turns in a circle
   expect(r.vEnd).toBeLessThan(0.3);
 });
 
-test('the view held still, the cursor steers: she heads for the point under it, a near point stops her', async ({
-  wp,
-}) => {
-  await wp.boot({ query: '?hour=13&camerafollow=0' });
-  const r = await wp.run(() => {
-    const S = SHIP,
-      o = {},
-      at = (fx, fy) => HELM.point(innerWidth * fx, innerHeight * fy);
-    // far to the right of her and a little nearer the camera
-    at(0.9, 0.75);
-    const p = HELM.pick(HELM.px, HELM.py, new V3());
-    o.onSea = p.onSea;
-    const az = CAM.az;
-    let moved = 0;
-    // (most of a half circle to come round, at the half speed a point that near asks for)
-    for (let i = 0; i < 1500; i++) {
-      // (a mouse that keeps still is still a mouse: it is the skipper's only after 20 s)
-      if (i % 100 === 0) at(0.9, 0.75);
-      const x = S.x,
-        z = S.z;
-      step(0.05);
-      moved += Math.hypot(S.x - x, S.z - z);
-    }
-    o.mode = HELM.mode;
-    // (the view goes with her, so a still cursor is a stick: the point under it now)
-    HELM.pick(HELM.px, HELM.py, p);
-    o.err = Math.abs(angleWrap(S.hdg - Math.atan2(p.x - S.x, -(p.z - S.z))));
-    o.moved = moved;
-    o.az = CAM.az - az;
-    // the camera followed: she is still near the middle of the frame
-    const q = new V3(S.x, 0, S.z).project(CAM.view);
-    o.ndc = [q.x, q.y];
-    // under the cursor (the middle of the frame is where the camera looks: a little ahead of her): she stops
-    const c = new V3(S.x, 0, S.z).project(CAM.view);
-    for (let i = 0; i < 1200; i++) {
-      if (i % 100 === 0) HELM.point(((c.x + 1) / 2) * innerWidth, ((1 - c.y) / 2) * innerHeight);
-      step(0.05);
-    }
-    o.stopped = S.v;
-    o.mode2 = HELM.mode;
-    return o;
-  });
-  expect(r.onSea).toBe(true);
-  expect(r.mode).toBe('cursor');
-  expect(r.err).toBeLessThan(0.15);
-  expect(r.moved).toBeGreaterThan(60);
-  expect(r.az).toBe(0);
-  expect(Math.abs(r.ndc[0])).toBeLessThan(0.35);
-  expect(r.mode2).toBe('cursor');
-  expect(r.stopped).toBeLessThan(0.8);
-});
-
-test('the view held still, a cursor above the horizon is a bearing: full ahead that way', async ({ wp }) => {
-  await wp.boot({ query: '?hour=13&camerafollow=0' });
-  const r = await wp.run(() => {
-    const S = SHIP;
-    HELM.point(innerWidth * 0.3, innerHeight * 0.1);
-    const p = HELM.pick(HELM.px, HELM.py, new V3()),
-      want = Math.atan2(p.x, -p.z);
-    for (let i = 0; i < 900; i++) {
-      if (i % 100 === 0) HELM.point(innerWidth * 0.3, innerHeight * 0.1);
-      step(0.05);
-    }
-    return { onSea: p.onSea, err: Math.abs(angleWrap(S.hdg - want)), v: S.v, thr: S.want.thr };
-  });
-  expect(r.onSea).toBe(false);
-  expect(r.err).toBeLessThan(0.1);
-  expect(r.thr).toBe(1);
-  expect(r.v).toBeGreaterThan(4.5);
-});
-
-test('a click in the isometric view drops a marker she goes to whatever the mouse does after; reached, it is taken up', async ({
-  wp,
-}) => {
+test('a click in the isometric view drops a marker she goes to; reached, it is taken up', async ({ wp }) => {
   await wp.boot({ query: '?hour=13&camera=iso' });
   const r = await wp.run(() => {
     const S = SHIP,
@@ -280,13 +207,11 @@ test('a click in the isometric view drops a marker she goes to whatever the mous
     o.set = !!HELM.mark;
     const m = HELM.mark.clone();
     o.far = Math.hypot(m.x - S.x, m.z - S.z);
-    // the mouse wanders off to the other side: she does not follow it
     let t = 0,
       near = 1e9,
       seen = false,
       modes = new Set();
     while (HELM.mark && t < 400) {
-      if (Math.round(t * 20) % 60 === 0) HELM.point(innerWidth * 0.9, innerHeight * 0.6);
       step(0.05);
       t += 0.05;
       if (HELM.mark) modes.add(HELM.mode);
@@ -310,30 +235,23 @@ test('a click in the isometric view drops a marker she goes to whatever the mous
   expect(r.near).toBeLessThan(17);
   expect(r.t).toBeLessThan(399);
   expect(r.gone).toBe(true);
-  expect(r.after).toBe('skipper'); // the mouse does not steer in this view: he has her again
+  expect(r.after).toBe('skipper'); // he has her again
 });
 
-test('the skipper: he has her when the mouse has been still 20 s or steering is off, and he keeps her sailing', async ({
-  wp,
-}) => {
+test('the skipper: he has her when nothing is ordered or clicks are off, and he keeps her sailing', async ({ wp }) => {
   await wp.boot({ query: '?hour=13' });
   const r = await wp.run(() => {
     const S = SHIP,
       o = {};
     step(0.05);
-    o.start = HELM.mode; // no mouse yet
-    // (the view held still: the cursor steers)
-    __t.props({ camerafollow: false });
-    HELM.point(innerWidth * 0.8, innerHeight * 0.7);
-    __t.sim(5);
-    o.cursor = HELM.mode;
-    __t.sim(HELM.IDLE);
-    o.idle = HELM.mode;
-    // steering by the mouse off: neither the cursor nor a click
-    __t.props({ mousesteer: false });
+    o.start = HELM.mode;
+    // clicks off: neither the sea, nor the compass, nor its fish
+    __t.props({ mousesteer: false, camera: 'iso' });
+    HELM.setCourse(1);
+    HELM.goFish(FISH.near(0, 0, 9000, TRAWL.now())[0]);
     HELM.click(innerWidth * 0.2, innerHeight * 0.8);
     __t.sim(1);
-    o.off = [HELM.mode, !!HELM.mark];
+    o.off = [HELM.mode, !!HELM.mark, !!HELM.crs, !!HELM.fish];
     // ten minutes of his watch
     let way = 0,
       bad = 0,
@@ -357,9 +275,7 @@ test('the skipper: he has her when the mouse has been still 20 s or steering is 
     return o;
   });
   expect(r.start).toBe('skipper');
-  expect(r.cursor).toBe('cursor');
-  expect(r.idle).toBe('skipper');
-  expect(r.off).toEqual(['skipper', false]);
+  expect(r.off).toEqual(['skipper', false, false, false]);
   expect(r.bad).toBe(0);
   expect(r.way).toBeGreaterThan(1200); // she sails
   expect(r.way).toBeLessThan(5.3 * 600);
@@ -547,32 +463,35 @@ test('a bow coming down into a sea throws spray; none while she lies stopped; th
   expect(r.slams).toBeLessThan(120);
 });
 
-test('the mouse itself: it steers in the view from astern, a click drops the marker in the isometric one; a point is picked truly', async ({
+test('the mouse itself: moving over the picture it steers nothing in either view; a click drops the marker in the isometric one; a point is picked truly', async ({
   wp,
 }) => {
-  for (const cam of ['horizon', 'iso']) {
-    await wp.boot({ query: `?hour=13&camera=${cam}&camerafollow=0` });
+  for (const query of ['?hour=13&camera=horizon', '?hour=13&camera=horizon&camerafollow=0', '?hour=13&camera=iso']) {
+    await wp.boot({ query });
+    const iso = query.endsWith('iso');
     await wp.sim(0.5);
     const vp = wp.page.viewportSize();
-    await wp.page.mouse.move(vp.width * 0.7, vp.height * 0.8);
-    await wp.sim(0.5);
-    const a = await wp.run(() => {
-      // the point picked under a pixel is that pixel's (both cameras: the isometric one is orthographic by its matrix)
-      const p = HELM.pick(HELM.px, HELM.py, new V3()),
-        q = p.clone().project(CAM.view);
-      return {
-        mode: HELM.mode,
-        at: [HELM.px, HELM.py],
-        onSea: p.onSea,
-        back: [((q.x + 1) / 2) * innerWidth - HELM.px, ((1 - q.y) / 2) * innerHeight - HELM.py],
-        want: [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight],
-      };
-    });
-    expect(a.mode).toBe(cam === 'iso' ? 'skipper' : 'cursor');
-    expect(a.at).toEqual([vp.width * 0.7, vp.height * 0.8]);
+    for (const x of [0.2, 0.9, 0.7]) {
+      await wp.page.mouse.move(vp.width * x, vp.height * 0.8);
+      await wp.sim(0.5);
+    }
+    const a = await wp.run(
+      ([x, y]) => {
+        // the point picked under a pixel is that pixel's (both cameras: the isometric one is orthographic by its matrix)
+        const p = HELM.pick(x, y, new V3()),
+          q = p.clone().project(CAM.view);
+        return {
+          mode: HELM.mode,
+          onSea: p.onSea,
+          back: [((q.x + 1) / 2) * innerWidth - x, ((1 - q.y) / 2) * innerHeight - y],
+        };
+      },
+      [vp.width * 0.7, vp.height * 0.8]
+    );
+    expect(a.mode).toBe('skipper');
     expect(a.onSea).toBe(true);
     expect(Math.hypot(...a.back)).toBeLessThan(0.5);
-    await wp.page.mouse.click(vp.width * 0.3, vp.height * 0.75);
+    await wp.page.mouse.click(vp.width * 0.4, vp.height * 0.6);
     await wp.sim(0.5);
     const b = await wp.run(() => {
       const q = HELM.mark && HELM.mark.clone().project(CAM.view);
@@ -582,15 +501,23 @@ test('the mouse itself: it steers in the view from astern, a click drops the mar
         px: q && [((q.x + 1) / 2) * innerWidth, ((1 - q.y) / 2) * innerHeight],
       };
     });
-    expect(b.mode).toBe(cam === 'iso' ? 'mark' : 'cursor');
-    expect(b.seen).toBe(cam === 'iso');
-    if (cam !== 'iso') continue;
+    expect(b.mode).toBe(iso ? 'mark' : 'skipper');
+    expect(b.seen).toBe(iso);
+    if (!iso) continue;
     // (half a second on the camera has followed her a little: the marker is still about where the click was)
-    expect(Math.hypot(b.px[0] - vp.width * 0.3, b.px[1] - vp.height * 0.75)).toBeLessThan(40);
+    expect(Math.hypot(b.px[0] - vp.width * 0.4, b.px[1] - vp.height * 0.6)).toBeLessThan(40);
+    // a marker belongs to this view: gone with it
+    const c = await wp.run(() => {
+      // (the address names this view, and it wins over a property)
+      CAM.setMode('horizon');
+      __t.sim(0.5);
+      return [HELM.mode, !!HELM.mark, HELM.buoy.visible];
+    });
+    expect(c).toEqual(['skipper', false, false]);
   }
 });
 
-test('the view follows her: it swings after her heading from off her quarter, late; the mouse is a wheel', async ({
+test('the view follows her: it swings after her heading from off her quarter, late, never whipping round', async ({
   wp,
 }) => {
   await wp.boot({ query: '?hour=13' });
@@ -598,14 +525,8 @@ test('the view follows her: it swings after her heading from off her quarter, la
     const S = SHIP,
       o = {},
       off = () => angleWrap(CAM.az * DEG - S.hdg);
-    o.follows = [CAM.follows(), CAM.turns()];
+    o.follows = CAM.follows();
     o.start = off();
-    // the mouse over the sea, right of the middle: it steers
-    for (let i = 0; i < 100; i++) {
-      HELM.point(innerWidth * (0.6 + 0.002 * i), innerHeight * 0.7);
-      step(0.05);
-    }
-    o.mode = HELM.mode;
     // a course well round to starboard: the view comes after her, behind her in the turn
     HUD.click(0.3, 0.1);
     step(0.05);
@@ -626,25 +547,16 @@ test('the view follows her: it swings after her heading from off her quarter, la
     // she is in the frame all the while, and the sea ahead of her
     const q = new V3(S.x, 0, S.z).project(CAM.view);
     o.ndc = [q.x, q.y];
-    // the property off: the view goes back to the south and stays, and the cursor steers
+    // the property off: the view goes back to the south and stays, whatever she does
     __t.props({ camerafollow: false });
-    HELM.release();
+    HELM.setCourse(0.5);
     __t.sim(30);
     o.south = Math.abs(angleWrap((CAM.az - 180) * DEG));
-    o.turns = CAM.turns();
-    HELM.point(innerWidth * 0.8, innerHeight * 0.7);
-    __t.sim(1);
-    o.cursor = HELM.mode;
-    // the isometric view never turns, and the cursor does not steer there
-    __t.props({ camerafollow: true, camera: 'iso' });
-    HELM.point(innerWidth * 0.8, innerHeight * 0.7);
-    __t.sim(1);
-    o.iso = [CAM.turns(), HELM.mode];
+    o.held = CAM.follows();
     return o;
   });
-  expect(r.follows).toEqual([true, true]);
+  expect(r.follows).toBe(true);
   expect(Math.abs(r.start - 24 * (Math.PI / 180))).toBeLessThan(0.02);
-  expect(r.mode).toBe('cursor');
   expect(r.ordered).toBe('course');
   expect(r.lag).toBeGreaterThan(0.1); // behind her in the turn
   expect(r.lag).toBeLessThan(0.9);
@@ -653,63 +565,7 @@ test('the view follows her: it swings after her heading from off her quarter, la
   expect(r.onCourse).toBeLessThan(0.05);
   expect(Math.abs(r.ndc[0])).toBeLessThan(0.3);
   expect(r.south).toBeLessThan(0.03);
-  expect(r.turns).toBe(false);
-  expect(r.cursor).toBe('cursor');
-  expect(r.iso).toEqual([false, 'skipper']);
-});
-
-test('the mouse as a wheel: the middle keeps her heading, a side turns her that way, the harder the further', async ({
-  wp,
-}) => {
-  await wp.boot({ query: '?hour=13' });
-  const r = await wp.run(() => {
-    const S = SHIP,
-      o = {},
-      // (a hand on a mouse: it never keeps quite still)
-      hold = (x, sec) => {
-        const h = S.hdg;
-        let way = 0,
-          was = S.hdg;
-        for (let i = 0; i < sec * 20; i++) {
-          if (i % 100 === 0) HELM.point(innerWidth * x, innerHeight * 0.6);
-          step(0.05);
-          way += angleWrap(S.hdg - was);
-          was = S.hdg;
-        }
-        return way;
-      };
-    hold(0.5, 30);
-    o.middle = hold(0.52, 60);
-    o.mode = [HELM.mode, HUD.l2.textContent];
-    o.right = hold(0.95, 30);
-    hold(0.5, 25);
-    o.after = hold(0.5, 40);
-    o.little = hold(0.64, 30);
-    hold(0.5, 25);
-    o.left = hold(0.05, 30);
-    // the mouse left alone: the skipper's again
-    __t.sim(HELM.IDLE + 1);
-    o.idle = HELM.mode;
-    // a marker belongs to the isometric view: gone with it
-    __t.props({ camera: 'iso' });
-    HELM.click(innerWidth * 0.8, innerHeight * 0.4);
-    __t.sim(0.5);
-    o.iso = [HELM.mode, HELM.buoy.visible];
-    __t.props({ camera: 'horizon' });
-    __t.sim(0.5);
-    o.back = [!!HELM.mark, HELM.buoy.visible];
-    return o;
-  });
-  expect(Math.abs(r.middle)).toBeLessThan(0.05);
-  expect(r.mode).toEqual(['cursor', 'STEERED BY THE MOUSE']);
-  expect(r.right).toBeGreaterThan(1.5);
-  expect(r.left).toBeLessThan(-1.5);
-  expect(Math.abs(r.after)).toBeLessThan(0.05); // she steadies on the heading she has come to
-  expect(r.little).toBeGreaterThan(0.1);
-  expect(r.little).toBeLessThan(r.right * 0.6);
-  expect(r.idle).toBe('skipper');
-  expect(r.iso).toEqual(['mark', true]);
-  expect(r.back).toEqual([false, false]);
+  expect(r.held).toBe(false);
 });
 
 test('in a browser the view always follows: the switch is Wallpaper Engine’s, and the drawer does not show it', async ({

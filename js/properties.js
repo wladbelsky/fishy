@@ -104,7 +104,7 @@ const WE_PROPERTIES = {
  },
  "mousesteer": {
   "order": 20,
-  "text": "Steer with the mouse",
+  "text": "Steer by clicking",
   "type": "bool",
   "value": true
  },

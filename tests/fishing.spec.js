@@ -193,6 +193,79 @@ test('an order comes first: the gear is hauled at once, and under an order she s
   expect(r.v).toBeGreaterThan(4.5);
 });
 
+test('a click on the fish of the compass: she makes for that shoal and fishes it, rested or not', async ({ wp }) => {
+  for (const cam of ['horizon', 'iso']) {
+    await wp.boot({ query: `?hour=13&camera=${cam}` });
+    // (the nearest shoal some way off her quarter, so the fish is not over the marks of the card she heads by)
+    await wp.run(() => {
+      const s = FISH.near(0, 0, 9000, TRAWL.now()).find(q => q.k > 0.9);
+      jumpTo(s.x + 330, s.z + 120);
+      TRAWL.rest = 1e9;
+      __t.sim(1);
+    });
+    const box = await wp.page.locator('#compass svg').boundingBox(),
+      at = await wp.run(() => {
+        const a = HUD.bearing(HUD.shoal) - HUD.viewAz() * DEG;
+        return { x: Math.sin(a) * 0.4, y: -Math.cos(a) * 0.4, id: HUD.shoal.id };
+      });
+    await wp.page.mouse.click(box.x + box.width * (0.5 + at.x), box.y + box.height * (0.5 + at.y));
+    const r = await wp.run(() => {
+      step(0.05);
+      const o = { mode: HELM.mode, id: HELM.fish, text: HUD.l2.textContent, fill: HUD.fin.getAttribute('fill') };
+      let t = 0;
+      while (TRAWL.phase === 'stowed' && t < 400) {
+        step(0.05);
+        t += 0.05;
+      }
+      o.shot = [TRAWL.phase, TRAWL.shoal.id, HELM.fish];
+      while (TRAWL.phase !== 'haul' && t < 800) {
+        step(0.05);
+        t += 0.05;
+      }
+      step(0.05);
+      o.got = TRAWL.got;
+      o.after = HELM.mode;
+      return o;
+    });
+    expect(r.mode).toBe('fish');
+    expect(r.id).toBe(at.id);
+    expect(r.text).toMatch(/^TO THE SHOAL · \d+ m$/);
+    expect(r.fill).toBe('#ffd76a');
+    expect(r.shot).toEqual(['shoot', at.id, null]);
+    expect(r.got).toBeGreaterThan(0.3);
+    expect(r.after).toBe('skipper');
+  }
+  // sent to another while she fishes: the gear comes in first; a click beside the fish is a course; a shoal that has
+  // gone is given up
+  const r = await wp.run(() => {
+    const o = {},
+      list = () => TRAWL.shoals.filter(s => s.k > 0.5 && !TRAWL.fished.has(s.id));
+    jumpTo(0, 0);
+    __t.sim(20);
+    TRAWL.begin(null);
+    __t.sim(10);
+    HELM.goFish(list()[0]);
+    o.turned = [TRAWL.phase, HELM.fish === list()[0].id];
+    while (TRAWL.phase !== 'stowed') step(0.05);
+    step(0.05);
+    o.still = HELM.mode;
+    const a = HUD.bearing(HUD.shoal) - HUD.viewAz() * DEG + 0.7;
+    HUD.click(Math.sin(a) * 0.4, -Math.cos(a) * 0.4);
+    step(0.05);
+    o.beside = [HELM.mode, HELM.fish];
+    HELM.goFish(list()[0]);
+    step(0.05);
+    TRAWL.fished.set(list()[0].id, TRAWL.now() + 999);
+    step(0.05);
+    o.gone = [HELM.mode, HELM.fish];
+    return o;
+  });
+  expect(r.turned).toEqual(['haul', true]);
+  expect(r.still).toBe('fish');
+  expect(r.beside).toEqual(['course', null]);
+  expect(r.gone).toEqual(['skipper', null]);
+});
+
 test('the net and the warps follow her way over the sea, and the scene may be moved under them', async ({ wp }) => {
   await wp.boot({ query: '?hour=13' });
   const r = await wp.run(() => {

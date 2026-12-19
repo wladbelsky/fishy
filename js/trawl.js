@@ -12,9 +12,9 @@
    **The gear is two numbers**, not a film: `net` (0 on the drum … 1 all of it in the water) and `warp` (0 the doors
    at the gallows … 1 at the depth they fish). Shooting runs them up, hauling runs them down, so an order in the middle
    of shooting simply turns the gear round where it is.
-   - **Who decides**: the skipper goes looking for shoals (js/helm.js, `fishLeg`) and shoots over one; under the
-     cursor she shoots when it leads her over one. **An order comes first**: under a marker or a course she shoots
-     nothing, and one given while she fishes has the gear hauled at once.
+   - **Who decides**: the skipper goes looking for shoals (js/helm.js, `fishLeg`) and shoots over one; a shoal pointed
+     at on the compass (`HELM.goFish`) she makes for and fishes at once, rested or not. **An order comes first**: under
+     a marker or a course she shoots nothing, and any order given while she fishes has the gear hauled.
    - The gear holds her back (`cap`), whoever steers.
    - Everything lies **in the ship's own frame** (children of her group: nothing to do at a rebase) but is worked out on
      the sea: what is astern lies along the way she came (`astern`, her wake's track) and floats on `waveH`.
@@ -114,6 +114,7 @@ const TRAWL = {
     }
     if (best < 300) return false; // no room for a tow
     this.shoal = shoal;
+    HELM.fish = null; // (what she was sent for is done: the tow is the skipper's)
     this.got = this.bag = this.off = 0;
     this.fishing = false;
     this.go('shoot');
@@ -139,16 +140,10 @@ const TRAWL = {
     }
     if (this.phase === 'stowed') {
       this.rest -= dt;
-      const s = this.shoals[0];
-      if (
-        this.rest <= 0 &&
-        s &&
-        s.k > 0.5 &&
-        s.dist < s.R + 70 &&
-        !this.fished.has(s.id) &&
-        S.v > 1.2 &&
-        (HELM.mode === 'cursor' || (HELM.leg && HELM.leg.shoal))
-      ) {
+      const sent = HELM.mode === 'fish' ? HELM.quarry() : null,
+        own = this.rest <= 0 && HELM.mode === 'skipper' && HELM.leg && HELM.leg.shoal ? this.shoals[0] : null,
+        s = sent || (own && own.k > 0.5 && !this.fished.has(own.id) ? own : null);
+      if (s && s.dist < s.R + 70 && S.v > 1.2) {
         if (!this.begin(s)) this.fished.set(s.id, this.now() + 300);
       }
     } else if (this.phase === 'shoot') {

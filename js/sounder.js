@@ -152,7 +152,7 @@ const SOUNDER = {
       case 'sort':
         return ['SORTING THE CATCH', R.last ? `${Math.round(R.last.kg)} kg` : ''];
     }
-    if (HELM.leg && HELM.leg.shoal) return ['MAKING FOR A SHOAL', this.hold()];
+    if (HELM.mode === 'fish' || (HELM.leg && HELM.leg.shoal)) return ['MAKING FOR A SHOAL', this.hold()];
     return ['GEAR ABOARD', this.hold()];
   },
   hold() {

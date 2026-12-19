@@ -15,7 +15,7 @@ Context for Claude Code when working on this project.
 A trawler at work on an endless procedural sea, drawn in 3D with three.js for Wallpaper Engine (CEF/Chromium); also
 previewable in a normal browser and published on the web. Runs 24/7.
 
-The ship fishes by herself, sails where the mouse sends her, carries her catch to a harbour, and collects what
+The ship fishes by herself, sails where a click sends her, carries her catch to a harbour, and collects what
 a wallpaper can collect: an atlas of species, records, awards that unlock paint. No money, no upgrades, no managing.
 
 Two inputs drive the scene:
@@ -63,7 +63,7 @@ Update the status here when a stage is finished.
 4. **Fishing** — done: the trawl, every phase of it (the net off the drum and over the stern, doors, warps, the cod
    end lifted and opened, the catch on the deck), shoals by place and time, a haul's make-up, the crew, gulls, leaping
    fish, the echo sounder, the catch card; the skipper goes from shoal to shoal. With it the user's word on the helm:
-   the marker is the isometric view's, the mouse steers in the view from astern, the compass in both. See "Fishing".
+   the marker is the isometric view's, the compass works in both, the cursor steers nothing. See "Fishing".
 5. **Species and the atlas**: `FISHGEN` (about eight families), a table of ~60 species (the list agreed with the user),
    the atlas (paged), records, the save, glowing legendaries.
 6. **Harbour and landing**: the harbour generator, the fairway and berthing, the landing scene, the tally board, the
@@ -81,18 +81,17 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ### Decided with the user (2026-12-18)
 - **Procedural 3D**, like the sibling wallpapers; nothing is loaded from a file, no Stable Diffusion.
 - **A trawler and nets from the first frame**; the rod and the rowboat are gone.
-- **The ship is steered by the mouse**, each view by a hand of its own (the user, 2026-12-19, at stage 4: "let the
-  buoy stay in the isometric view only, and the mouse steer only from the camera behind; the compass in both"): **in
-  the isometric view a click on the sea sets a waypoint** she keeps going to after the mouse has left, and the cursor
-  does nothing; **in the horizon view the mouse itself steers**, and there is no marker; **a click on the compass**, in
-  either, is a course she holds; with nothing ordered (or mouse input off in WE) **the skipper** has her — to shoals, to zones with species not yet found, to a harbour when the hold is full.
+- **The ship is steered by clicks; a cursor that only moves steers nothing.** (The user, 2026-12-19. Tried before it:
+  she heads for the point under the cursor; the mouse as a wheel under the view that follows her. On a wallpaper the
+  mouse moves for other reasons, and it took her from the skipper in the middle of his fishing.) **In the isometric
+  view a click on the sea sets a waypoint**; **a click on the compass**, in either view, is a course she holds; **a
+  click on the little fish on its rim** sends her to the nearest shoal, to fish it; with nothing ordered (or mouse
+  input off in WE) **the skipper** has her — to shoals, to zones with species not yet found, to a harbour when the
+  hold is full.
 - **The horizon view follows the ship, late, as Pit Wall's camera follows a car** (the user, 2026-12-19: fixed on the
-  south, a marker could only be dropped on the one side of her — where the sun is). **The place under the cursor cannot
-  steer there**: under a view that turns it moves over the sea and she would circle. (A cursor that remembered a place
-  on the water the user found heavy.) So **there the mouse is a wheel**: how far it is off the middle of the frame is
-  how hard she turns that way, in the middle she keeps her heading. **A switch in Wallpaper Engine** (`camerafollow`)
-  off: the view stays on the south and she heads for the point under the cursor, as stage 2 had it; **in a browser the
-  view always follows** (the switch is not shown there). The isometric view never turns.
+  south, a marker could only be dropped on the one side of her — where the sun is). **A switch in Wallpaper Engine**
+  (`camerafollow`) off: the view stays on the south; **in a browser the view always follows** (the switch is not shown
+  there). The isometric view never turns.
 - **Atmosphere and a collection, not an idle game**: an atlas of species and records, awards → paint, a harbour and
   landing. No money, upgrades, crew management or time away.
 - **Two cameras by a property**: with the horizon and the sky, and isometric. **Both are kept and both polished** (the
@@ -100,7 +99,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   should be drawn for that camera"). It has a sea of its own — see "The sea and the sky".
 - **An endless sea with zones**: "north" colder (floes, icebergs, aurora), "south" warmer (turquoise, reefs); shoals,
   banks and deeps by noise; islands with lighthouses; each zone its own species.
-- **Berthing is always the pilot's**: along a fairway from a sea buoy. Steering her alongside by the cursor would be a
+- **Berthing is always the pilot's**: along a fairway from a sea buoy. Steering her alongside by hand would be a
   chore.
 - **Species have no sprites**: a parametric generator — a family of shape, parameters, a pattern in the shader; a
   species is a row of a table. An atlas card is a render of the same model.
@@ -181,19 +180,15 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **She handles as a ship**: the helm only says a heading and how much engine (`SHIP.want`); rudder, turn rate and
   way each follow at their own pace (`RUD`, `RMAX`, the screw's race turns her at low speed), she heels out of a turn.
 - **Who has the helm** (`HELM.mode`, in this order): `mark` — a click on the sea **in the isometric view** drops the
-  marker buoy, gone with that view (`pick`: a ray
-  through the camera's own matrices, from the near plane — its depth is −1 on WebGL and 0 on WebGPU); she goes to it
-  whatever the mouse does, until it is reached or another order is given. `course` — a click on the compass: that
-  bearing, full ahead, for `COURSE_HOLD` s (`setCourse`; `release`: nothing is ordered any more). `cursor` — **in
-  the horizon view only**: under the view that follows her (`CAM.turns()`) a wheel (`wheel`: `WHEEL` the part of half
-  the frame where it begins and where it is hard over, `SWEEP` how far off her heading she is asked then, `keep` the
-  heading she holds while it is in the middle); with `camerafollow` off in WE the point under the pointer, faster the
-  further it is, stopped within `NEAR`, above the horizon a bearing. `skipper` — nothing ordered and the mouse still for
-  `IDLE` s, or `CFG.steer` off (property `mousesteer`: then no order is taken at all): legs of a few hundred metres
-  of clear water, to a shoal he knows of first (`fishLeg`), else the one that ends on a fishing bank or with an island
-  in sight, now and then hove to; while the trawl is out he keeps the tow's course. `TRAWL.cap()` limits the engine
-  whoever steers. The pointer is listened for
-  on the canvas only: a click on the compass is not a click on the sea.
+  marker buoy, gone with that view (`pick`: a ray through the camera's own matrices, from the near plane — its depth
+  is −1 on WebGL and 0 on WebGPU); she goes to it whatever the mouse does, until it is reached or another order is
+  given. `course` — a click on the compass: that bearing, full ahead, for `COURSE_HOLD` s (`setCourse`; `release`:
+  nothing is ordered any more). `fish` — a click on the compass' fish (`goFish`, `quarry`): she makes for that shoal,
+  after it if it drifts, and shoots over it, rested or not. `skipper` — nothing ordered, or `CFG.steer` off (property
+  `mousesteer`: then no order is taken at all): legs of a few hundred metres of clear water, to a shoal he knows of
+  first (`fishLeg`), else the one that ends on a fishing bank or with an island in sight, now and then hove to; while
+  the trawl is out he keeps the tow's course. `TRAWL.cap()` limits the engine whoever steers. The pointer is listened
+  for on the canvas only: a click on the compass is not a click on the sea.
 - **The horizon view follows her** (`CAM.follow`): its target runs after her with a lag and a little ahead, and its
   bearing `az` is on a critically damped spring (`SWING`, in pieces of ≤ 0.05 s) towards her heading + `QUARTER` (24°:
   she is seen from off her quarter, not from dead astern) — in a turn the view is behind her and comes round.
@@ -203,8 +198,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **The compass** (`HUD`, js/hud.js; property `compass`): an SVG built in code, bottom left. **It is the view seen from
   above** — its top is where the camera looks, in either view — so a click on it means the direction a click on the
   sea would: the card turns under a fixed lubber's mark, the ship in its middle lies as she heads, a brass bug at the
-  course ordered, a flag at the marker's bearing, a ring the way the mouse has her go, a small
-  fish at the nearest shoal's. A click on the card: `HELM.setCourse`; on the
+  course ordered, a flag at the marker's bearing, a small
+  fish at the nearest shoal's (`HUD.shoal`; brass while she is sent there). A click on the card: `HELM.setCourse`; on the
   ship in the middle: `HELM.release`. Under it her heading and speed and who has the helm. Its DOM is written only
   where something changed. Under it too (stage 3) the water she is in and its depth, and the island in sight.
 - **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
@@ -266,7 +261,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   greenish, `shallowW` turquoise only in the warmest seas) in patches of sand and weed.
 - **The pilot** (js/helm.js, `pilot` / `plan`): whoever steers she keeps `SAFE` m of water under her and off the bergs —
   the heading wanted if it is clear for `LOOK` m, else the nearest that is, slower for a sharp one; stopped with none.
-  A marker on land, or the cursor over it, is moved out to the water (`seaward`).
+  A marker on land is moved out to the water (`seaward`).
 - **Ships on the horizon** (`TRAFFIC`): one coaster, one tanker, one trawler in another paint, built at the start
   (hidden: warmed), let in every `GAP` s on a course through clear water passing `CPA` m off, let go when far.
 - `jumpTo(x, z)` (js/main.js) puts her anywhere in the world: the scene moved under her, what is near built at once.
@@ -283,9 +278,10 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   turns the gear round where it is (`ordered`). `phase`: stowed → shoot → tow → haul → lift → spill → sort → stow;
   `TIME`, `TOW`, `REST` how long, `THR` the most engine in each. About four and a half minutes a round, and as much
   steaming between.
-- **Who shoots**: the skipper over a shoal he made for (`choice`: near, rich, not `fished`, clear water to it), or the
-  mouse when it takes her over one. **An order comes first**: a marker or a course has the gear hauled, and under one
-  she shoots nothing. Hauled before it has fished (`fishing` false) the bag comes up empty and no haul is counted.
+- **Who shoots**: the skipper over a shoal he made for (`choice`: near, rich, not `fished`, clear water to it); one
+  pointed at on the compass (`HELM.goFish`) she fishes at once. **An order comes first**: a marker or a course has the
+  gear hauled, and under one she shoots nothing. Hauled before it has fished (`fishing` false) the bag comes up empty
+  and no haul is counted.
 - **The gear is drawn in her own frame** (children of her group: nothing to do at a rebase) but worked out on the sea
   (`GEAR`): what is astern lies along her wake's track (`TRAWL.astern`) and floats on `waveH`. The net is one band
   rewritten in place (`way`, `lay`), always its after part, measured from the cod end. The bag (`cod`) hangs by a
@@ -343,7 +339,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/trawl.js` | `TRAWL`: the round of work (`phase`, `net`, `warp`, `begin`, `ordered`, `cap`, `astern`, `hold`); `GEAR`: the net, doors, warps and bag as they are seen; `CATCH`: the fish on the deck |
 | `js/crew.js` | `CREW`: the hands on deck — places by phase, the ways to them, poses |
 | `js/life.js` | `LIFE`: gulls, leaping fish, the shoals' patches given to the sea |
-| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'cursor' / 'skipper'), the pointer (`point`, `click`, `pick`, `wheel`), `setCourse` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
+| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
 | `js/hud.js` | `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
 | `js/sounder.js` | `SOUNDER`: the echo sounder (`ping`, `draw`, `words`); `kilos` |
 | `js/card.js` | `CARD`: a haul's card, its fish drawn as SVG |
@@ -364,7 +360,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=108`.
+  WE's CEF caches aggressively. Current: `v=109`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -476,8 +472,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     sun and the moon in the horizon view's frame, the moon's phase by the date, the `clouds` property, the generated
     textures the same at every start.
   - `tests/ship.spec.js`: the model (whole, the same twice, its budget; the showroom), the hull's formula, how she
-    floats on either sea (on its height, her deck dry) and handles, the view held still: the cursor / a bearing above
-    the horizon; a click's marker (isometric) / the skipper, real mouse events in both views, the mouse as a wheel, the
+    floats on either sea (on its height, her deck dry) and handles, a click's marker (isometric) / the skipper, real mouse events in both views (a move steers nothing), the
     view that follows her (late, never whipping round; the switch; a browser's always follows and its drawer has no
     switch), the compass (a course, the marker's flag, a release, its property), the scene moved under her (places
     kept, the picture the same), her wake in the picture, lamps, spray.
@@ -488,7 +483,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     among skerries for twenty minutes); nothing piles up over a voyage; no shader after the start whatever the world
     shows; the compass names the water; floes shoved aside; ships passing through clear water, let go when far.
   - `tests/fishing.spec.js`: js/fish.js run alone (pure; shoals by seed, place and time, each where it can live; a
-    haul's make-up), the skipper's whole round by himself, an order in the middle of it, the net on her way over the sea
+    haul's make-up), the skipper's whole round by himself, an order in the middle of it, a click on the compass' fish, the net on her way over the sea
     and under a rebase, the crew on the deck and never through the gear, gulls and leaping fish (pools, floors, the
     lens), the sounder, the card, no shader and no geometry made by the work.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world

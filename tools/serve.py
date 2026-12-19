@@ -15,9 +15,14 @@ class NoCache(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+class Server(http.server.ThreadingHTTPServer):
+    # the page asks for some thirty scripts at once: with the default queue of 5 Windows refuses some of them, and the
+    # wallpaper starts without a file
+    request_queue_size = 128
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     handler = functools.partial(NoCache, directory=root)
     print(f"serving {root} on :{port}, no-store", flush=True)
-    http.server.ThreadingHTTPServer(("127.0.0.1", port), handler).serve_forever()
+    Server(("127.0.0.1", port), handler).serve_forever()

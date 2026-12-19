@@ -8,8 +8,8 @@
    swings after her heading** (the user, 2026-12-19: fixed on the south, a marker could only be dropped on the one
    side of her): its bearing `az` is on a critically damped spring towards her heading, slow, so in a turn she shows
    her quarter and then the view comes round behind her. **A switch** (the property `camerafollow`, CFG.camFollow):
-   off, the view stays on the south (`SOUTH`), where the sun and the moon cross, and the cursor steers (js/helm.js) —
-   under a view that turns it cannot. Wallpaper Engine only: in a browser the view always follows (`turns`). The
+   off, the view stays on the south (`SOUTH`), where the sun and the moon cross. Wallpaper Engine only: in a browser the
+   view always follows. The
    isometric view never turns. `?az=` holds the bearing.
    **The isometric camera is three's perspective one by its kind, orthographic by its matrix** (Earth Fleet's IsoCamera):
    three keeps everything it draws apart by the camera's kind, and a real OrthographicCamera made every shader anew at
@@ -108,10 +108,6 @@ const CAM = {
   /* the horizon view swings after her: always in a browser, by the property in Wallpaper Engine */
   follows() {
     return !this.held && (!CFG.we || CFG.camFollow);
-  },
-  /* … and the view on the screen is that one: the point under a still cursor moves over the sea */
-  turns() {
-    return CFG.cam !== 'iso' && this.follows();
   },
   rebase(dx, dz) {
     this.tgt.x -= dx;

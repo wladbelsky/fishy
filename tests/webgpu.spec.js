@@ -85,7 +85,7 @@ test('WebGPU: no mesh has more vertex buffers than it takes', async ({ wp }) => 
   await wp.boot({ gl: 'webgpu' });
   expect((await wp.run(() => __t.buffers())).most).toBeLessThanOrEqual(8);
 });
-/* the depth of the near plane differs between the backends: the point under the cursor must not */
+/* the depth of the near plane differs between the backends: the point under a click must not */
 test('WebGPU: the sea under a pixel is picked truly in both views', async ({ wp }) => {
   for (const cam of ['horizon', 'iso']) {
     await wp.boot({ gl: 'webgpu', query: `?hour=13&camera=${cam}` });
