@@ -177,6 +177,7 @@ test('WebGPU: the search for the part a driver refuses asks for a new pipeline a
   });
   const tried = +/\((\d+) tried\)/.exec(r.say)[1];
   expect(r.say).toContain('one REFUSED, one shadowed REFUSED, many REFUSED, many shadowed REFUSED');
+  expect(r.say).toContain('FLOODS: scalar REFUSED, first REFUSED');
   expect(r.say).toContain('REFUSED FOR: mirror + net');
   expect(r.say).toContain('TAKEN WITHOUT: mirror | net');
   expect(r.kit).toBeGreaterThanOrEqual(tried - 2);

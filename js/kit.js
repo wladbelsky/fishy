@@ -337,7 +337,68 @@ const KIT = {
     'two sides',
     'standard',
   ],
-  material(U, tinted, off = new Set(), salt = 0) {
+  /* the floodlights' light on a face, as a number: n its normal, p its place, a and b the lamps' places. All of these
+     say the same (but for 'flat', 'near' and 'one lamp', which leave something out); they are written differently for
+     the driver of the Adreno 750, which refuses the whole shader for 'first' (found by js/watch.js, 2026-12-19). */
+  FLOODS: {
+    /* what is drawn: numbers only, the length by way of its square */
+    scalar(n, p, a, b) {
+      const { dot, max, inverseSqrt } = THREE.TSL,
+        of = P => {
+          const d = P.sub(p),
+            r2 = max(dot(d, d), 0.01);
+          return max(dot(n, d).mul(inverseSqrt(r2)), 0)
+            .mul(0.85)
+            .add(0.15)
+            .div(r2.mul(0.022).add(1));
+        };
+      return of(a).add(of(b));
+    },
+    first(n, p, a, b, guard) {
+      const { dot, max, length, vec3 } = THREE.TSL,
+        flood = vec3(0).toVar();
+      for (const P of b ? [a, b] : [a]) {
+        const d = P.sub(p),
+          l = length(d);
+        flood.addAssign(
+          max(dot(n, d.div(guard ? l.max(0.01) : l)), 0)
+            .mul(0.85)
+            .add(0.15)
+            .div(dot(d, d).mul(0.022).add(1))
+        );
+      }
+      return flood;
+    },
+    guarded: (n, p, a, b) => KIT.FLOODS.first(n, p, a, b, true),
+    'one lamp': (n, p, a) => KIT.FLOODS.first(n, p, a, null),
+    normalized(n, p, a, b) {
+      const { dot, max, normalize } = THREE.TSL,
+        of = P => {
+          const d = P.sub(p);
+          return max(dot(n, normalize(d)), 0)
+            .mul(0.85)
+            .add(0.15)
+            .div(dot(d, d).mul(0.022).add(1));
+        };
+      return of(a).add(of(b));
+    },
+    flat(n, p, a, b) {
+      const { dot, float } = THREE.TSL,
+        of = P => {
+          const d = P.sub(p);
+          return float(0.5).div(dot(d, d).mul(0.022).add(1));
+        };
+      return of(a).add(of(b));
+    },
+    near(n, p, a, b) {
+      const { dot, max, normalize } = THREE.TSL,
+        of = P => max(dot(n, normalize(P.sub(p))), 0).mul(0.2);
+      return of(a).add(of(b));
+    },
+    /* … and 'scalar' on the colour of the vertex alone, not on what the paint makes of it */
+    'plain base': (n, p, a, b) => KIT.FLOODS.scalar(n, p, a, b),
+  },
+  material(U, tinted, off = new Set(), salt = 0, how = 'scalar') {
     const {
       Fn,
       attribute,
@@ -352,7 +413,6 @@ const KIT = {
       fract,
       floor,
       step,
-      length,
       normalize,
       reflect,
       texture,
@@ -463,22 +523,23 @@ const KIT = {
       // lit windows (each its own chance, K.z), the lamps themselves, and the floodlights' light on whatever faces them
       const lit = step(K.z, U.lights.mul(1.4).sub(0.2)).mul(isGlass),
         win = vec3(1.0, 0.72, 0.38).mul(lit).mul(1.6),
-        lamp = VC.mul(isLamp).mul(U.lights.mul(7).add(0.25)),
-        flood = vec3(0).toVar();
-      for (const P of [U.lampA, U.lampB]) {
-        const d = P.sub(positionWorld),
-          r2 = dot(d, d),
-          n = max(dot(normalWorld, d.div(length(d))), 0)
-            .mul(0.85)
-            .add(0.15);
-        flood.addAssign(n.div(r2.mul(0.022).add(1)));
-      }
-      const base = mix(paint, U.c1, isHull),
+        lamp = VC.mul(isLamp).mul(U.lights.mul(7).add(0.25));
+      const base = how === 'plain base' ? VC : mix(paint, U.c1, isHull),
         sum = vec3(0).toVar();
       if (on('windows')) sum.addAssign(win);
       if (on('lamps')) sum.addAssign(lamp);
       if (on('flood'))
-        sum.addAssign(base.mul(U.lampCol).mul(flood).mul(U.lights).mul(one(isGlass)).mul(one(isLamp)).mul(0.9));
+        sum.addAssign(
+          base
+            .mul(U.lampCol)
+            .mul(
+              this.FLOODS[how](normalWorld, positionWorld, U.lampA, U.lampB)
+                .mul(U.lights)
+                .mul(one(isGlass))
+                .mul(one(isLamp))
+                .mul(0.9)
+            )
+        );
       return sum;
     })();
     return m;

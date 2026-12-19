@@ -2,7 +2,7 @@
 /* ===== Is there a picture at all? =====
    On a telephone of the user's (2026-12-19) the ship sailed, the compass turned and the canvas stayed black: in Chrome
    for Android, with WebGPU; with WebGL 2 (Firefox, or ?gl=webgl2) all was drawn. Its driver refuses one shader,
-   the kit's (js/kit.js; what of it is being looked for), and WebGPU drops a whole pass for one bad pipeline in it. So a
+   the kit's, for the floodlights' light as it was first written (js/kit.js, `FLOODS`), and WebGPU drops a whole pass for one bad pipeline in it. So a
    refusal is told under the splash (`refused`, `checked`) and the page starts again with WebGL 2. But for that, a page
    cannot ask a graphics driver what is the matter with it, but it can look at what came out: `look` reads a frame back,
    very small, a few times after the start (`AT`), and if all of it is black goes one step down —
@@ -272,8 +272,8 @@ const WATCH = {
         one: mat => new THREE.Mesh(geo, mat),
         many: mat => new THREE.InstancedMesh(geo, mat, 1),
       },
-      refuses = async (way, shadow, off) => {
-        const mat = KIT.material(KIT.uniforms(), false, off, ++n * 1e-4),
+      refuses = async (way, shadow, off, how) => {
+        const mat = KIT.material(KIT.uniforms(), false, off, ++n * 1e-4, how),
           m = WAYS[way](mat);
         if (m.isInstancedMesh) m.setMatrixAt(0, new THREE.Matrix4());
         m.frustumCulled = false;
@@ -303,8 +303,14 @@ const WATCH = {
     const ways = [];
     for (const way in WAYS)
       for (const shadow of [false, true]) ways.push([way, shadow, await refuses(way, shadow, new Set())]);
+    // (the floodlights' light in each way it can be written: it is what the Adreno 750 refused the first of)
+    const floods = [];
+    for (const how in KIT.FLOODS)
+      floods.push(`${how} ${(await refuses('one', false, new Set(), how)) ? 'REFUSED' : 'taken'}`);
     const bad = ways.find(q => q[2]),
-      all = `KIT: ${ways.map(q => `${q[0]}${q[1] ? ' shadowed' : ''} ${q[2] ? 'REFUSED' : 'taken'}`).join(', ')}`;
+      all =
+        `KIT: ${ways.map(q => `${q[0]}${q[1] ? ' shadowed' : ''} ${q[2] ? 'REFUSED' : 'taken'}`).join(', ')}` +
+        `\nFLOODS: ${floods.join(', ')}`;
     if (bad) {
       const r = await this.least(KIT.PARTS, off => refuses(bad[0], bad[1], off));
       this.say(
