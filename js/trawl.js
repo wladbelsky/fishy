@@ -32,7 +32,7 @@ const TRAWL = {
   REST: [25, 70], // s of steaming before he looks for the next shoal
   FULL: 55, // s inside a shoal fill the net
   THR: { shoot: 0.34, tow: 0.42, haul: 0.24, lift: 0.14, spill: 0.14, sort: 0.5, stow: 0.6 }, // the most engine then
-  SEE: 2600, // m: shoals this near are known (the sounder, the gulls, the skipper)
+  SEE: 2600, // m: shoals this near are known (the compass, the gulls, the skipper)
   SAFE: 20, // m of water he wants for a tow
   N: CFG.low ? 110 : 220, // fish on the deck at most
   phase: 'stowed',

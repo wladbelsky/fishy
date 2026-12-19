@@ -62,7 +62,7 @@ Update the status here when a stage is finished.
    sight under the compass. See "The world".
 4. **Fishing** — done: the trawl, every phase of it (the net off the drum and over the stern, doors, warps, the cod
    end lifted and opened, the catch on the deck), shoals by place and time, a haul's make-up, the crew, gulls, leaping
-   fish, the echo sounder, the catch card; the skipper goes from shoal to shoal. With it the user's word on the helm:
+   fish, the catch card (and an echo sounder, replaced in its review by the telegraph and the gauges); the skipper goes from shoal to shoal. With it the user's word on the helm:
    the marker is the isometric view's, the compass works in both, the cursor steers nothing. See "Fishing".
 5. **Species and the atlas**: `FISHGEN` (about eight families), a table of ~60 species (the list agreed with the user),
    the atlas (paged), records, the save, glowing legendaries.
@@ -85,7 +85,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   she heads for the point under the cursor; the mouse as a wheel under the view that follows her. On a wallpaper the
   mouse moves for other reasons, and it took her from the skipper in the middle of his fishing.) **In the isometric
   view a click on the sea sets a waypoint**; **a click on the compass**, in either view, is a course she holds; **a
-  click on the little fish on its rim** sends her to the nearest shoal, to fish it; with nothing ordered (or mouse
+  click on the little fish on its rim** sends her to the nearest shoal, to fish it; **the engine telegraph** is the
+  throttle; with nothing ordered (or mouse
   input off in WE) **the skipper** has her — to shoals, to zones with species not yet found, to a harbour when the
   hold is full.
 - **The horizon view follows the ship, late, as Pit Wall's camera follows a car** (the user, 2026-12-19: fixed on the
@@ -209,7 +210,8 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   where something changed. Under it too (stage 3) the water she is in and its depth, and the island in sight.
 - **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
   s), and every frame ribbons are drawn from it, from above, into one half-float texture round her (`HALF` m): foam,
-  the slick, the slope of the V's arms; plus a skirt of wash round her waterline. The water's shader reads it by the
+  the slick, the slope of the V's arms — a row of short slanting crests each (`CREST`, `SLANT`; as one smooth band an
+  arm mirrored the sky like a searchlight's beam); plus a skirt of wash round her waterline. The water's shader reads it by the
   pixel's place. Nothing is fed back from frame to frame, so it is the same at any frame rate. **Anything else that
   disturbs the sea is one more ribbon there** (the trawl's doors, a boat, a quay). Its pass has its own scene and an
   orthographic camera — never the scene pass's.
@@ -302,8 +304,13 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   shoal that schools at the surface; kept out of the lens (`LENS`). A shoal is a dark ruffled patch of the sea
   (`WATER.U.shoals`, the three nearest) and fish leaping — by themselves, and some on the beat (`MOOD.takeBeats` is
   consumed here).
-- **The echo sounder** (`SOUNDER`) and **the catch card** (`CARD`): properties `sounder`, `catchcard`. The sounder's
-  paper is drawn anew from its columns three times a second. The card's fish are SVG paths from a kind's numbers.
+- **The bridge** (`BRIDGE`, js/bridge.js; property `instruments`; the user, 2026-12-19: these in place of the echo
+  sounder): the engine telegraph and four gauges (speed, depth, rudder, the warps' strain), an SVG a dial, level with
+  the compass. **The telegraph works**: a click on an order or its lever dragged there is `HELM.setEngine(k)` — so much
+  engine whoever steers, for `COURSE_HOLD` s, a click on the hub gives it back; `TRAWL.cap()`, the pilot and the last
+  metres to a marker hold her below it. The lever is what is asked (by itself when the skipper has it), the red hand
+  what the engine does. Under them the trawl's work in words (`words`).
+- **The catch card** (`CARD`; property `catchcard`): its fish are SVG paths from a kind's numbers.
 - `hold` (kg) and `hauls` live only while the page does: the save is stage 5's, the hold's gauge stage 6's.
 - By hand: `TRAWL.begin(null)` shoots here and now; `TRAWL.got = 0.9; TRAWL.go('haul')` a good haul. Sheets: `-g fishing`.
 
@@ -321,7 +328,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → core → audio → mood → sky → water → wake → kit → trawler → land → traffic → fx → ship → trawl → crew → life → helm → hud → sounder → card → camera → main → properties → settings`.
+- Load order: `world → fish → core → audio → mood → sky → water → wake → kit → trawler → land → traffic → fx → ship → trawl → crew → life → helm → hud → bridge → card → camera → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -344,9 +351,9 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/trawl.js` | `TRAWL`: the round of work (`phase`, `net`, `warp`, `begin`, `ordered`, `cap`, `astern`, `hold`); `GEAR`: the net, doors, warps and bag as they are seen; `CATCH`: the fish on the deck |
 | `js/crew.js` | `CREW`: the hands on deck — places by phase, the ways to them, poses |
 | `js/life.js` | `LIFE`: gulls, leaping fish, the shoals' patches given to the sea |
-| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
+| `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `setEngine` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
 | `js/hud.js` | `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
-| `js/sounder.js` | `SOUNDER`: the echo sounder (`ping`, `draw`, `words`); `kilos` |
+| `js/bridge.js` | `BRIDGE`: the engine telegraph (`telegraph`, `click`, `ORDERS`) and the gauges (`gauge`, `needle`), the gear's work in words (`words`); `kilos` |
 | `js/card.js` | `CARD`: a haul's card, its fish drawn as SVG |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
@@ -365,7 +372,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=110`.
+  WE's CEF caches aggressively. Current: `v=111`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -490,7 +497,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   - `tests/fishing.spec.js`: js/fish.js run alone (pure; shoals by seed, place and time, each where it can live; a
     haul's make-up), the skipper's whole round by himself, an order in the middle of it, a click on the compass' fish, the net on her way over the sea
     and under a rebase, the crew on the deck and never through the gear, gulls and leaping fish (pools, floors, the
-    lens), the sounder, the card, no shader and no geometry made by the work.
+    lens), the telegraph, the gauges, the card, no shader and no geometry made by the work.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world
     too: islands built, the ice, the beams, ships passing; the trawl's every phase; the harness
     counts `createRenderPipeline`), vertex buffers.

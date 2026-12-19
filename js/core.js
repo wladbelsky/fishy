@@ -50,7 +50,7 @@ const CFG = {
   clouds: 1, // how much of the sky they take, × the usual
   steer: true, // clicks steer the ship (off: the skipper always has her)
   compass: true, // the compass is shown
-  sounder: true, // the echo sounder is
+  instruments: true, // the engine telegraph and the gauges are
   card: true, // a haul's card is
   bloom: true,
   scheme: [0.22, 0.35, 0.45],

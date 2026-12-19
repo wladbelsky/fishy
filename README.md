@@ -43,7 +43,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
 | Steer by clicking | a marker in the isometric view, the compass in both (below). Off, the skipper always has her |
 | Compass | a ship's compass in the corner: her heading and speed, who has the helm — and a way to steer (below) |
-| Echo sounder | the sea floor and the fish under her, and what the trawl is doing |
+| Telegraph and gauges | the engine telegraph (below), her speed, the depth, her rudder, the strain on the trawl's warps, and what the trawl is doing |
 | Catch card | what each haul was, for a few seconds once it is on the deck |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
@@ -59,6 +59,8 @@ The frame rate is Wallpaper Engine's own limit (Settings → Performance).
   looks — so a click to the right of its middle sends her to the right of the picture. A click on the little ship in
   its middle hands her back to the skipper.
 - **A click on the little fish on the compass** sends her to the nearest shoal, to fish it.
+- **The engine telegraph** beside the compass is the throttle: click an order from STOP to FULL, or drag its lever. She
+  keeps to it for ten minutes whoever steers; a click on its hub gives the engine back to the skipper.
 - With nothing ordered the skipper sails her: from shoal to shoal, past the islands.
 - Whoever steers, she keeps off the rocks, the shallows and the ice. A marker dropped on land is put in the water
   nearest it. Under the compass: the water she is in (from the Arctic to the Tropics) and its depth, and the island in

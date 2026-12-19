@@ -1,5 +1,5 @@
 // Fishing (stage 4): js/fish.js on its own — pure: shoals by place and time, a haul's make-up — and the work on the
-// screen: the trawl's every phase, the catch on the deck, the crew, gulls and leaping fish, the sounder, the card
+// screen: the trawl's every phase, the catch on the deck, the crew, gulls and leaping fish, the bridge, the card
 const fs = require('fs'),
   path = require('path'),
   vm = require('vm');
@@ -430,49 +430,166 @@ test('gulls come for the catch and leave; fish leap over a shoal, on the beat a 
   expect(r.pool).toEqual([true, true]);
 });
 
-test('the sounder: the bottom where it is, a shoal under her, words for the work; its property', async ({ wp }) => {
+test('the telegraph: a click on an order is the engine’s whoever steers, the hub gives it back, the lever is dragged', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=13' });
+  await wp.run(() => {
+    TRAWL.rest = 1e9;
+    __t.sim(1);
+  });
+  const box = await wp.page.locator('#bridge .telegraph').boundingBox(),
+    at = async k => {
+      const a = await wp.run(k => BRIDGE.angle(k) * DEG, k);
+      return [box.x + box.width * (0.5 + Math.sin(a) * 0.33), box.y + box.height * (0.5 - Math.cos(a) * 0.33)];
+    },
+    look = sec =>
+      wp.run(sec => {
+        __t.sim(sec);
+        return {
+          eng: HELM.eng && HELM.eng.k,
+          want: SHIP.want.thr,
+          v: SHIP.v,
+          mode: HELM.mode,
+          say: [BRIDGE.t1.textContent, BRIDGE.t2.textContent],
+          lever: BRIDGE.lever.getAttribute('transform'),
+          angle: BRIDGE.angle(HELM.eng ? HELM.eng.k : 0),
+        };
+      }, sec);
+  const own = await look(1);
+  expect(own.eng).toBe(null);
+  expect(own.say[1]).toBe('AS THE SKIPPER WILL');
+  await wp.page.mouse.click(...(await at(1)));
+  const full = await look(40);
+  expect(full.eng).toBe(1);
+  expect(full.mode).toBe('skipper'); // he steers on: only the engine is the user's
+  expect(full.say).toEqual(['FULL AHEAD', 'YOUR ORDER']);
+  expect(full.v).toBeGreaterThan(4.6);
+  expect(full.lever).toBe(`rotate(${full.angle})`);
+  await wp.page.mouse.click(...(await at(0)));
+  const stop = await look(60);
+  expect(stop.eng).toBe(0);
+  expect(stop.v).toBeLessThan(0.1);
+  expect(stop.say[0]).toBe('ENGINE STOPPED');
+  // the lever taken hold of and moved to the next orders
+  await wp.page.mouse.move(...(await at(0)));
+  await wp.page.mouse.down();
+  await wp.page.mouse.move(...(await at(0.25)));
+  await wp.page.mouse.move(...(await at(0.5)));
+  await wp.page.mouse.up();
+  await wp.page.mouse.move(...(await at(1)));
+  const slow = await look(40);
+  expect(slow.eng).toBe(0.5);
+  expect(slow.v).toBeGreaterThan(2.2);
+  expect(slow.v).toBeLessThan(2.8);
+  // the hub, and beside the dial's orders (the maker's plate)
+  await wp.page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.85);
+  expect((await look(0.1)).eng).toBe(0.5);
+  await wp.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  expect((await look(0.1)).eng).toBe(null);
+});
+
+test('the engine’s order: never faster than the gear, a marker or the pilot let her; it ends by itself; clicks off, none', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=13&camera=iso' });
+  const r = await wp.run(() => {
+    const o = {};
+    TRAWL.rest = 1e9;
+    __t.sim(20);
+    HELM.setEngine(1);
+    TRAWL.begin(null);
+    while (TRAWL.phase !== 'tow') step(0.05);
+    __t.sim(5);
+    o.tow = [SHIP.want.thr, TRAWL.cap()];
+    TRAWL.reset();
+    TRAWL.rest = 1e9;
+    // the last metres to a marker are still slow ones
+    HELM.mark = new V3(SHIP.x + SHIP.fwd.x * 24, 0, SHIP.z + SHIP.fwd.z * 24);
+    step(0.05);
+    o.mark = SHIP.want.thr;
+    HELM.release();
+    o.kept = HELM.eng && HELM.eng.k;
+    // half ahead on a course: more than nothing, less than all
+    HELM.setCourse(1);
+    HELM.setEngine(0.75);
+    step(0.05);
+    o.course = SHIP.want.thr;
+    HELM.setEngine(0.25);
+    __t.sim(HELM.COURSE_HOLD + 1);
+    o.after = HELM.eng;
+    HELM.setEngine(0);
+    __t.props({ mousesteer: false });
+    step(0.05);
+    HELM.setEngine(0);
+    o.off = HELM.eng;
+    return o;
+  });
+  expect(r.tow[0]).toBe(r.tow[1]);
+  expect(r.mark).toBeLessThan(0.5);
+  expect(r.kept).toBe(1);
+  expect(r.course).toBe(0.75);
+  expect(r.after).toBe(null);
+  expect(r.off).toBe(null);
+});
+
+test('the gauges show what is: speed, depth, rudder, the strain on the warps; words for the work; the property', async ({
+  wp,
+}) => {
   await wp.boot({ query: '?hour=13' });
   const r = await wp.run(() => {
     const o = {},
-      S = SOUNDER,
-      // the row of the column at the right edge where the hard echo of the bottom begins
-      bed = () => {
-        const D = S.img.data,
-          x = S.W - 1;
-        for (let y = 6; y < S.H; y++) {
-          const i = (y * S.W + x) * 4;
-          if (D[i] === 178 && D[i + 1] === 44) return (y / S.H) * S.scale;
-        }
-        return -1;
-      };
-    __t.sim(2);
-    o.text = [S.deep.textContent, S.l1.textContent];
-    o.deep = WORLD.depth(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z);
-    o.bed = bed();
-    o.tall = S.scale / S.H;
-    const s = FISH.near(0, 0, 9000, TRAWL.now()).find(q => q.k > 0.9);
-    jumpTo(s.x, s.z);
-    HELM.leg = { x: SHIP.x, z: SHIP.z, thr: 0, until: 1e9 };
+      G = BRIDGE.g;
     TRAWL.rest = 1e9;
-    __t.sim(3);
-    const c = S.log[S.log.length - 1];
-    o.fish = [c.fish, c.at, s.d];
-    o.len = S.log.length;
-    __t.sim(120);
-    o.full = S.log.length;
-    __t.props({ sounder: false });
+    HELM.setCourse(SHIP.hdg);
+    __t.sim(40);
+    o.speed = [G.speed.at * 12, SHIP.v * 1.944];
+    o.hand = G.speed.hand.getAttribute('transform');
+    o.depth = [G.depth.at, BRIDGE.deep(WORLD.depth(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z))];
+    o.marks = BRIDGE.DEEP.map((d, i) => Math.abs(BRIDGE.deep(d) - i / (BRIDGE.DEEP.length - 1)));
+    o.idle = [G.strain.at, BRIDGE.w1.textContent];
+    HELM.setCourse(SHIP.hdg + 1.5);
+    __t.sim(2);
+    o.stbd = G.rudder.at;
+    HELM.setCourse(SHIP.hdg - 1.5);
+    __t.sim(4);
+    o.port = G.rudder.at;
+    HELM.release();
+    TRAWL.begin(null);
+    while (TRAWL.phase !== 'tow') step(0.05);
+    let lo = 1,
+      hi = 0;
+    for (let i = 0; i < 400; i++) {
+      step(0.05);
+      lo = Math.min(lo, G.strain.at);
+      hi = Math.max(hi, G.strain.at);
+    }
+    o.tow = [lo, hi, BRIDGE.w1.textContent];
+    __t.props({ instruments: false });
     step(0.05);
-    o.off = getComputedStyle(S.el).display;
+    o.off = getComputedStyle(BRIDGE.el).display;
+    // the dials stand level with the compass
+    __t.props({ instruments: true });
+    step(0.05);
+    const t = q => document.querySelector(q).getBoundingClientRect();
+    o.level = [t('#compass svg').top - t('.telegraph').top, t('#compass svg').height - t('.telegraph').height];
     return o;
   });
-  expect(r.text[0]).toMatch(/^\d+(\.\d)? m$/);
-  expect(r.text[1]).toBe('GEAR ABOARD');
-  expect(Math.abs(r.bed - r.deep)).toBeLessThan(r.tall * 2.5 + 2);
-  expect(r.fish[0]).toBeGreaterThan(0.8);
-  expect(Math.abs(r.fish[1] - r.fish[2])).toBeLessThan(r.fish[2] * 0.2 + 3);
-  expect(r.len).toBeLessThan(15);
-  expect(r.full).toBe(232);
+  expect(r.speed[0]).toBeCloseTo(r.speed[1], 5);
+  expect(r.speed[0]).toBeGreaterThan(8);
+  expect(r.hand).toMatch(/^rotate\(-?\d+(\.5)?\)$/);
+  expect(r.depth[0]).toBeCloseTo(r.depth[1], 6);
+  expect(Math.max(...r.marks)).toBeLessThan(1e-9);
+  expect(r.idle).toEqual([expect.closeTo(0, 3), 'GEAR ABOARD']);
+  expect(r.stbd).toBeGreaterThan(0.6);
+  expect(r.port).toBeLessThan(0.4);
+  expect(r.tow[0]).toBeGreaterThan(0.2);
+  expect(r.tow[1]).toBeLessThan(1);
+  expect(r.tow[1] - r.tow[0]).toBeGreaterThan(0.02); // it works in a seaway
+  expect(r.tow[2]).toMatch(/^TOWING · \d:\d\d$/);
   expect(r.off).toBe('none');
+  expect(Math.abs(r.level[0])).toBeLessThan(1);
+  expect(Math.abs(r.level[1])).toBeLessThan(1);
 });
 
 test('the catch card: what the haul was, for a while; its property', async ({ wp }) => {

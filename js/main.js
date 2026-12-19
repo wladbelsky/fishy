@@ -80,7 +80,7 @@ function applyUserProperties(p, src) {
   num('clouds', 'clouds', 0.01);
   bool('steer', 'mousesteer');
   bool('compass', 'compass');
-  bool('sounder', 'sounder');
+  bool('instruments', 'instruments');
   bool('card', 'catchcard');
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
@@ -221,7 +221,7 @@ function init() {
   HELM.init(scene, canvas);
   TRAFFIC.init(scene);
   HUD.init();
-  SOUNDER.init();
+  BRIDGE.init();
   CARD.init();
   CAM.follow(0, true);
   LAND.refresh();
@@ -347,7 +347,6 @@ function jumpTo(x, z) {
   TRAWL.reset();
   CREW.reset();
   LIFE.reset();
-  SOUNDER.reset();
   CAM.follow(0, true);
   CAM.update(0);
   LAND.refresh();
@@ -494,7 +493,7 @@ function step(dt) {
   FX.spray.update(dt, WATER.U.foam.value);
   FX.glow.end();
   HUD.update();
-  SOUNDER.update(dt);
+  BRIDGE.update(dt);
   CARD.update();
   updateLights();
 }

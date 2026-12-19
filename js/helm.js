@@ -11,6 +11,9 @@
      drifts, and shoots her trawl over it (js/trawl.js) — then she is the skipper's, who tows through it;
    - **the skipper**, when nothing is ordered (or clicks are off, `CFG.steer`): he sails on by himself.
    Each order replaces the one before.
+   - **The engine** is an order of its own beside these (`setEngine`, the telegraph's lever, js/bridge.js): so much of it
+     whoever steers, for `COURSE_HOLD` s or until it is given back; the gear in the water (`TRAWL.cap`), the pilot's
+     caution and the last metres to a marker still hold her below it.
    **The pilot** (`pilot`) has the last word whoever steers: she keeps `SAFE` m of water under her and off the bergs
    (`WORLD.clear`). He looks along the heading wanted as far as she runs in half a minute; if that way is not clear he
    takes the nearest heading that is, on the side he turned to last, and slows for a sharp one; with none clear she
@@ -36,6 +39,7 @@ const HELM = {
   mark: null, // the marker's place in the scene (a V3) while one is out
   buoy: null,
   crs: null, // the compass' order: { hdg (a bearing, radians), until (T) }
+  eng: null, // the telegraph's order: { k (0 … 1), until (T) }; null: as whoever steers asks
   fish: null, // the id of the shoal she is sent to
   leg: null, // the skipper's: { x, z, thr, until }
   course: 0, // the bearing his legs veer about
@@ -76,6 +80,10 @@ const HELM = {
     this.crs = { hdg: angleWrap(hdg), until: T + this.COURSE_HOLD };
     this.mark = this.fish = null;
     TRAWL.ordered();
+  },
+  /* the telegraph's order: so much engine (null: given back) */
+  setEngine(k) {
+    this.eng = k === null || !CFG.steer ? null : { k, until: T + this.COURSE_HOLD };
   },
   /* the compass' fish: make for this shoal and fish it (one she is fishing already: let her) */
   goFish(s) {
@@ -128,7 +136,8 @@ const HELM = {
   },
   update(dt) {
     const S = SHIP;
-    if (!CFG.steer) this.mark = this.crs = this.fish = null;
+    if (!CFG.steer) this.mark = this.crs = this.fish = this.eng = null;
+    if (this.eng && T > this.eng.until) this.eng = null;
     if (CFG.cam !== 'iso') this.mark = null;
     if (this.crs && T > this.crs.until) this.crs = null;
     if (this.mark) {
@@ -154,6 +163,12 @@ const HELM = {
         this.mode = 'skipper';
         this.skipper(dt);
       }
+    }
+    // the engine as the telegraph has it: faster than the skipper would, too; but never past a marker, nor onto a shoal
+    // whose turn has not come
+    if (this.eng) {
+      const easy = this.mode === 'mark' || (this.mode === 'fish' && S.want.thr < 1);
+      S.want.thr = easy ? Math.min(S.want.thr, this.eng.k) : this.eng.k;
     }
     this.pilot(dt);
     // (the gear in the water holds her back)

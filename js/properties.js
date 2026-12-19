@@ -114,9 +114,9 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
- "sounder": {
+ "instruments": {
   "order": 31,
-  "text": "Echo sounder",
+  "text": "Telegraph and gauges",
   "type": "bool",
   "value": true
  },

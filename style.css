@@ -240,82 +240,85 @@ canvas#c {
     0 0 10px rgba(0, 0, 0, 0.5);
 }
 
-/* The echo sounder (js/sounder.js): beside the compass, of a height with it, in a brass frame like its. */
-#sounder {
+/* The engine telegraph and the gauges (js/bridge.js): beside the compass, each of its size, the words under them on its
+   lines. */
+#bridge {
   position: fixed;
-  left: calc(26px + clamp(118px, 20vh, 214px) + 30px);
+  left: calc(26px + clamp(118px, 20vh, 214px) + 34px);
   bottom: 66px;
   z-index: 5;
-  width: clamp(168px, 28vh, 300px);
+  display: flex;
+  gap: 26px;
   color: #f1e8cd;
   text-align: center;
   font-family: Georgia, 'Times New Roman', serif;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-  opacity: 0.9;
+  opacity: 0.92;
 }
-#sounder .glass {
-  position: relative;
-  border: 4px solid #b98a3a;
-  border-color: #e6c987 #a2762e #7a5620 #c79a48;
-  border-radius: 9px;
-  overflow: hidden;
-  box-shadow:
-    0 5px 12px rgba(0, 0, 0, 0.45),
-    inset 0 0 0 1px #1b1408;
+#bridge .inst {
+  width: clamp(118px, 20vh, 214px);
 }
-#sounder canvas {
+#bridge svg {
   display: block;
   width: 100%;
   height: auto;
+  font-family: Georgia, 'Times New Roman', serif;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.45));
 }
-#sounder .glass::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 42%, transparent);
+#bridge .telegraph {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  overflow: visible;
 }
-#sounder .top,
-#sounder .foot,
-#sounder .deep {
-  position: absolute;
-  font-size: clamp(9px, 1.25vh, 12px);
-  line-height: 1;
-  text-shadow: 0 0 3px #000;
+#bridge .four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4%;
+  aspect-ratio: 1;
 }
-#sounder .top {
-  left: 5px;
-  top: 5px;
-}
-#sounder .foot {
-  left: 5px;
-  bottom: 5px;
-}
-#sounder .deep {
-  right: 6px;
-  top: 6px;
-  font-size: clamp(12px, 2vh, 19px);
-}
-#sounder .hd {
-  margin-top: 7px;
-  font-size: clamp(9px, 1.3vh, 12px);
-  letter-spacing: 0.16em;
+#bridge .hd,
+#bridge .md {
   white-space: nowrap;
-}
-#sounder .md {
-  margin-top: 2px;
-  min-height: 1.3em;
-  font-size: clamp(8px, 1.15vh, 11px);
-  letter-spacing: 0.14em;
-  opacity: 0.78;
-  white-space: nowrap;
-}
-#sounder .hd,
-#sounder .md {
+  /* (the words may be wider than the dial they are under) */
+  margin-left: -30px;
+  margin-right: -30px;
   text-shadow:
     0 1px 3px rgba(0, 0, 0, 0.8),
     0 0 10px rgba(0, 0, 0, 0.5);
+}
+#bridge .hd {
+  margin-top: 7px;
+  font-size: clamp(9px, 1.4vh, 13px);
+  letter-spacing: 0.12em;
+}
+#bridge .zn {
+  margin-top: 6px;
+  font-size: clamp(9px, 1.3vh, 12px);
+}
+#bridge .md {
+  margin-top: 2px;
+  font-size: clamp(8px, 1.15vh, 11px);
+  letter-spacing: 0.16em;
+  opacity: 0.78;
+}
+/* (the lines under the compass and under the instruments are of one height, empty or not: the dials stand level) */
+#compass .hd,
+#bridge .hd {
+  height: clamp(14px, 2.2vh, 20px);
+  line-height: clamp(14px, 2.2vh, 20px);
+}
+#compass .zn,
+#bridge .zn {
+  height: clamp(12px, 1.7vh, 16px);
+  line-height: clamp(12px, 1.7vh, 16px);
+}
+#compass .md,
+#bridge .md {
+  height: clamp(11px, 1.5vh, 14px);
+  line-height: clamp(11px, 1.5vh, 14px);
 }
 
 /* The catch card (js/card.js): slides in at the top right when a haul lies on the deck. */
@@ -389,11 +392,15 @@ canvas#c {
   opacity: 0.72;
 }
 
-/* a narrow window (a telephone held upright): the sounder stands over the compass */
-@media (max-width: 620px) {
-  #sounder {
+/* a narrow window (a telephone held upright): the instruments stand over the compass */
+@media (max-width: 760px) {
+  #bridge {
     left: 26px;
-    bottom: calc(66px + clamp(118px, 20vh, 214px) + 92px);
+    bottom: calc(66px + clamp(118px, 20vh, 214px) + 72px);
+    gap: 34px;
+  }
+  #bridge .inst {
+    width: 104px;
   }
   #card {
     left: 26px;
