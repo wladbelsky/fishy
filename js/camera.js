@@ -36,18 +36,18 @@ const CAM = {
   view: null,
   tgt: new V3(),
   /* the horizon view: degrees of lens, metres behind and above the target, the compass bearing it looks along
-     (0 north = −Z, 90 east = +X); ?az= turns it */
-  FOV: 38,
-  DIST: 120,
-  HEIGHT: 24,
-  az: QS.has('az') ? parseFloat(QS.get('az')) || 0 : 120,
+     (0 north = −Z, 90 east = +X); ?az= turns it. It looks south, where the sun and the moon cross (js/sky.js), at the
+     water as far beyond the target as it stands behind it: the horizon is 38 % down the frame, 18° of sky above it. */
+  FOV: 50,
+  DIST: 110,
+  HEIGHT: 25,
+  az: QS.has('az') ? parseFloat(QS.get('az')) || 0 : 180,
   /* the isometric view: from the south-west, as the siblings' (it looks along bearing 45, so north is the frame's
      top-left corner and east its top-right), their elevation, metres of sea across the frame's height */
   ISO_AZ: 45,
   ISO_EL: 35.264,
   ISO_H: 150,
   ISO_D: 3000,
-  FOG: [400, 8200], // where the horizon view's distance begins to fade and where it is gone
 
   init() {
     this.persp = new THREE.PerspectiveCamera(this.FOV, 1, 1, 12000);
@@ -68,10 +68,6 @@ const CAM = {
     this.ortho.updateProjectionMatrix();
     this.zoomed = CFG.zoom;
   },
-  /* [near, far] of the scene's fog: the horizon view fades into the sky's horizon, the isometric one has no distance */
-  fog() {
-    return CFG.cam === 'iso' ? [1e6, 2e6] : this.FOG;
-  },
   update(dt) {
     if (this.zoomed !== CFG.zoom) this.resize();
     const t = this.tgt,
@@ -80,15 +76,14 @@ const CAM = {
       const az = this.ISO_AZ * DEG,
         el = this.ISO_EL * DEG,
         c = Math.cos(el) * this.ISO_D;
-      this.ortho.position.set(t.x - Math.sin(az) * c, t.y + Math.sin(el) * this.ISO_D, t.z + Math.cos(az) * c);
-      this.ortho.lookAt(t);
+      this.ortho.position.set(t.x - Math.sin(az) * c, Math.sin(el) * this.ISO_D, t.z + Math.cos(az) * c);
+      this.ortho.lookAt(t.x, 0, t.z);
     } else {
       const az = this.az * DEG,
         d = this.DIST * k,
         h = this.HEIGHT * k;
-      // behind the target, looking over it at the water as far beyond it: the horizon sits a quarter down the frame
-      this.persp.position.set(t.x - Math.sin(az) * d, t.y + h, t.z + Math.cos(az) * d);
-      this.persp.lookAt(t.x, t.y, t.z);
+      this.persp.position.set(t.x - Math.sin(az) * d, h, t.z + Math.cos(az) * d);
+      this.persp.lookAt(t.x + Math.sin(az) * d, 0, t.z - Math.cos(az) * d);
     }
     this.view.updateMatrixWorld();
   },

@@ -46,6 +46,7 @@ const CFG = {
   low: false,
   samples: 4, // multisampling of the scene pass (the canvas itself has none)
   dpr: 1.5, // the most the device's pixel ratio is taken as
+  clouds: 1, // how much of the sky they take, × the usual
   bloom: true,
   scheme: [0.22, 0.35, 0.45],
   we: typeof window.wallpaperRegisterAudioListener === 'function',
@@ -277,3 +278,90 @@ function sceneHour(t) {
   const d = new Date();
   return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 }
+
+/* The moon's phase from the date: 0 new, 0.5 full, 1 new again (the synodic month from the new moon of 6 January 2000,
+   18:14 UTC; good to a few hours, which is far finer than the disc shows) */
+const MOON_MONTH = 29.530588853,
+  MOON_NEW = Date.UTC(2000, 0, 6, 18, 14);
+function moonPhase(ms) {
+  return wrap01((ms - MOON_NEW) / 864e5 / MOON_MONTH);
+}
+
+/* ===== Generated textures =====
+   Nothing is loaded from a file (see CLAUDE.md): these are made at the start from a seeded stream, the same at every
+   start. Both tile, with mipmaps, as data (no colour space).
+     TEX.noise   r: large soft fbm (clouds)   g: a second, another seed (clouds' detail, the moon's seas)
+                 b: fine grain (foam's breakup)   a: lace — thin bright lines round dark cells (foam)
+     TEX.ripple  rg: the slope of a small-wave height field (0.5 = level)   b: that height   a: a coarser lace */
+function tileNoise(N, seed, base, octaves) {
+  const out = new Float32Array(N * N),
+    r = seeded(seed);
+  let amp = 1,
+    sum = 0;
+  for (let o = 0; o < octaves; o++) {
+    const P = base << o,
+      lat = new Float32Array(P * P);
+    for (let i = 0; i < lat.length; i++) lat[i] = r();
+    const cell = N / P;
+    for (let y = 0; y < N; y++) {
+      const fy = y / cell,
+        y0 = Math.floor(fy),
+        ty = fy - y0,
+        sy = ty * ty * (3 - 2 * ty),
+        ya = (y0 % P) * P,
+        yb = ((y0 + 1) % P) * P;
+      for (let x = 0; x < N; x++) {
+        const fx = x / cell,
+          x0 = Math.floor(fx),
+          tx = fx - x0,
+          sx = tx * tx * (3 - 2 * tx),
+          xa = x0 % P,
+          xb = (x0 + 1) % P;
+        const a = lat[ya + xa] + (lat[ya + xb] - lat[ya + xa]) * sx,
+          b = lat[yb + xa] + (lat[yb + xb] - lat[yb + xa]) * sx;
+        out[y * N + x] += (a + (b - a) * sy) * amp;
+      }
+    }
+    sum += amp;
+    amp *= 0.5;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= sum;
+  return out;
+}
+function dataTex(N, chan) {
+  const d = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++)
+    for (let c = 0; c < 4; c++) d[i * 4 + c] = clamp(Math.round(chan[c][i] * 255), 0, 255);
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.generateMipmaps = true;
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+const TEX = (() => {
+  const N = 256,
+    stretch = (a, lo, hi) => a.map(v => clamp((v - lo) / (hi - lo), 0, 1)),
+    lace = (a, p) => a.map(v => Math.pow(1 - Math.abs(2 * clamp((v - 0.5) * 2.4 + 0.5, 0, 1) - 1), p));
+  const big = tileNoise(N, 11, 4, 6),
+    alt = tileNoise(N, 23, 4, 6),
+    fine = tileNoise(N, 37, 32, 3),
+    cells = tileNoise(N, 41, 16, 3),
+    h = tileNoise(N, 53, 8, 5),
+    cells2 = tileNoise(N, 67, 6, 3);
+  // the slope of the small waves' height field, by central differences across the wrap
+  const sx = new Float32Array(N * N),
+    sy = new Float32Array(N * N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const i = y * N + x;
+      sx[i] = 0.5 + (h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)]) * 9;
+      sy[i] = 0.5 + (h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x]) * 9;
+    }
+  return {
+    noise: dataTex(N, [stretch(big, 0.2, 0.8), stretch(alt, 0.2, 0.8), stretch(fine, 0.15, 0.85), lace(cells, 2.2)]),
+    ripple: dataTex(N, [sx, sy, stretch(h, 0.2, 0.8), lace(cells2, 1.6)]),
+  };
+})();

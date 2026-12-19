@@ -55,3 +55,20 @@ test('quick', async ({ wp }) => {
   await wp.sim(1);
   await wp.shot(path.join(OUT, 'quick.jpg'));
 });
+
+/* the sea itself: both views, quiet and under heavy bass, near and far */
+test('waves', async ({ wp }) => {
+  await wp.boot({ query: '?hour=10' });
+  const view = (cam, zoom) => `__t.props({ camera: '${cam}', zoom: ${zoom} });`;
+  await sheet(wp, 'waves.jpg', 3, [
+    ['horizon · quiet', view('horizon', 100) + '__t.sim(8);'],
+    ['horizon · zoom 200', view('horizon', 200)],
+    ['horizon · zoom 50', view('horizon', 50)],
+    ['iso · quiet', view('iso', 100)],
+    ['iso · zoom 200', view('iso', 200)],
+    ['iso · zoom 50', view('iso', 50)],
+    ['horizon · heavy bass', view('horizon', 100) + "__t.sim(14, 'bass');"],
+    ['iso · heavy bass', view('iso', 100)],
+    ['iso · heavy bass · zoom 200', view('iso', 200)],
+  ]);
+});

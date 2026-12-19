@@ -4,8 +4,9 @@ A live wallpaper: a trawler at work on an endless sea, drawn in procedural 3D. T
 the whole day, and the music playing on your PC quietly animates the world around her.
 
 > **Being rewritten.** Fishy was a pixel-art fisherman on a lake; it is being rebuilt from the keel up as a 3D trawler
-> (the plan and its stages are in `CLAUDE.md`). Right now the new skeleton is in: an empty sea under the sky of the
-> hour, in two cameras. The pixel-art lake is in the repository's history.
+> (the plan and its stages are in `CLAUDE.md`). Right now the sea and the sky are in: waves that break into foam, the
+> sun, the moon in its phase, stars and clouds by the hour, in two cameras, with a buoy where the trawler will be. The
+> pixel-art lake is in the repository's history.
 
 ## Where it is going
 
@@ -36,6 +37,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Camera | *Horizon and sky* (a perspective view with the sky in the frame) or *Isometric* |
 | Zoom, % | how close the camera is |
 | Time of day | the PC's clock, a fixed hour, or a day that cycles in so many minutes |
+| Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
 | Graphics quality | *Auto* picks by the graphics card (and measures one it does not know), *Low* (30 fps, lighter picture), *High* |

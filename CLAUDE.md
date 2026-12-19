@@ -48,8 +48,9 @@ Update the status here when a stage is finished.
 0. **Skeleton** — done: the new stack (r187, WebGPU + TSL), the loop, quality presets, the shader warm-up, properties
    and the browser's settings, the test harness and the first tests, Prettier, CI. On the screen: an empty sea under a
    plain sky by the hour, a buoy as a stand-in subject, both cameras.
-1. **Sea and sky**: the water (waves — one table for JS and TSL — Fresnel, foam, the moon's path), the day by the
-   clock, sun / moon / stars / clouds, haze; both cameras on the buoy. The bass already moves the swell.
+1. **Sea and sky** — done: the water (waves — one table for JS and TSL — Fresnel, foam where the crests break, the
+   path of the sun and the moon), the day by the clock, sun / moon with its phase / stars / clouds, haze; both cameras
+   on the buoy, which rides the waves. The bass already lifts the swell. See "The sea and the sky".
 2. **The trawler and the helm**: the model (a showroom page, `models.html`), buoyancy on `waveH`, wake and bow wave,
    lights; cursor → course, click → waypoint, the skipper after the mouse has stood still; a floating origin.
 3. **The world**: the depth field, zones (cold ↔ warm), islands with lighthouses, ice floes and icebergs, buoys, ships
@@ -91,6 +92,45 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **Species have no sprites**: a parametric generator — a family of shape, parameters, a pattern in the shader; a
   species is a row of a table. An atlas card is a render of the same model.
 
+## The sea and the sky (stage 1)
+- **One table of waves** (`WAVE.COMPS`: length, height, bearing off `WAVE.DIR`; trochoidal, steepness `Q`): the shader
+  and JS read the same numbers and the same phases (`WAVE.ph`, advanced in `WATER.update`, sent as uniforms), so what
+  floats stands on the sea that is drawn. `waveH(x, z)` the height, `waveAt(x, z, out)` height and normal — one
+  fixed-point step back through the horizontal shift (the vertices are moved sideways too), close enough for a hull. Only the first `WAVE.GEO` (3) components
+  move vertices, and only near (`r0`…`r1` by their length: far off the grid is too coarse and would crawl); all seven
+  shade every pixel analytically. **A new component is a row; a change of a row changes both sides.**
+- **The sheet** follows the camera's target snapped to its finest cell (`GRID`: cells grow with the distance,
+  `RMAX` 7 km), fading into the sky's own colour before its edge (`EDGE`, `HAZE`; neither in the isometric view).
+  `WAVE.rebase(dx, dz)` is for the floating origin of stage 2: phases are moved so the sea stays as it was (tested).
+- **Shading is by the pixel's footprint** (`px` from `dFdx` / `dFdy` of the world position), never by the camera's
+  kind: a component fades as a pixel outgrows it, foam's lace fades past 4–16 m a pixel, the glitter widens. Both
+  cameras and every zoom go through the same shader with the same programs.
+- **So that it reads as waves from any angle**: relief (a hill-shade of the waves' own slope against a light taken
+  lower than it is, `reliefK` — with a floor at night), the sky mirrored by Fresnel (`SKY.at(R, 'soft')`; a mirrored
+  ray never points under `SKY_MIN`: the horizon's band from the side, the high sky from above — there the steepest faces
+  alone caught the dusk's orange, a rust of specks), light through the crests (`through`, the sun's colour and only by
+  day), the path of whichever light is up.
+- **Foam** (the user: waves and foam, so they can be told apart): `pile` — how far the crests of all components stack
+  at a place — over `foamAt` breaks; inside such a patch the foam lies along the short components' crest lines, torn
+  by a lace stretched along the crests; older foam trails behind (`wake`, the same sum a little later in phase). Crisp
+  edges, soft thickness. Regularity is broken by two noises, each at two scales that share no period: `bend` shifts the
+  place the shading-only components are read at, `group` makes them come in sets. **`foamAt` rises with the swell**
+  (`CARRY`): under heavy bass the sea runs higher and somewhat whiter, not a storm — a sea twice as white on the beat
+  would be a visualiser. `SWELL` [floor, full bass] is the amplitude's range.
+- **The sun and the moon ride low southern arcs** (`SKY.SUN` / `MOON`: sweep and top elevation in degrees) and the
+  horizon camera looks south (`CAM.az` 180, FOV 50, the horizon ~38 % down the frame): whichever is up is in the frame
+  with its path on the water. Not astronomy — the palettes of the hour are authored, the arcs are staged for them.
+  Around dawn and dusk both are up for a while. The moon's lit part is the date's (`moonPhase`), its dark part lets the
+  sky through.
+- **`SKY.at(d, mode)`** is the one sky: `'full'` the dome (gradient, glows, stars hashed by direction, the discs,
+  clouds on a plane, drifting with `WIND`), `'soft'` what the water mirrors (no discs, no stars), `'air'` the colour
+  the distance takes (the scene's `fogNode`, the sheet's far fade). Anything that needs the sky's colour asks it.
+  The isometric view never draws the dome.
+- **The property `clouds`** (%, 0–200; 0: none) scales the cover, which wanders slowly by itself. Weather proper is
+  stage 8.
+- **Tuning by eye**: `-g waves` and `-g hours`; look at dusk and night in the isometric view (what glows there is
+  wrong), at zoom 50 (repetition shows) and under `wp.sim(…, 'bass')`.
+
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
   top-level names unique across files), **no build step** for the wallpaper. npm only for the tests, Prettier and
@@ -112,13 +152,13 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 |---|---|
 | `index.html` | script load order, canvas, splash, the settings button, the WE audio listener at the end of body |
 | `js/three.min.js` | vendored three.js r187 — never edit |
-| `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `seeded`…), `CFG`, `QS`, the quality presets (`gpuName`, `weakGPU`, `CFG.low` / `samples` / `dpr`, `CFG.perf`), the day cycle (`DAY_KEYS`, `dayPalette`, `skyBodies`, `sceneHour`) |
+| `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `seeded`…), `CFG`, `QS`, the quality presets (`gpuName`, `weakGPU`, `CFG.low` / `samples` / `dpr`, `CFG.perf`), the day cycle (`DAY_KEYS`, `dayPalette`, `skyBodies`, `sceneHour`), `moonPhase`, the generated textures `TEX` (`noise`, `ripple`: tileable, from `seeded` streams — `tileNoise`, `dataTex`) |
 | `js/audio.js` | `AudioAnalyzer` — **a verbatim copy** of music-engine's `js/core/audio.js` (not formatted, in `.prettierignore`); `DemoSource`, `WebAudioSource` |
 | `js/mood.js` | `MOOD`: audio → `swell` / `gear` / `sparkle` / `energy` with non-zero idle floors, tagged beats; `WIND` |
-| `js/sky.js` | `SKY`: stage 0 — a dome with the palette's gradient, the direction and strength of whichever light is up |
-| `js/water.js` | `WATER`: stage 0 — a flat sheet in the palette's colour that follows the camera |
-| `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`, `iso`), `tgt`, zoom, the fog's range |
-| `js/main.js` | URL parameters (`URLP`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `buildProbe` (the stand-in buoy, until stage 2), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
+| `js/sky.js` | `SKY`: the sky as a function of a direction (`SKY.at(d, 'full' \| 'soft' \| 'air')`: the dome, what the water mirrors, the air's colour), its uniforms `SKY.U`, the dome, where the sun and the moon stand (`place`, `SUN`, `MOON`), `light` / `lightK` / `moonlit`, clouds |
+| `js/water.js` | `WAVE` (the one table of waves: `COMPS`, `init`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), its shader (relief, Fresnel, the light's path, foam), `update` (the swell from `MOOD`, the hour's colours) |
+| `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`, 180 = south; `iso`), `tgt`, zoom |
+| `js/main.js` | URL parameters (`URLP`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `buildProbe` / `floatProbe` (the stand-in buoy, until stage 2), `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, and the preview audio sources; returns early inside WE |
 | `project.json` | the WE manifest and its properties |
@@ -131,7 +171,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` —
-  WE's CEF caches aggressively. Current: `v=100`.
+  WE's CEF caches aggressively. Current: `v=102`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -234,14 +274,19 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     `jpeg`, `buffers`; `boot({ gl: 'webgpu' })` for the WebGPU backend. A test fails if the page logged an error.
   - `tests/boot.spec.js`: both cameras draw, day and night, no shader after the start, vertex buffers, the page opened
     from the disk, properties and the address, the settings drawer, `WECACHE`, the music's floors, the frame limit.
+  - `tests/sea.spec.js`: the waves (bounded, level on average, a normal is a normal), the buoy on the surface the
+    shader draws, a moved world keeps its sea, the bass lifts the swell from its floor, foam by day in both views, the
+    sun and the moon in the horizon view's frame, the moon's phase by the date, the `clouds` property, the generated
+    textures the same at every start.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the harness
     counts `createRenderPipeline`), vertex buffers.
   - `tests/repo.spec.js`: the cache-buster (all tags equal, matches "Current: `v=N`" here), the load order line above,
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|quick"] --trace off` → `review/*.jpg`
-  (the hours of the day in each camera; `SHOT='?hour=19&cam=iso'` with `-g quick` for any one view). **Read the
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|quick"] --trace off` → `review/*.jpg`
+  (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy bass;
+  `SHOT='?hour=19&cam=iso'` with `-g quick` for any one view). **Read the
   pictures** — a passing test says nothing about how it looks.
 - Console by hand: all globals are reachable; `paused = true`, then `step(dt)` and `renderFrame()`;
   `renderer.info.render.drawCalls`, `renderer.info.memory.geometries` (must plateau over a long run).
