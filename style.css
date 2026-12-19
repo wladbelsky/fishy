@@ -273,11 +273,14 @@ canvas#c {
   touch-action: none;
   overflow: visible;
 }
-#bridge .four {
+#bridge .inst.wide {
+  width: calc(1.52 * clamp(118px, 20vh, 214px));
+}
+#bridge .six {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4%;
-  aspect-ratio: 1;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4% 2.6%;
+  aspect-ratio: 1.52;
 }
 #bridge .hd,
 #bridge .md {
@@ -405,6 +408,59 @@ canvas#c {
   margin-top: 2px;
   font-size: 0.86em;
   opacity: 0.72;
+}
+
+/* The tally board (js/port.js): a slate, top left, chalked up while the catch is landed. */
+#board {
+  position: fixed;
+  left: 26px;
+  top: 26px;
+  z-index: 5;
+  width: clamp(220px, 32vh, 330px);
+  padding: 13px 17px 12px;
+  color: #eef1ea;
+  background:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, 0.07), transparent 60%),
+    linear-gradient(165deg, #2c3533, #1d2422);
+  border: 9px solid;
+  border-color: #8a633a #6d4a28 #5a3c20 #7c5731;
+  border-radius: 5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  font-size: clamp(11px, 1.6vh, 15px);
+  line-height: 1.5;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-18px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s ease;
+}
+#board.on {
+  opacity: 0.96;
+  transform: none;
+}
+#board div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+#board .t {
+  margin-bottom: 5px;
+  padding-bottom: 3px;
+  border-bottom: 2px solid rgba(238, 241, 234, 0.5);
+  letter-spacing: 0.04em;
+}
+#board .s {
+  margin-top: 5px;
+  padding-top: 3px;
+  border-top: 2px solid rgba(238, 241, 234, 0.5);
+  color: #ffe39a;
+  font-size: 1.22em;
+}
+#board .n {
+  opacity: 0.65;
+  font-size: 0.85em;
 }
 
 /* The atlas (js/atlas.js): a round button, bottom right, and the book it opens. Nothing in it scrolls. */
@@ -700,15 +756,189 @@ canvas#c {
   font-size: clamp(11px, 1.5vh, 14px);
 }
 
-/* a narrow window (a telephone held upright): the instruments stand over the compass */
-@media (max-width: 760px) {
+/* what is known when there is no picture (js/watch.js; ?diag=1) */
+#diag {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  max-height: 76vh;
+  overflow-y: auto;
+  z-index: 13;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.78);
+  color: #d8f0d0;
+  font:
+    10px/1.35 ui-monospace,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* the orders in a row, for a telephone (js/bridge.js, `strip`) */
+#strip {
+  display: none;
+}
+
+/* SMALL: a telephone, upright or on its side (the user, 2026-12-19: the dials took half of its screen). One band along
+   the top: a small compass with its lines beside it, and the telegraph as a row of orders in place of the dials. */
+@media (max-width: 760px), (max-height: 480px) {
   #bridge {
-    left: 26px;
-    bottom: calc(66px + clamp(118px, 20vh, 214px) + 72px);
-    gap: 34px;
+    display: none;
   }
-  #bridge .inst {
-    width: 104px;
+  #compass,
+  #strip {
+    --edge: max(10px, env(safe-area-inset-left));
+    --top: max(8px, env(safe-area-inset-top));
+    --card: 92px;
+  }
+  #compass {
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: calc(var(--top) + var(--card) + 6px);
+    padding: var(--top) var(--edge) 0;
+    display: grid;
+    grid-template-columns: var(--card) 1fr;
+    grid-template-rows: minmax(0, 1fr) 24px 17px 17px 17px minmax(0, 1fr);
+    column-gap: 14px;
+    text-align: left;
+    opacity: 1;
+    background: rgba(8, 18, 36, 0.62);
+  }
+  #compass svg {
+    grid-row: 1 / -1;
+    width: var(--card);
+    height: var(--card);
+  }
+  #compass div:nth-of-type(1) {
+    grid-row: 2;
+  }
+  #compass div:nth-of-type(2) {
+    grid-row: 3;
+  }
+  #compass div:nth-of-type(3) {
+    grid-row: 4;
+  }
+  #compass div:nth-of-type(4) {
+    grid-row: 5;
+  }
+  #compass .hd,
+  #compass .md,
+  #compass .zn {
+    grid-column: 2;
+    height: auto;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #compass .hd {
+    font-size: 17px;
+    line-height: 24px;
+  }
+  #compass .md,
+  #compass .zn {
+    font-size: 10.5px;
+    line-height: 17px;
+    letter-spacing: 0.08em;
+  }
+  #strip {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: calc(var(--top) + var(--card) + 6px);
+    z-index: 5;
+    display: block;
+    padding: 2px var(--edge) 8px;
+    color: #f1e8cd;
+    background: rgba(8, 18, 36, 0.62);
+    border-bottom: 1px solid rgba(217, 181, 102, 0.55);
+    font-family: Georgia, 'Times New Roman', serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #strip .tel {
+    display: flex;
+    border: 1px solid rgba(217, 181, 102, 0.6);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  #strip .key {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 36px;
+    padding: 0 4px;
+    border: 0;
+    border-left: 1px solid rgba(217, 181, 102, 0.28);
+    background: none;
+    color: #d9d0b6;
+    font: 600 11px Georgia, 'Times New Roman', serif;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    touch-action: manipulation;
+  }
+  #strip .key:first-child {
+    border-left: 0;
+    color: #ff9a86;
+  }
+  #strip .key.on {
+    background: #2a5f92;
+    color: #fff;
+  }
+  #strip .key.mine {
+    background: #c98a1e;
+  }
+  #strip .low {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+  }
+  #strip .work {
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #strip .bar {
+    width: 64px;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: rgba(241, 232, 205, 0.2);
+  }
+  #strip .bar i {
+    display: block;
+    width: 0;
+    height: 100%;
+    background: #d9b566;
+  }
+  #strip .kg {
+    white-space: nowrap;
+  }
+  #atlasbtn {
+    right: 12px;
+    bottom: 58px;
+    width: 58px;
+    height: 58px;
+  }
+  #card,
+  #board {
+    left: 10px;
+    right: 82px;
+    top: auto;
+    bottom: 14px;
+    width: auto;
+    max-width: 340px;
+    font-size: 12px;
   }
   #atlas .book {
     padding: 12px 12px 8px;
@@ -719,9 +949,17 @@ canvas#c {
   #atlas .tab {
     font-size: 10px;
   }
-  #card {
-    left: 26px;
-    right: 26px;
-    width: auto;
+}
+/* … on its side: the two halves of the band next to each other */
+@media (max-height: 480px) and (min-width: 560px) {
+  #compass {
+    right: 54%;
+  }
+  #strip {
+    left: 46%;
+    top: 0;
+    height: calc(var(--top) + var(--card) + 6px);
+    padding-top: calc(var(--top) + 14px);
+    border-bottom: 0;
   }
 }

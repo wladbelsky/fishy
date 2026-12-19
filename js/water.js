@@ -124,6 +124,12 @@ const WAVE = {
     }
   },
   /* where the water that rests at (x, z) is now: out = [x shift, height, z shift] */
+  /* behind a harbour's pier the sea is quiet (js/harbour.js): calm within r0 of (x, z), as outside beyond r1 */
+  lee: { x: 0, z: 0, r0: 1, r1: 2, k: 0 },
+  calm(x, z) {
+    const L = this.lee;
+    return L.k ? 1 - L.k * (1 - smoothstep(L.r0, L.r1, Math.hypot(x - L.x, z - L.z))) : 1;
+  },
   shift(x, z, out) {
     const far = Math.max(Math.abs(x - this.cx), Math.abs(z - this.cz));
     let sx = 0,
@@ -139,9 +145,10 @@ const WAVE = {
       sz += c.dz * co;
       sy += Math.sin(th) * c.A * f;
     }
-    out[0] = sx * this.amp;
-    out[1] = sy * this.amp;
-    out[2] = sz * this.amp;
+    const amp = this.amp * this.calm(x, z);
+    out[0] = sx * amp;
+    out[1] = sy * amp;
+    out[2] = sz * amp;
     return out;
   },
 };
@@ -261,6 +268,8 @@ const WATER = {
       off: uniform(new THREE.Vector2()), // the mesh's middle in the world
       ph: [0, 1, 2, 3].map(() => uniform(new THREE.Vector4())), // the components' phases, four to each
       amp: uniform(1),
+      lee: uniform(new THREE.Vector4(0, 0, 1, 2)), // the quiet water of a harbour: x, z, r0, r1
+      leeK: uniform(0), // … and how quiet
       deep: col(), // the water's own colour
       through: col(), // the light that comes through a crest
       foam: col(), // foam as the hour lights it
@@ -352,6 +361,8 @@ const WATER = {
           .sub(PH[i]);
 
     const m = new THREE.MeshBasicNodeMaterial({ fog: false });
+    // how high the sea runs at a place: as everywhere, or the quiet of a harbour
+    const high = q => U.amp.mul(one(one(ss(U.lee.z, U.lee.w, length(q.sub(U.lee.xy)))).mul(U.leeK)));
     // where each vertex rests, in the world: the waves are a function of this, not of where they push it
     const rest = positionGeometry.xz.add(U.off),
       vRest = varying(rest, 'vRest');
@@ -367,11 +378,12 @@ const WATER = {
             .mul(c.A * WAVE.Q);
         d.addAssign(vec3(co.mul(c.dx), sin(th).mul(f).mul(c.A), co.mul(c.dz)));
       }
-      return positionGeometry.add(d.mul(U.amp));
+      return positionGeometry.add(d.mul(high(rest)));
     })();
 
     m.colorNode = Fn(() => {
       const p = vRest,
+        amp = high(p),
         // how much water a pixel covers here: a wave shorter than a few pixels is not drawn, it only roughens
         px = max(length(dFdx(p)), length(dFdy(p))),
         /* The sea is not a lattice: the short waves run in groups (stronger here, weaker there) and their crests
@@ -473,7 +485,7 @@ const WATER = {
                 lx
                   .mul(Math.cos(WAVE.DIR))
                   .add(lz.mul(Math.sin(WAVE.DIR)))
-                  .mul(U.amp)
+                  .mul(amp)
               )
             )
           )
@@ -521,8 +533,8 @@ const WATER = {
           .mul(one(calm.mul(0.8)))
           .mul(fish.mul(1.1).add(1))
           .mul(L.rip);
-      const slope = vec2(sx.mul(U.amp).add(rip.x).add(wk.b), sz.mul(U.amp).add(rip.y).add(wk.a)),
-        N = normalize(vec3(slope.x.negate(), one(pile.mul(U.amp).mul(WAVE.Q)).max(0.3), slope.y.negate())),
+      const slope = vec2(sx.mul(amp).add(rip.x).add(wk.b), sz.mul(amp).add(rip.y).add(wk.a)),
+        N = normalize(vec3(slope.x.negate(), one(pile.mul(amp).mul(WAVE.Q)).max(0.3), slope.y.negate())),
         toEye = cameraPosition.sub(positionWorld),
         dist = length(toEye),
         V = toEye.div(dist),
@@ -556,15 +568,15 @@ const WATER = {
         // (from above, the long waves' above all: the short ones' would be a corduroy)
         Nw = normalize(
           vec3(
-            (iso ? lx : sx).mul(U.amp).add(rip.x.mul(0.25)).add(wk.b.mul(L.wake)).negate(),
+            (iso ? lx : sx).mul(amp).add(rip.x.mul(0.25)).add(wk.b.mul(L.wake)).negate(),
             1,
-            (iso ? lz : sz).mul(U.amp).add(rip.y.mul(0.25)).add(wk.a.mul(L.wake)).negate()
+            (iso ? lz : sz).mul(amp).add(rip.y.mul(0.25)).add(wk.a.mul(L.wake)).negate()
           )
         ),
         relief = dot(Nw, low).sub(low.y).mul(L.relief).clamp(-0.55, 0.9),
-        up = ss(0.06, 0.26, pile.mul(U.amp)),
+        up = ss(0.06, 0.26, pile.mul(amp)),
         // (from above the water's own colour is most of the picture: deeper in the troughs, greener up the crests)
-        tone = iso ? ss(-1.0, 1.3, hgt.mul(U.amp)) : null,
+        tone = iso ? ss(-1.0, 1.3, hgt.mul(amp)) : null,
         // (churned water is full of air: paler and greener, like the crests)
         green = max(iso ? up.mul(0.3).add(tone.mul(0.22)) : up.mul(0.5), wk.r.clamp(0, 1).mul(0.6)),
         body = mix(iso ? deep.mul(tone.mul(0.25).add(0.8)) : deep, U.through, green)
@@ -634,10 +646,10 @@ const WATER = {
             .add(sq(6.1))
         ).b,
         at = U.foamAt.mul(L.foamAt),
-        breaking = ss(at, at.add(0.09), pile.mul(U.amp).add(grain.sub(0.5).mul(0.08)).sub(calm.mul(0.07))),
+        breaking = ss(at, at.add(0.09), pile.mul(amp).add(grain.sub(0.5).mul(0.08)).sub(calm.mul(0.07))),
         // (crisp edges: foam is there or it is not; only its thickness is soft)
         cap = breaking.mul(ss(0.36, 0.46, line.mul(lace.mul(0.8).add(0.5)).add(breaking.mul(L.patch)))),
-        old = ss(at.mul(0.6), at.mul(0.6).add(0.12), wake.mul(U.amp)).mul(
+        old = ss(at.mul(0.6), at.mul(0.6).add(0.12), wake.mul(amp)).mul(
           ss(0.42, 0.58, lace.mul(r1.a.mul(0.5).add(0.6)).mul(L.old))
         ),
         // the ship's foam: solid where it is fresh, torn into a lace of its own as it thins
@@ -705,6 +717,9 @@ const WATER = {
     for (const k in this.meshes) this.meshes[k].position.set(WAVE.cx, 0, WAVE.cz);
     U.off.value.set(WAVE.cx, WAVE.cz);
     U.amp.value = this.amp;
+    const L = WAVE.lee;
+    U.lee.value.set(L.x, L.z, L.r0, L.r1);
+    U.leeK.value = L.k;
     // more of the sea breaks the higher it runs and the harder it blows
     // — but not in step with it: a sea twice as high is not twice as white. Part of the rise is carried.
     U.foamAt.value = this.FOAM * (1.08 - 0.16 * WIND.k) * (1 + this.CARRY * (this.amp / this.SWELL[0] - 1));

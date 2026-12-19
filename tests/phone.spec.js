@@ -1,0 +1,197 @@
+// A telephone (the user, 2026-12-19: "a black screen", "the dials take half of it"): a pixel that is not a number does
+// not blacken the frame, a black picture and a lost device are told and a way out is tried, the instruments in a band
+// along the top
+const { test, expect } = require('./support/harness');
+
+const PHONE = { width: 375, height: 780 },
+  FLAT = { width: 800, height: 360 };
+
+test('a pixel that is not a number stays one pixel: the glow does not spread it', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&bloom=1' });
+  const r = await wp.page.evaluate(async () => {
+    __t.sim(1);
+    const ok = await __t.stats();
+    // the whole sky not a number, where the sea is sound
+    SKY.U.cloud.value = NaN;
+    await __t.render();
+    const bad = await __t.stats();
+    return { ok, bad, look: (renderFrame(), WATCH.look()) };
+  });
+  expect(r.look.black).toBe(false);
+  expect(Math.max(...r.bad.mean)).toBeGreaterThan(Math.max(...r.ok.mean) * 0.4);
+});
+
+test('a black picture: first without the glow, then WebGL 2 at a fresh start, then a note', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12' });
+  const r = await wp.page.evaluate(() => {
+    const o = { loads: 0, steps: [] };
+    WATCH.reload = () => o.loads++;
+    renderFrame();
+    o.real = WATCH.look();
+    WATCH.look = () => (WATCH.seen = { black: true, mean: 0 });
+    // (the tests' page is told its backend by the address; a telephone's is not)
+    const has = QS.has.bind(QS);
+    QS.has = k => k !== 'gl' && has(k);
+    WATCH.webgl = false;
+    const frames = () => {
+      for (let i = 0; i < 2; i++) WATCH.tick();
+      o.steps.push([WATCH.noBloom, o.loads, !!WATCH.el, JSON.parse(localStorage.getItem('fishy.gl') || '{}').webgl]);
+    };
+    frames();
+    o.key = PIPE.key;
+    frames();
+    WATCH.webgl = true;
+    WATCH.n = 0;
+    frames();
+    o.note = WATCH.el && WATCH.el.textContent;
+    return o;
+  });
+  expect(r.real.black).toBe(false);
+  expect(r.real.mean).toBeGreaterThan(20);
+  expect(r.steps[0]).toEqual([true, 0, false, undefined]);
+  expect(r.key).toBe('-');
+  expect(r.steps[1]).toEqual([true, 1, false, true]);
+  expect(r.steps[2][2]).toBe(true);
+  expect(r.note).toContain('BLACK');
+});
+
+test('a lost device: the page again, with WebGL 2 if it was lost at the start; never for ever', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12' });
+  const r = await wp.page.evaluate(() => {
+    const o = { loads: 0 };
+    WATCH.reload = () => o.loads++;
+    const has = QS.has.bind(QS);
+    QS.has = k => k !== 'gl' && has(k);
+    WATCH.webgl = false;
+    WATCH.START = 0;
+    WATCH.lost({ reason: 'destroyed' });
+    o.none = o.loads;
+    WATCH.lost({ reason: 'unknown', message: 'a' });
+    o.first = [o.loads, !!WATCH.state.webgl];
+    WATCH.lost({ reason: 'unknown', message: 'b' });
+    o.again = [o.loads, WATCH.state.webgl];
+    WATCH.webgl = true;
+    WATCH.lost({ reason: 'unknown', message: 'c' });
+    o.last = [o.loads, !!WATCH.el];
+    return o;
+  });
+  expect(r).toMatchObject({ none: 0, first: [1, false], again: [2, true], last: [2, true] });
+});
+
+for (const [name, size, most] of [
+  ['upright', PHONE, 0.24],
+  ['on its side', FLAT, 0.32],
+])
+  test(
+    'the instruments on a telephone ' + name + ': a band along the top, every part in the window',
+    async ({ wp }) => {
+      await wp.page.setViewportSize(size);
+      await wp.boot({ query: '?hour=12&camera=horizon' });
+      const r = await wp.page.evaluate(() => {
+        __t.sim(1);
+        const box = q => {
+            const b = document.querySelector(q).getBoundingClientRect();
+            return [b.left, b.top, b.right, b.bottom].map(Math.round);
+          },
+          o = {
+            bridge: getComputedStyle(document.getElementById('bridge')).display,
+            compass: box('#compass'),
+            svg: box('#compass svg'),
+            lines: [...document.querySelectorAll('#compass > div')].map(e => Math.round(e.getBoundingClientRect().top)),
+            high: [...document.querySelectorAll('#compass > div')].map(e => e.offsetHeight),
+            strip: box('#strip'),
+            keys: [...document.querySelectorAll('#strip .key')].map(e => [
+              e.scrollWidth - e.clientWidth,
+              e.offsetHeight,
+            ]),
+            atlas: box('#atlasbtn'),
+            size: [innerWidth, innerHeight],
+          };
+        // an order by a finger, and given back by the same one
+        const keys = document.querySelectorAll('#strip .key');
+        keys[2].click();
+        __t.sim(0.2);
+        o.order = [HELM.eng && HELM.eng.k, keys[2].classList.contains('mine')];
+        keys[2].click();
+        __t.sim(0.2);
+        o.back = HELM.eng;
+        TRAWL.hold = TRAWL.CAP / 2;
+        __t.sim(0.1);
+        o.bar = BRIDGE.bar.style.width;
+        return o;
+      });
+      const [w, h] = r.size;
+      expect(r.bridge).toBe('none');
+      expect(Math.max(r.compass[3], r.strip[3])).toBeLessThan(h * most);
+      for (const b of [r.compass, r.svg, r.strip, r.atlas]) {
+        expect(b[0]).toBeGreaterThanOrEqual(0);
+        expect(b[2]).toBeLessThanOrEqual(w);
+        expect(b[3]).toBeLessThanOrEqual(h);
+      }
+      expect([...r.lines].sort((a, b) => a - b)).toEqual(r.lines);
+      expect(new Set(r.lines).size).toBe(4);
+      expect(Math.min(...r.high)).toBeGreaterThanOrEqual(16);
+      for (const [over, high] of r.keys) {
+        expect(over).toBeLessThanOrEqual(0);
+        expect(high).toBeGreaterThanOrEqual(34);
+      }
+      expect(r.order).toEqual([0.5, true]);
+      expect(r.back).toBe(null);
+      expect(r.bar).toBe('50%');
+    }
+  );
+
+test('an Android telephone starts with WebGL 2; ?diag=1 tries every part of the scene and puts all back', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=12&diag=1' });
+  const r = await wp.page.evaluate(async () => {
+    const o = {};
+    __t.sim(1);
+    const seen = () => scene.children.map(q => q.visible).join(),
+      key = PIPE.key,
+      draw = WAKE.draw;
+    o.was = seen();
+    await WATCH.trial();
+    o.same = o.was === seen() && PIPE.key === key && WAKE.draw === draw;
+    o.tried = WATCH.tried;
+    o.shown = WATCH.el.textContent.includes('everything');
+    // (the same start as a telephone's: by its name, unless the address says otherwise)
+    const start = (android, q) => {
+      const has = QS.has,
+        get = QS.get;
+      QS.has = k => k in q;
+      QS.get = k => q[k] ?? null;
+      WATCH.ANDROID = android;
+      WATCH.diag = 'diag' in q;
+      const warn = [console.error, console.warn];
+      WATCH.init();
+      [console.error, console.warn] = warn;
+      QS.has = has;
+      QS.get = get;
+      return WATCH.webgl;
+    };
+    o.start = [
+      start(true, {}),
+      start(false, {}),
+      start(true, { gl: 'webgpu' }),
+      start(false, { gl: 'webgl2' }),
+      start(true, { diag: '1' }),
+    ];
+    return o;
+  });
+  expect(r.same).toBe(true);
+  expect(r.shown).toBe(true);
+  expect(r.tried.length).toBeGreaterThan(8);
+  expect(r.tried.filter(l => l.startsWith('BLACK'))).toEqual([]);
+  // (each was drawn anew: an empty frame is unlike the sky, and both unlike the sea)
+  const mean = p =>
+    +r.tried
+      .find(l => l.includes(p))
+      .split(' ')
+      .at(-1);
+  expect(new Set(['nothing', 'SKY.mesh', 'WATER'].map(mean)).size).toBe(3);
+  for (const part of ['everything', 'no bloom', 'nothing', 'the wake map', 'SKY.mesh', 'WATER'])
+    expect(r.tried.some(l => l.includes(part))).toBe(true);
+  expect(r.start).toEqual([true, false, false, true, false]);
+});

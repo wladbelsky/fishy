@@ -67,8 +67,11 @@ Update the status here when a stage is finished.
 5. **Species and the atlas** — done: sixty species (the list agreed with the user, 2026-12-20), `FISHGEN` (nine families
    of shape), their portraits, the atlas, records, the log that is kept (the fish, the hold, where she is), glowing
    legends; the skipper makes for the waters of what is missing. See "Species and the atlas".
-6. **Harbour and landing**: the harbour generator, the fairway and berthing, the landing scene, the tally board, the
-   village's lights, the hold's gauge.
+6. **Harbour and landing** — done: a harbour on most islands (js/world.js finds the place), the pier with its village, its
+   lights at night, the marks of the fairway, quiet water behind the pier; the skipper takes a full hold there by
+   himself, a click on the compass' anchor sends her; the pilot berths her, a crane lands the catch, a tally board; the
+   hold's gauge and a clock. With it the telephone (the user, 2026-12-19): a band of instruments along the top, and what
+   to do when there is no picture. See "Harbour and landing", "A telephone".
 7. **Awards and paint**: the awards' table, the paint panel, cosmetics on the model, names.
 8. **Weather and the whole of the music**: weather kinds, storm and lightning, the full band → world map, the haul on
    the beat; aurora and a glowing sea.
@@ -307,7 +310,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   (`WATER.U.shoals`, the three nearest) and fish leaping — by themselves, and some on the beat (`MOOD.takeBeats` is
   consumed here).
 - **The bridge** (`BRIDGE`, js/bridge.js; property `instruments`; the user, 2026-12-19: these in place of the echo
-  sounder): the engine telegraph and four gauges (speed, depth, rudder, the warps' strain), an SVG a dial, level with
+  sounder): the engine telegraph and the gauges (speed, depth, the hold, rudder, the warps' strain; a clock), an SVG a dial, level with
   the compass. **The telegraph works**: a click on an order or its lever dragged there is `HELM.setEngine(k)` — so much
   engine whoever steers, for `COURSE_HOLD` s, a click on the hub gives it back; `TRAWL.cap()`, the pilot and the last
   metres to a marker hold her below it. The lever is what is asked (by itself when the skipper has it), the red hand
@@ -317,7 +320,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   (`paint`; it takes over quickly, `TURN`: half way ink and face would be one grey). Anything new on a dial that is to
   be read is put through `LUME.paint`, after the veil.
 - **The catch card** (`CARD`; property `catchcard`): the atlas' portraits; NEW and RECORD marked.
-- `hold` (kg) and `hauls` are kept in the log; the hold's gauge is stage 6's.
+- `hold` (kg) and `hauls` are kept in the log.
 - By hand: `TRAWL.begin(null)` shoots here and now; `TRAWL.got = 0.9; TRAWL.go('haul')` a good haul. Sheets: `-g fishing`.
 
 ## Species and the atlas (stage 5)
@@ -341,6 +344,42 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   missing, which `HELM.nextLeg` leans towards; `TRAWL.choice` goes further for a kind not caught yet (`NEWS`).
 - Sheets: `-g species` (all sixty at once), `-g atlas`. Look at all sixty after a change of the generator.
 
+## Harbour and landing (stage 6)
+- **Where** (`WORLD.port(f)`, pure; `portJob` the same a piece at a time, it is some 60 ms of looking at the ground): of
+  24 bearings round an island with `f.harbour` the best place — a beach, deep water near, gentle land behind — that has
+  a clear way in and out for her (`IN`, `OUT`: points from the berth). Its frame: the origin in the middle of the pier's
+  head, `Z` to the land, `X` along the shore (`inPort(p, u, v)` → the world); `s` is the way she heads along `X` (1: the
+  land to starboard). `village`: houses where the ground carries them, a church. `marks`: the sea buoy, red to port and
+  green to starboard for who comes in. No ice near one; no tree in a village (`built` in js/land.js).
+- **As it is seen** (`HARBOUR`, js/harbour.js): one mesh of the kit, a part of its island's item (`raise`; disposed with
+  it), timber houses in the north, plaster and tiles in the south; windows are `KIND.glass`, lamps are `LAND.glow`s, two
+  of them light the pier (`LAND.kitU.lampA` / `lampB`). What works — crane, tub, boxes, lines — is there once, hidden
+  from the start, and put at the harbour she calls at (`stage`).
+- **The lee**: `WAVE.lee`, one round place of quiet water (the nearest harbour's), multiplies the waves' amplitude in JS
+  (`calm`) and in both materials (`high`): the sea there is still the one that floats things.
+- **The call** (`PORT`, js/port.js): steam → in → moor → land → rest → cast → out. `holds()`: the pilot has her — no
+  order takes her from him, an order waits (and its time with it). Her lines hold her at the berth; the sea still works
+  her. The skipper goes when the hold is `FULL` (0.8 of `TRAWL.CAP`); with a full one nothing is shot. `course`
+  takes her round the islands between. The log keeps the hold by species (`cargo`), `landings`, `landed`.
+- **The view** alongside turns to the village (`PORT.view`), also where it is held on the south and the land would be at
+  the camera's back (`behind`).
+- `BOARD`: the slate with the tally; with the catch card's property.
+- By hand: `TRAWL.hold = 4500` and wait; `PORT.begin(PORT.near, true)`. Sheet: `-g harbour`.
+
+## A telephone (the user, 2026-12-19)
+- **Its instruments** (style.css, "SMALL": narrower than 760 px or lower than 480): a band along the top — the compass
+  small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
+  hold as a bar. On its side the two halves stand next to each other. The card and the board come up at the bottom.
+- **A black picture** (js/watch.js): in Chrome on the user's Android telephone the ship sailed and the canvas was black,
+  with WebGPU; Firefox there and `?gl=webgl2` draw it. The cause is not found yet (a PC does not show it; the sibling
+  wallpapers do draw with WebGPU there), so **for the time being an Android telephone starts with WebGL 2**
+  (`WATCH.ANDROID`). `?diag=1` is for finding it: WebGPU, what the driver said, and each part of the scene drawn by
+  itself (`trial`) — a pass with one bad pipeline in it is dropped whole. Besides, three things stand against it: `sound` (js/main.js) keeps a pixel that is
+  not a number out of the bloom, which would spread it over the whole frame; under the splash a telephone warms its
+  shaders at a small picture (`WARM_K`); and `WATCH` looks at a few frames and goes a step down if they are black — no
+  bloom, then WebGL 2, then a note on the screen — and starts again when the device is lost. `?diag=1` shows what is
+  known on the page itself; `?gl=webgl2` / `webgpu` is an order.
+
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
   top-level names unique across files), **no build step** for the wallpaper. npm only for the tests, Prettier and
@@ -355,7 +394,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → traffic → fx → ship → log → trawl → crew → life → helm → hud → bridge → atlas → card → camera → main → properties → settings`.
+- Load order: `world → fish → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → hud → bridge → atlas → card → camera → watch → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -373,6 +412,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/fishgen.js` | `FISHGEN`: a fish from its row — the families' shapes (`FAM`), the writer (`body`, `fins`, `head`, `ray`, `squid`; `build`, `low`), the one material and its patterns (`PATS`, `dress`) |
 | `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint, still)` → `{ group, U, mat, parts: { body, radar, drum, roll, doors, warps, heap, cover }, lamps, floodA / floodB, tick }`, `between` (a wire's matrix) |
 | `js/land.js` | `LAND`: the world drawn round the camera — islands and skerries as meshes of the ground (`island`, a generator worked a few rows a step: `jobs`), the land's material (`material`: colour, grain, strata, the surf), bergs (`berg`), floes (`floeGeo`, `floeStep`: one instanced mesh, shoved aside by her), lighthouses and buoys of the kit (`buildLighthouse`, `buildBuoy`, `kitMat`), the beams (`beamMesh`), the lights' rhythms (`marks`, `rhythm`, `glow`), the sea's map of depths (`dtex`, `mapStep`), `scan` / `build` / `drop`, `refresh`, `rebase`, `sight` |
+| `js/harbour.js` | `HARBOUR`: a harbour as it is seen — the pier, the moles, the village (`build`, `house`, `church`), boats, the crane, boxes and lines (`stage`, `swing`, `moor`), lamps and the lee (`update`) |
 | `js/traffic.js` | `TRAFFIC`: ships on the horizon — a coaster and a tanker of the kit (`shell`, `house`, `coaster`, `tanker`) and a trawler in another paint, let in on a course through clear water (`launch`), riding the sea, their lights |
 | `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step) and `spray` (`Spray`: a pool of drops), each one instanced sprite |
 | `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
@@ -381,12 +421,14 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/crew.js` | `CREW`: the hands on deck — places by phase, the ways to them, poses |
 | `js/life.js` | `LIFE`: gulls, leaping fish, the shoals' patches given to the sea |
 | `js/helm.js` | `HELM`: who steers (`mode` 'mark' / 'course' / 'fish' / 'skipper'), clicks (`click`, `pick`), `setCourse` / `goFish` / `quarry` / `setEngine` / `release`, the skipper's legs (`fishLeg`, `nextLeg`), the pilot (`pilot`, `plan`, `seaward`), the marker buoy |
+| `js/port.js` | `PORT`: calling at a harbour (`phase`, `begin`, `order`, `ordered`, `holds`, `course`, `follow`, `crane`); `BOARD`: the tally |
 | `js/hud.js` | `LUME`: the dials after dark; `HUD`: what is drawn over the picture — the compass (an SVG built in code; `viewAz`, `click`, `update`), the water she is in and the island in sight under it |
 | `js/bridge.js` | `BRIDGE`: the engine telegraph (`telegraph`, `click`, `ORDERS`) and the gauges (`gauge`, `needle`), the gear's work in words (`words`); `kilos` |
 | `js/atlas.js` | `STUDIO`: portraits of fish (`picture`, `show`, `tick`); `ATLAS`: the book (`sheet`, `leaf`) |
 | `js/card.js` | `CARD`: a haul's card |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
+| `js/watch.js` | `WATCH`: is there a picture — a black frame, a lost device, what is tried then, the report on the screen |
 | `js/main.js` | URL parameters (`URLP`, `START`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `jumpTo` (she is put elsewhere in the world), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
@@ -402,7 +444,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=113`.
+  WE's CEF caches aggressively. Current: `v=114`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -531,14 +573,19 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   - `tests/atlas.spec.js`: every species' row and shape, the low ones, the log (marks, a reload, nonsense in the
     storage, another world), the quest, the portraits (drawn, whole, unlike each other, no shader), the book clicked
     through in a wide and a narrow window, a legend on the deck.
+  - `tests/harbour.spec.js`: js/world.js run alone (a seed's harbours, deep water, clear ways, villages on dry ground),
+    the skipper's whole call, the compass' anchor, orders before and during it, the full hold, the lee and a rebase, the
+    lights, nothing piled up and no shader made.
+  - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
+    and on its side.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world
-    too: islands built, the ice, the beams, ships passing; the trawl's every phase; the harness
+    too: islands built, the ice, the beams, ships passing; the trawl's every phase; a harbour; the harness
     counts `createRenderPipeline`), a portrait the right way up, vertex buffers.
   - `tests/repo.spec.js`: the cache-buster (all tags equal, matches "Current: `v=N`" here), the load order line above,
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|species|atlas|quick"] --trace off` →
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
   bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
   its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in

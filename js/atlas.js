@@ -286,7 +286,11 @@ const ATLAS = {
     else this.sheet(this.div('sheet', null, B));
     const d = LOG.d,
       foot = this.div('foot', null, B);
-    this.div('', `${d.hauls} ${d.hauls === 1 ? 'haul' : 'hauls'} · ${this.kg(d.kg)} in all`, foot);
+    this.div(
+      '',
+      `${d.hauls} ${d.hauls === 1 ? 'haul' : 'hauls'} · ${this.kg(d.kg)} in all · ${d.landings} ${d.landings === 1 ? 'landing' : 'landings'}`,
+      foot
+    );
     if (!this.kind && this.pages > 1) {
       const p = this.div('pages', null, foot);
       this.div('arrow', '‹', p, () => this.go(this.tab, (this.page + this.pages - 1) % this.pages));

@@ -3,12 +3,14 @@
 A live wallpaper: a trawler at work on an endless sea, drawn in procedural 3D. The scene follows your PC clock through
 the whole day, and the music playing on your PC quietly animates the world around her.
 
+**[Watch it in a browser](https://wladbelsky.github.io/fishy/)** — nothing to install.
+
 > **Being rewritten.** Fishy was a pixel-art fisherman on a lake; it is being rebuilt from the keel up as a 3D trawler
 > (the plan and its stages are in `CLAUDE.md`). Right now the sea, the sky, the trawler, the world and
 > the fishing are in: she sails where you send her (or by herself) on an endless sea — islands with lighthouses,
 > skerries and buoys, ice to the north and turquoise shallows to the south, ships passing on the horizon — finds a
 > shoal, shoots her trawl, tows it, hauls it and lands the catch on her deck, and every
-> species caught goes into the atlas. A harbour to land it in comes next. The
+> species caught goes into the atlas. With her hold full she puts into a harbour, where a crane lands the catch. The
 > pixel-art lake is in the repository's history.
 
 ## Where it is going
@@ -30,7 +32,8 @@ into `...\Steam\steamapps\common\wallpaper_engine\projects\myprojects\`.
 - Music reaction needs audio recording enabled in the WE settings (on by default).
 - Steering needs mouse input enabled in WE.
 
-In a browser: serve the folder (`python3 tools/serve.py`) and open `http://localhost:8765/`. The ⚙ button mirrors every
+In a browser: open [wladbelsky.github.io/fishy](https://wladbelsky.github.io/fishy/), or
+serve the folder yourself (`python3 tools/serve.py`) and open `http://localhost:8765/`. The ⚙ button mirrors every
 Wallpaper Engine property; any of them can also be given in the address (`?camera=iso&hour=22`).
 
 ## Properties
@@ -44,7 +47,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
 | Steer by clicking | a marker in the isometric view, the compass in both (below). Off, the skipper always has her |
 | Compass | a ship's compass in the corner: her heading and speed, who has the helm — and a way to steer (below) |
-| Telegraph and gauges | the engine telegraph (below), her speed, the depth, her rudder, the strain on the trawl's warps, and what the trawl is doing. After dark all the dials glow |
+| Telegraph and gauges | the engine telegraph (below), her speed, the depth, how full the hold is, her rudder, the strain on the trawl's warps, a clock, and what the trawl is doing. After dark all the dials glow |
 | Catch card | what each haul was, for a few seconds once it is on the deck |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
@@ -61,6 +64,7 @@ The frame rate is Wallpaper Engine's own limit (Settings → Performance).
   looks — so a click to the right of its middle sends her to the right of the picture. A click on the little ship in
   its middle hands her back to the skipper.
 - **A click on the little fish on the compass** sends her to the nearest shoal, to fish it.
+- **A click on the little anchor on the compass** sends her to the nearest harbour.
 - **The engine telegraph** beside the compass is the throttle: click an order from STOP to FULL, or drag its lever. She
   keeps to it for ten minutes whoever steers; a click on its hub gives the engine back to the skipper.
 - With nothing ordered the skipper sails her: from shoal to shoal, past the islands.
@@ -76,6 +80,18 @@ warps. She tows it through the shoal at four knots, hauls it, the cod end is lif
 crew throw the catch below. A card says what it was. **The little fish on the
 compass points to the nearest shoal: click on it** and she goes there and shoots at once. A marker or a course comes
 first: the gear is hauled, and under one she shoots nothing.
+
+## Harbour
+
+Most islands have a village with a pier: timber houses in the north, white ones under tiles in the south, their windows
+lit in the evening. When her hold is nearly full the skipper makes for the nearest. From the sea buoy on a pilot brings
+her in between the marks and alongside; a crane lifts the catch out of the hold, and the tally goes up on a slate. Then
+she puts to sea again. An order given meanwhile is carried out once she is out.
+
+## On a phone
+
+The instruments are a band along the top: a small compass and the telegraph's orders in a row. If the picture stays
+black, the page tries another way of drawing by itself; with `?diag=1` in the address it shows what it knows.
 
 ## The atlas
 

@@ -115,6 +115,9 @@ const LAND = {
     for (const f of WORLD.near(x, z, this.BUILD + 2000, 'sights')) want.set(f.id, f);
     for (const f of WORLD.near(x, z, this.BUILD, 'bergs')) want.set(f.id, f);
     for (const f of WORLD.near(x, z, this.BUOYS, 'buoys')) want.set(f.id, f);
+    // (a harbour's own marks, on its fairway)
+    for (const it of this.items.values())
+      if (it.port) for (const m of it.port.marks) if (Math.hypot(m.x - x, m.z - z) < this.BUOYS) want.set(m.id, m);
     for (const [id, it] of this.items) {
       const f = it.f;
       if (Math.hypot(f.x - x, f.z - z) > (f.kind === 'buoy' ? this.BUOYS + 1500 : this.DROP + (f.R || 0)))
@@ -129,7 +132,7 @@ const LAND = {
     const it = { kind: f.kind, f, mesh: null, extra: [] };
     if (f.kind === 'island' || f.kind === 'skerries') {
       // (its ground is worked out a few rows a step: `jobs`; it is put in the scene when it is whole)
-      it.job = this.island(f);
+      it.job = this.raise(it);
       it.own = true;
       if (f.light) {
         const L = f.light,
@@ -152,6 +155,12 @@ const LAND = {
     }
     this.items.set(f.id, it);
     if (!it.job) this.show(it);
+  },
+  /* its ground, and the harbour on it if it has one */
+  *raise(it) {
+    const g = yield* this.island(it.f);
+    if (it.f.harbour) yield* HARBOUR.raise(it);
+    return g;
   },
   show(it) {
     it.mesh.castShadow = it.mesh.receiveShadow = false;
@@ -180,7 +189,10 @@ const LAND = {
     this.items.delete(id);
     if (!it.mesh) return;
     this.scene.remove(it.mesh);
-    for (const m of it.extra) this.scene.remove(m);
+    for (const m of it.extra) {
+      this.scene.remove(m);
+      if (m.userData.own) m.geometry.dispose();
+    }
     // (a buoy's and a lighthouse's geometry are everybody's)
     if (it.own) it.mesh.geometry.dispose();
   },
@@ -196,6 +208,7 @@ const LAND = {
     }
     this.U.rect.value.x -= dx;
     this.U.rect.value.y -= dz;
+    HARBOUR.rebase(dx, dz);
   },
 
   /* ---- the land's mesh: the ground on a grid round a feature, the squares that are its own ---- */
@@ -337,6 +350,7 @@ const LAND = {
     }
     const ground = P.length / 3;
     if (f.kind === 'island') {
+      if (f.harbour) yield* WORLD.portJob(f);
       const at = (x, z) => {
         const fx = clamp((x + ext) / step, 0, n - 1.001),
           fz = clamp((z + ext) / step, 0, n - 1.001),
@@ -372,7 +386,17 @@ const LAND = {
       rock = this.col3(this.COL.rock, t, [0, 0, 0]),
       area = Math.min(1, (f.R / 600) ** 2),
       tries = Math.round((CFG.low ? 900 : 2200) * (0.35 + 0.65 * area) * smoothstep(-0.95, -0.45, t)),
-      line = lerp(22, 75, smoothstep(-0.7, 0.1, t)); // m: no tree grows higher
+      line = lerp(22, 75, smoothstep(-0.7, 0.1, t)), // m: no tree grows higher
+      // (nor in a village, nor on its shore)
+      port = f.port,
+      built = (x, z) => {
+        if (!port) return false;
+        const dx = f.x + x - port.x,
+          dz = f.z + z - port.z,
+          u = dx * port.X[0] + dz * port.X[1],
+          v = dx * port.Z[0] + dz * port.Z[1];
+        return Math.abs(u) < 138 && v > -20 && v < port.D + 145;
+      };
     // a ring of points round (x, z) and a point over it: a cone, its light soft — as foliage, not as a tent
     const cone = (x, y, z, rad, h, n, c, k0, k1, a0) => {
       const b = P.length / 3;
@@ -453,7 +477,7 @@ const LAND = {
         a0 = r() * TAU,
         g = at(x, z),
         e = g.e;
-      if (!g.own || g.slope > 0.5 || e > line) continue;
+      if (!g.own || g.slope > 0.5 || e > line || built(x, z)) continue;
       const grove = WORLD.noise((f.x + x) / 75, (f.z + z) / 75, 79),
         c = [tree[0] * shade, tree[1] * shade, tree[2] * shade];
       if (t > 0.3 && e > 1.5 && e < 7 && pick < 0.7) {
@@ -504,7 +528,7 @@ const LAND = {
         k = 0.75 + 0.4 * r(),
         a0 = r() * TAU,
         g = at(x, z);
-      if (!g.own || g.e < -0.8 || g.e > 2.6) continue;
+      if (!g.own || g.e < -0.8 || g.e > 2.6 || built(x, z)) continue;
       put++;
       cone(x, g.e - w * 0.3, z, w, w * (0.7 + 0.5 * r()), 5, rock, k * 0.8, k * 1.1, a0);
     }
@@ -814,7 +838,7 @@ const LAND = {
   buildBuoy(type) {
     const K = KIT,
       M = WORLD.MARKS[type],
-      C = { yellow: 0xe3b51c, black: 0x1d1e20, red: 0xc12f28, white: 0xf0efe8 },
+      C = { yellow: 0xe3b51c, black: 0x1d1e20, red: 0xc12f28, white: 0xf0efe8, green: 0x1f8a4c },
       bands = M.bands.map(b => C[b]);
     K.open();
     K.ink(bands[0], KIND.paint).cyl([0, -1.0, 0], [0, 0.55, 0], 1.0, 1.0, 16);
@@ -836,7 +860,7 @@ const LAND = {
     K.torus([0, y1 + 0.55, 0], 'y', 0.6, 0.025, 14, 4);
     K.ink(0xfff6dc, KIND.lamp).cyl([0, y1 + 0.12, 0], [0, y1 + 0.48, 0], 0.13, 0.11, 8);
     K.ink(0x2a2b2d, KIND.dark).cyl([0, y1 + 0.48, 0], [0, y1 + 1.0, 0], 0.035, 0.035, 5);
-    const topC = type === 'safe' ? C.red : C.black,
+    const topC = type === 'safe' || type === 'port' ? C.red : type === 'starboard' ? C.green : C.black,
       cone = (y, up) => K.ink(topC, KIND.paint).cyl([0, y, 0], [0, y + 0.5, 0], up ? 0.32 : 0.02, up ? 0.02 : 0.32, 12),
       ball = (y, r) => {
         const g = [];
@@ -852,7 +876,9 @@ const LAND = {
         K.ink(topC, KIND.paint).skin(g, null, [0, 1, 0]);
       },
       T0 = y1 + 1.0;
-    if (M.top === 'up') {
+    if (M.top === 'can') K.ink(topC, KIND.paint).cyl([0, T0, 0], [0, T0 + 0.6, 0], 0.3, 0.3, 12);
+    else if (M.top === 'cone') cone(T0, true);
+    else if (M.top === 'up') {
       cone(T0, true);
       cone(T0 + 0.6, true);
     } else if (M.top === 'down') {
@@ -921,6 +947,7 @@ const LAND = {
     this.kitU.skyLow.value.copy(PAL.skyHor);
     this.floeStep(dt, x, z);
     this.marks(dt);
+    HARBOUR.update();
   },
   /* a light seen from the camera: a glow that keeps its size on the screen as it goes off, never under a few metres */
   glow(p, col, base, k, far = 0.006) {
@@ -947,7 +974,12 @@ const LAND = {
         );
         if (on > 0.02 && this.rhythm(f.mark.rhythm, T + f.phase)) {
           m.updateMatrixWorld();
-          this.glow(m.localToWorld(it.p.set(0, 3.5, 0)), this._c.setRGB(1, 0.93, 0.78), 1.4, on * 1.3);
+          this.glow(
+            m.localToWorld(it.p.set(0, 3.5, 0)),
+            this._c.setRGB(...(f.mark.light || [1, 0.93, 0.78])),
+            1.4,
+            on * 1.3
+          );
         }
       } else if (it.light && it.mesh) {
         const L = it.light,

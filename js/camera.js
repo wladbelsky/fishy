@@ -80,16 +80,22 @@ const CAM = {
   },
   LAG: 1.4, // s: how far behind the ship the camera's target runs
   LEAD: 14, // m ahead of her at full speed: more of the sea she is sailing into
+  ASIDE: 17, // m it stands off her while she lies at a pier
   /* the target goes after the ship; `snap`: it is put there (the start, a test) */
   follow(dt, snap) {
     const k = clamp(SHIP.v / SHIP.VMAX, 0, 1) * this.LEAD,
-      x = SHIP.x + SHIP.fwd.x * k,
-      z = SHIP.z + SHIP.fwd.z * k,
+      // (alongside: from above a little towards the village; from the side along the pier, clear of the dials)
+      p = PORT.alongside() ? PORT.p[CFG.cam === 'iso' ? 'Z' : 'X'] : null,
+      // (an upright telephone is too narrow for it, and has no dials there)
+      off = innerWidth < innerHeight && CFG.cam !== 'iso' ? 0 : (this.ASIDE * 100) / CFG.zoom,
+      x = SHIP.x + SHIP.fwd.x * k + (p ? p[0] * off : 0),
+      z = SHIP.z + SHIP.fwd.z * k + (p ? p[1] * off : 0),
       a = snap ? 1 : 1 - Math.exp(-dt / this.LAG);
     this.tgt.x += (x - this.tgt.x) * a;
     this.tgt.z += (z - this.tgt.z) * a;
     if (this.held) return;
-    const want = this.follows() ? SHIP.hdg + this.QUARTER * DEG : this.SOUTH * DEG;
+    // (a view held on the south would stand among the houses of a harbour that lies north of its pier)
+    const want = this.follows() || PORT.behind() ? SHIP.hdg + PORT.view(this.QUARTER) * DEG : this.SOUTH * DEG;
     if (snap) {
       this.az = want / DEG;
       this.azv = 0;

@@ -9,7 +9,7 @@ const FX = {
   glow: null,
   spray: null,
   init(scene) {
-    this.glow = new Glows(scene, 96);
+    this.glow = new Glows(scene, 220);
     this.spray = new Spray(scene, CFG.low ? 140 : 260);
   },
   rebase(dx, dz) {

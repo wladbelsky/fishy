@@ -1,0 +1,318 @@
+// Harbours (stage 6): where js/world.js puts them, on its own; the way in, the landing, the way out; orders while the
+// pilot has her; the quiet water; what is kept in the log; nothing piled up by the coming and going
+const fs = require('fs'),
+  path = require('path'),
+  vm = require('vm');
+const { test, expect } = require('./support/harness');
+
+/* js/world.js alone: no THREE, no DOM, no Date; Math.random throws */
+function pure() {
+  const M = Object.create(null);
+  for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k];
+  M.random = () => {
+    throw new Error('Math.random in a pure file');
+  };
+  const ctx = vm.createContext({ Math: M, Map, Set, Number, Infinity, NaN, Object, Array, String, Error });
+  vm.runInContext(
+    fs.readFileSync(path.resolve(__dirname, '..', 'js', 'world.js'), 'utf8') + '\nthis.WORLD = WORLD;',
+    ctx
+  );
+  return ctx.WORLD;
+}
+const ports = (W, R = 24000) =>
+  W.near(0, 0, R, 'land')
+    .filter(f => f.harbour)
+    .map(f => W.port(f))
+    .filter(Boolean);
+
+test('harbours: the same for a seed, one on the first island, a pier in deep water with a clear way in and out', () => {
+  const W = pure(),
+    B = pure(),
+    all = ports(W);
+  // (asked in another order, and a piece at a time)
+  for (const f of B.near(0, 0, 24000, 'land').reverse()) for (const _ of B.portJob(f));
+  const list = ps => JSON.stringify(ps.map(p => [p.name, p.x, p.z, p.s, p.houses]));
+  expect(list(ports(B))).toBe(list(all));
+  expect(all.length).toBeGreaterThan(6);
+  expect(all.some(p => p.name === 'Gannet Rock harbour')).toBe(true);
+  for (const p of all) {
+    const dot = p.X[0] * p.Z[0] + p.X[1] * p.Z[1];
+    expect(Math.abs(dot)).toBeLessThan(1e-9);
+    expect(W.depth(p.berth.x, p.berth.z), p.name).toBeGreaterThan(W.PORT.WAY);
+    // she heads along the pier
+    expect(Math.abs(Math.sin(p.berth.h) * p.Z[0] - Math.cos(p.berth.h) * p.Z[1])).toBeLessThan(1e-9);
+    for (const way of [p.way.in, p.way.out])
+      for (let i = 0; i < way.length - 1; i++)
+        for (let k = 0; k <= 1; k += 0.1) {
+          const x = way[i][0] + (way[i + 1][0] - way[i][0]) * k,
+            z = way[i][1] + (way[i + 1][1] - way[i][1]) * k;
+          expect(W.depth(x, z), p.name).toBeGreaterThan(4.5);
+        }
+    // the ways meet at the berth; the pier reaches the shore; the marks are afloat
+    expect(p.way.in.at(-1)).toEqual(p.way.out[0]);
+    expect(W.ground(...W.inPort(p, 0, p.D + 40)), p.name).toBeGreaterThan(0);
+    for (const m of p.marks) expect(W.depth(m.x, m.z), p.name).toBeGreaterThan(4);
+    // no ice lies before it
+    for (const b of W.near(p.x, p.z, 3000, 'bergs')) expect(Math.hypot(b.x - p.x, b.z - p.z)).toBeGreaterThan(600);
+  }
+});
+
+test('villages stand on dry ground, off the road from the pier, a church in most', () => {
+  const W = pure(),
+    all = ports(W);
+  let churches = 0;
+  for (const p of all) {
+    expect(p.houses.length, p.name).toBeGreaterThan(5);
+    expect(p.houses.length).toBeLessThanOrEqual(W.PORT.HOUSES);
+    for (const h of p.houses) {
+      expect(W.ground(...W.inPort(p, h.u, h.v)), p.name).toBeGreaterThan(1.8);
+      expect(Math.abs(h.u)).toBeGreaterThan(8);
+    }
+    churches += p.houses.filter(h => h.kind === 'church').length;
+  }
+  expect(churches).toBeGreaterThan(all.length * 0.6);
+  expect(churches).toBeLessThanOrEqual(all.length);
+});
+
+/* in the page: Gannet Rock's harbour, she a little way off its sea buoy with `kg` in her hold */
+const off = (wp, kg) =>
+  wp.page.evaluate(kg => {
+    window.till = (f, max) => {
+      let t = 0;
+      while (!f() && t < max) {
+        step(0.05);
+        t += 0.05;
+      }
+      return f();
+    };
+    const f = WORLD.near(0, 0, 6000, 'land').find(q => q.name === 'Gannet Rock'),
+      P = WORLD.port(f),
+      w = P.way.in[0];
+    jumpTo(w[0] + (w[0] - P.x) * 0.15, w[1] + (w[1] - P.z) * 0.15);
+    LOG.d.cargo = kg ? { cod: kg * 0.75, haddock: kg * 0.25 } : {};
+    LOG.d.hold = TRAWL.hold = kg;
+    TRAWL.rest = 1e9;
+    window.P = P;
+  }, kg);
+
+test('with a full hold the skipper goes in by himself, lands it all and goes out again', async ({ wp }) => {
+  await wp.boot();
+  await off(wp, 4200);
+  const r = await wp.page.evaluate(() => {
+    const o = { seen: [], min: 1e9, hold: [] },
+      see = f => () => {
+        if (o.seen.at(-1) !== PORT.phase) o.seen.push(PORT.phase);
+        o.min = Math.min(o.min, WORLD.depth(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z));
+        return f();
+      };
+    till(
+      see(() => PORT.phase === 'land'),
+      900
+    );
+    o.off = Math.hypot(P.berth.x - ORIGIN.x - SHIP.x, P.berth.z - ORIGIN.z - SHIP.z);
+    o.turn = Math.abs(angleWrap(P.berth.h - SHIP.hdg));
+    o.words = PORT.words();
+    o.mode = HELM.mode;
+    __t.sim(60);
+    o.half = TRAWL.hold;
+    o.board = [BOARD.on, BOARD.el.innerText, HARBOUR.boxes.count, HARBOUR.crane.group.visible];
+    o.lines = HARBOUR.lines.every(l => l.visible);
+    o.still = SHIP.v;
+    till(
+      see(() => PORT.phase === 'rest'),
+      300
+    );
+    o.hold = TRAWL.hold;
+    o.log = [LOG.d.landings, LOG.d.landed, Object.keys(LOG.d.cargo).length, LOG.d.hold];
+    o.kept = JSON.parse(localStorage.getItem('fishy.log.v1')).landings;
+    till(
+      see(() => !PORT.phase),
+      400
+    );
+    o.gone = Math.hypot(P.x - ORIGIN.x - SHIP.x, P.z - ORIGIN.z - SHIP.z);
+    __t.sim(1);
+    o.after = HELM.mode;
+    return o;
+  });
+  expect(r.seen).toEqual([null, 'steam', 'in', 'moor', 'land', 'rest', 'cast', 'out', null]);
+  expect(r.min).toBeGreaterThan(4.5);
+  expect(r.off).toBeLessThan(0.6);
+  expect(r.turn).toBeLessThan(0.03);
+  expect(r.mode).toBe('port');
+  expect(r.words).toContain('GANNET ROCK');
+  expect(r.half).toBeLessThan(4200);
+  expect(r.half).toBeGreaterThan(0);
+  expect(r.board[0]).toBe(true);
+  expect(r.board[1]).toContain('Atlantic cod');
+  expect(r.board[2]).toBeGreaterThan(3);
+  expect(r.board[3]).toBe(true);
+  expect(r.lines).toBe(true);
+  expect(r.still).toBeLessThan(0.05);
+  expect(r.hold).toBe(0);
+  expect(r.log).toEqual([1, 4200, 0, 0]);
+  expect(r.kept).toBe(1);
+  expect(r.gone).toBeGreaterThan(300);
+  expect(r.after).toBe('skipper');
+});
+
+test('the anchor on the compass sends her there; an order on the way takes her off it', async ({ wp }) => {
+  await wp.boot();
+  await off(wp, 300);
+  const r = await wp.page.evaluate(() => {
+    const o = {};
+    till(() => PORT.near, 30);
+    o.quiet = PORT.phase;
+    const a = HUD.bearing(PORT.near) - HUD.viewAz() * DEG;
+    HUD.click(Math.sin(a) * HUD.FISH[0], -Math.cos(a) * HUD.FISH[0]);
+    o.sent = [PORT.phase, PORT.asked];
+    __t.sim(2);
+    o.mode = HELM.mode;
+    HELM.setCourse(1);
+    __t.sim(1);
+    o.course = [PORT.phase, HELM.mode];
+    return o;
+  });
+  expect(r.quiet).toBe(null);
+  expect(r.sent).toEqual(['steam', true]);
+  expect(r.mode).toBe('port');
+  expect(r.course).toEqual([null, 'course']);
+});
+
+test('an order while the pilot has her waits: she casts off, what was landed stays landed', async ({ wp }) => {
+  await wp.boot();
+  await off(wp, 2000);
+  const r = await wp.page.evaluate(() => {
+    const o = {};
+    PORT.begin(P, true);
+    till(() => PORT.phase === 'land', 900);
+    till(() => PORT.n === 3, 100);
+    HELM.setCourse(2);
+    o.cast = PORT.phase;
+    o.sum = LOG.d.landed + TRAWL.hold;
+    o.left = TRAWL.hold;
+    o.cargo = Object.values(LOG.d.cargo).reduce((a, b) => a + b, 0);
+    __t.sim(20);
+    o.mode = HELM.mode;
+    till(() => !PORT.phase, 400);
+    __t.sim(1);
+    o.then = [HELM.mode, +HELM.crs.hdg.toFixed(3)];
+    // on the way in: straight through
+    HELM.release();
+    LOG.d.hold = TRAWL.hold = 500;
+    PORT.begin(P, true);
+    till(() => PORT.phase === 'in', 900);
+    HELM.setCourse(1);
+    const seen = new Set();
+    till(() => (seen.add(PORT.phase), !PORT.phase), 700);
+    o.through = [...seen];
+    return o;
+  });
+  expect(r.cast).toBe('cast');
+  expect(r.sum).toBeCloseTo(2000, 3);
+  expect(r.left).toBeGreaterThan(500);
+  expect(r.cargo).toBeCloseTo(r.left, 1);
+  expect(r.mode).toBe('port');
+  expect(r.then).toEqual(['course', 2]);
+  expect(r.through).toEqual(['in', 'out', null]);
+});
+
+test('with a full hold she shoots nothing; the hold and the hour are on their gauges', async ({ wp }) => {
+  await wp.boot({ query: '?hour=9' });
+  const r = await wp.page.evaluate(() => {
+    TRAWL.hold = TRAWL.CAP;
+    TRAWL.rest = 0;
+    TRAWL.choiceT = 0;
+    const s = FISH.near(0, 0, 9000, TRAWL.now())[0];
+    jumpTo(s.x - 60, s.z);
+    TRAWL.rest = 0;
+    const none = TRAWL.choice();
+    HELM.goFish(s);
+    __t.sim(3);
+    return {
+      none,
+      fish: HELM.fish,
+      names: [...document.querySelectorAll('#bridge .wide svg')].map(e => e.getAttribute('aria-label')),
+      hour: BRIDGE.hour.getAttribute('transform'),
+    };
+  });
+  expect(r.none).toBe(null);
+  expect(r.fish).toBe(null);
+  expect(r.names).toEqual(['SPEED', 'DEPTH', 'HOLD', 'RUDDER', 'WARPS', 'Clock']);
+  expect(r.hour).toContain('270');
+});
+
+test('the sea is quiet behind the pier, on either side of a rebase, and as ever without one', async ({ wp }) => {
+  await wp.boot();
+  await off(wp, 0);
+  const r = await wp.page.evaluate(() => {
+    // (she is put there: far from her the sea that is drawn is level)
+    const high = (u, v) => {
+      const [x, z] = WORLD.inPort(P, u, v);
+      jumpTo(x, z);
+      __t.sim(2);
+      let m = 0;
+      for (let i = 0; i < 60; i++) {
+        step(0.05);
+        for (let k = 0; k < 6; k++) m = Math.max(m, Math.abs(waveH(x - ORIGIN.x + k * 7, z - ORIGIN.z)));
+      }
+      return m;
+    };
+    __t.sim(4);
+    const o = { out: high(0, -700), in: high(0, -12) };
+    const at = [WAVE.lee.x + ORIGIN.x, WAVE.lee.z + ORIGIN.z];
+    rebase(ORIGIN.STEP, 0);
+    o.moved = Math.hypot(WAVE.lee.x + ORIGIN.x - at[0], WAVE.lee.z + ORIGIN.z - at[1]);
+    jumpTo(0, 0);
+    LAND.refresh?.();
+    __t.sim(1);
+    o.k = WATER.U.leeK.value;
+    o.far = PORT.phase;
+    return o;
+  });
+  expect(r.in).toBeLessThan(r.out * 0.55);
+  expect(r.in).toBeGreaterThan(0);
+  expect(r.moved).toBeLessThan(0.01);
+  expect(r.k).toBe(0);
+});
+
+test('a harbour is lit at night; coming and going leaves nothing behind and makes no shader', async ({ wp }) => {
+  test.setTimeout(150000);
+  await wp.boot({ query: '?hour=12' });
+  await off(wp, 0);
+  const r = await wp.page.evaluate(async () => {
+    const look = async () => {
+        LAND.refresh?.();
+        till(() => [...LAND.items.values()].every(i => i.mesh), 60);
+        __t.sim(1);
+        await __t.render();
+      },
+      go = p => jumpTo(p.way.in[0][0], p.way.in[0][1]),
+      Q = WORLD.near(0, 0, 14000, 'land')
+        .filter(f => f.harbour && f.name !== 'Gannet Rock')
+        .map(f => WORLD.port(f))[0],
+      o = { n: [], programs: renderer.info.memory.programs };
+    for (let i = 0; i < 3; i++) {
+      go(P);
+      await look();
+      HARBOUR.stage(P);
+      await look();
+      HARBOUR.stage(null);
+      go(Q);
+      await look();
+      o.n.push(renderer.info.memory.geometries);
+    }
+    go(P);
+    await look();
+    o.day = FX.glow.mesh.count;
+    CFG.fixedHour = 23;
+    CFG.timeMode = 'fixed';
+    __t.sim(3);
+    await __t.render();
+    o.night = FX.glow.mesh.count;
+    o.made = renderer.info.memory.programs - o.programs;
+    return o;
+  });
+  expect(r.n[2]).toBeLessThanOrEqual(r.n[1]);
+  expect(r.night).toBeGreaterThan(r.day + 8);
+  expect(r.made).toBe(0);
+});

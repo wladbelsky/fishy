@@ -44,6 +44,8 @@ const CREW = {
     rail: { l: 'p', n: 4, at: [-6.2, -3.12], to: [0, -1], pose: 'lean' },
     mend: { l: 'p', n: 5, at: [-7.0, -2.75], to: [0, 1], pose: 'mend' },
     hatch: { l: 's', n: 2, at: [-3.7, 1.0], to: [-1, -0.3], pose: 'stand' },
+    hatchA: { l: 'p', n: 4, at: [-5.6, -1.7], to: [0.2, 1], pose: 'haul' },
+    bow: { l: 's', n: 3, at: [-5.2, 3.1], to: [0, 1], pose: 'haul' },
     drumS: { l: 's', n: 6, at: [-9.7, 2.3], to: [-0.3, -1], pose: 'guide' },
     drumP: { l: 'p', n: 7, at: [-9.7, -2.3], to: [-0.3, 1], pose: 'guide' },
     sternS: { l: 's', n: 8, at: [-12.3, 2.6], to: [-1, -0.3], pose: 'haul' },
@@ -61,6 +63,14 @@ const CREW = {
     spill: ['winch', 'drumS', 'drumP', 'hatch'],
     sort: ['poundF', 'poundS', 'poundP', 'hatch'],
     stow: ['winch', 'drumS', 'drumP', 'hatch'],
+    // in harbour: at her lines, and at the hatch while the crane works
+    moor: ['bow', 'sternS', 'hatch', 'below'],
+    land: ['hatch', 'hatchA', 'rail', 'below'],
+  },
+  duty() {
+    if (!PORT.holds()) return this.WORK[TRAWL.phase];
+    if (PORT.phase === 'land' || PORT.phase === 'rest') return this.WORK.land;
+    return PORT.phase === 'out' ? this.WORK.stowed : this.WORK.moor;
   },
   men: [],
   coat: null,
@@ -130,7 +140,7 @@ const CREW = {
   },
   /* everyone at his place at once (the start; she was put elsewhere) */
   reset() {
-    const w = this.WORK[TRAWL.phase];
+    const w = this.duty();
     for (const m of this.men) {
       const s = this.SPOTS[(m.spot = w[m.i])];
       Object.assign(m, { lane: s.l, n: s.n, x: s.at[0], z: s.at[1], yaw: Math.atan2(-s.to[1], s.to[0]), way: [] });
@@ -154,7 +164,7 @@ const CREW = {
     Object.assign(m, { spot, lane: s.l, n: s.n, way });
   },
   update(dt) {
-    const work = this.WORK[TRAWL.phase];
+    const work = this.duty();
     for (const m of this.men) {
       if (m.spot !== work[m.i]) {
         // (each turns to in his own time)

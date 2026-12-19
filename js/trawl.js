@@ -56,6 +56,7 @@ const TRAWL = {
   lookT: 0,
   THINK: 3, // s between two looks round for a shoal to make for
   choiceT: 0,
+  CAP: 5000, // kg: what her hold takes (the last haul may be more: it is not thrown back)
   NEWS: 900, // m further the skipper goes for a shoal of a kind he has not caught yet
   strain: 0,
 
@@ -80,7 +81,7 @@ const TRAWL = {
   },
   /* the shoal he would make for now: near, rich, not yet fished, clear water to it */
   choice() {
-    if (this.phase !== 'stowed' || this.rest > 0 || T < this.choiceT) return null;
+    if (this.phase !== 'stowed' || this.rest > 0 || T < this.choiceT || this.hold >= this.CAP) return null;
     // (the water all the way to each of them is looked at: not every step)
     this.choiceT = T + this.THINK;
     const x = ORIGIN.x + SHIP.x,
@@ -449,7 +450,7 @@ const GEAR = {
     this.bag(dt, tail, sink);
     P.heap.visible = ph === 'stowed';
     // ---- the hold's cover slides off for the catch
-    const open = ph === 'spill' || ph === 'sort' ? 1 : 0;
+    const open = ph === 'spill' || ph === 'sort' || PORT.phase === 'land' ? 1 : 0;
     this.lid = (this.lid || 0) + clamp(open - (this.lid || 0), -dt / 2.5, dt / 2.5);
     const e = smoothstep(0, 1, this.lid);
     P.cover.position.set(-5.0 + 1.1 * e, TRAWLER.DECK + 0.48 + 0.08 * Math.min(1, e * 8), -0.35 * e);

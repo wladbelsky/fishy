@@ -14,7 +14,19 @@ const LOG = {
   d: null,
   t: 0,
 
-  blank: () => ({ v: 1, seed: WORLD.SEED, began: Date.now(), hauls: 0, kg: 0, hold: 0, kinds: {}, at: null }),
+  blank: () => ({
+    v: 1,
+    seed: WORLD.SEED,
+    began: Date.now(),
+    hauls: 0,
+    kg: 0,
+    hold: 0,
+    cargo: {},
+    landings: 0,
+    landed: 0,
+    kinds: {},
+    at: null,
+  }),
   read() {
     let o = null;
     try {
@@ -29,6 +41,9 @@ const LOG = {
     d.hauls = Math.floor(num(o.hauls));
     d.kg = num(o.kg);
     d.hold = num(o.hold);
+    d.landings = Math.floor(num(o.landings));
+    d.landed = num(o.landed);
+    for (const k of FISH.KINDS) if (o.cargo && num(o.cargo[k.id]) > 0) d.cargo[k.id] = num(o.cargo[k.id]);
     for (const k of FISH.KINDS) {
       const q = o.kinds && o.kinds[k.id];
       if (!q || !(num(q.n) > 0)) continue;
@@ -50,7 +65,9 @@ const LOG = {
     addEventListener('pagehide', () => this.save());
   },
   save() {
-    this.d.at = [ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z, SHIP.hdg].map(v => Math.round(v * 100) / 100);
+    // (in a harbour's hands she is noted at the end of its fairway: she is started in open water)
+    const b = PORT.holds() ? PORT.p.way.out.at(-1) : [ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z];
+    this.d.at = [b[0], b[1], SHIP.hdg].map(v => Math.round(v * 100) / 100);
     this.d.seed = WORLD.SEED;
     try {
       localStorage.setItem(this.KEY, JSON.stringify(this.d));
@@ -87,7 +104,19 @@ const LOG = {
       q.n += r.n;
       q.kg += r.kg;
       q.best = Math.max(q.best, r.best);
+      d.cargo[r.kind.id] = (d.cargo[r.kind.id] || 0) + r.kg;
     }
+    this.save();
+  },
+  /* so many kilos landed at a harbour; `left`: the part of the hold that stayed in it */
+  land(kg, left) {
+    const d = this.d;
+    d.landings++;
+    d.landed += kg;
+    for (const id in d.cargo)
+      if (left > 0) d.cargo[id] *= left;
+      else delete d.cargo[id];
+    d.hold *= left;
     this.save();
   },
   /* the warmth to make for from water of the warmth t: where the species not yet found live — the commoner and the

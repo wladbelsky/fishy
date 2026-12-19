@@ -329,3 +329,38 @@ test('world models', async ({ wp }) => {
   }, shots);
   save('world-models.jpg', b64);
 });
+
+/* harbours (stage 6): the way in, the landing, a village by day and by night, north and south */
+test('harbour', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const at = (hour, cam, zoom) => `CFG.fixedHour = ${hour}; __t.props({ camera: '${cam}', zoom: ${zoom} });`,
+    till = c => `for (let i = 0; i < 12000 && !(${c}); i++) step(0.05);`,
+    // (off the sea buoy of the harbour on the island nearest to a place, her hold full, sent in)
+    to = (x, z) =>
+      `{ PORT.reset(); const f = WORLD.near(${x}, ${z}, 5000, 'land').filter(q => q.harbour)[0], p = WORLD.port(f), w = p.way.in[0];` +
+      ' jumpTo(w[0] + (w[0] - p.x) * 0.1, w[1] + (w[1] - p.z) * 0.1); TRAWL.rest = 1e9;' +
+      ' LOG.d.cargo = { cod: 2100, haddock: 1000, redfish: 600, whiting: 350 }; LOG.d.hold = TRAWL.hold = 4050; PORT.begin(p, true); }',
+    inside = till("PORT.phase === 'in'") + '__t.sim(150);',
+    land = till("PORT.phase === 'land'") + '__t.sim(38);';
+  await sheet(
+    wp,
+    'harbour.jpg',
+    3,
+    [
+      ['coming in · 10:00', at(10, 'horizon', 100) + to(-1636, 3428) + inside],
+      ['the fairway · iso', at(10, 'iso', 70)],
+      ['landing · 11:00', at(11, 'horizon', 100) + land],
+      ['landing · iso', at(11, 'iso', 100)],
+      ['the pier · iso', at(11, 'iso', 220) + '__t.sim(4);'],
+      ['dusk', at(19.4, 'horizon', 100) + '__t.sim(8);'],
+      ['night', at(22, 'horizon', 100) + '__t.sim(6);'],
+      ['night · iso', at(22, 'iso', 100) + '__t.sim(4);'],
+      ['the north', at(9, 'horizon', 100) + to(7968, -9159) + land],
+      ['the north · iso', at(9, 'iso', 80) + '__t.sim(4);'],
+      ['the south', at(12, 'horizon', 100) + to(2827, 13153) + land],
+      ['the south · iso', at(12, 'iso', 80) + '__t.sim(4);'],
+    ],
+    960,
+    540
+  );
+});

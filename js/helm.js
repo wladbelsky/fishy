@@ -9,6 +9,8 @@
      ordered; the compass' middle hands her back (`release`);
    - **a shoal**: a click on the little fish on the compass' rim (`goFish`): she makes for that one, after it if it
      drifts, and shoots her trawl over it (js/trawl.js) — then she is the skipper's, who tows through it;
+   - **a harbour**: a click on the compass' anchor (js/port.js, `PORT.order`); the skipper goes to one by himself when her
+     hold is nearly full. From the sea buoy in and out again the harbour's pilot has her, and an order waits;
    - **the skipper**, when nothing is ordered (or clicks are off, `CFG.steer`): he sails on by himself.
    Each order replaces the one before.
    - **The engine** is an order of its own beside these (`setEngine`, the telegraph's lever, js/bridge.js): so much of it
@@ -23,7 +25,7 @@
    way that ends on a fishing bank, or with an island in sight, and does not turn her about for nothing. Stage 4: first
    of all he goes to a shoal he knows of (`fishLeg`), and while the gear is out he keeps the tow's course. **The gear**
    (js/trawl.js) holds her back whoever steers, and an order has it hauled.
-   `HELM.mode`: 'mark' | 'course' | 'fish' | 'skipper'. It writes `SHIP.want` (heading, how much engine) each step. */
+   `HELM.mode`: 'mark' | 'course' | 'fish' | 'port' | 'skipper'. It writes `SHIP.want` (heading, how much engine) each step. */
 const HELM = {
   COURSE_HOLD: 600, // s: a course from the compass is held this long, then the skipper has her again
   REACH: 16, // m: a marker this close is reached
@@ -74,6 +76,7 @@ const HELM = {
     (this.mark || (this.mark = new V3())).set(p.x, 0, p.z);
     this.crs = this.fish = null;
     TRAWL.ordered();
+    PORT.ordered();
   },
   /* the compass' order: hold this bearing (radians, 0 north), full ahead */
   setCourse(hdg) {
@@ -81,6 +84,7 @@ const HELM = {
     this.crs = { hdg: angleWrap(hdg), until: T + this.COURSE_HOLD };
     this.mark = this.fish = null;
     TRAWL.ordered();
+    PORT.ordered();
   },
   /* the telegraph's order: so much engine (null: given back) */
   setEngine(k) {
@@ -88,12 +92,14 @@ const HELM = {
   },
   /* the compass' fish: make for this shoal and fish it (one she is fishing already: let her) */
   goFish(s) {
-    if (!CFG.steer) return;
+    // (with a full hold there is no room for a haul)
+    if (!CFG.steer || TRAWL.hold >= TRAWL.CAP) return;
     const R = TRAWL;
     if (R.shoal && R.shoal.id === s.id && (R.phase === 'shoot' || R.phase === 'tow')) return;
     this.fish = s.id;
     this.crs = this.mark = this.leg = null;
     R.ordered();
+    PORT.ordered();
   },
   /* the shoal she is sent to, as it stands now: none once it has gone, or has been fished */
   quarry() {
@@ -103,6 +109,7 @@ const HELM = {
   /* nothing is ordered any more: she is the skipper's */
   release() {
     this.crs = this.mark = this.leg = this.fish = null;
+    if (PORT.asked) PORT.ordered();
   },
   /* the point of the sea under (x, y) of the page → out (y = 0, out.onSea true); or, where the ray never comes down
      (above the horizon), the level direction it points in (out.onSea false). Works for both cameras: a ray through
@@ -140,6 +147,15 @@ const HELM = {
     if (!CFG.steer) this.mark = this.crs = this.fish = this.eng = null;
     if (this.eng && T > this.eng.until) this.eng = null;
     if (CFG.cam !== 'iso') this.mark = null;
+    // the harbour's pilot: he has her whatever is ordered, and what is ordered keeps
+    if (PORT.holds()) {
+      this.mode = 'port';
+      this.avoid = null;
+      if (this.crs) this.crs.until += dt;
+      PORT.helm(dt);
+      this.ride();
+      return;
+    }
     if (this.crs && T > this.crs.until) this.crs = null;
     if (this.mark) {
       this.mode = 'mark';
@@ -160,6 +176,9 @@ const HELM = {
         this.mode = 'fish';
         // (the gear of the last haul still being worked: she waits for it beside the shoal, not on top of it)
         this.steer(q.x - ORIGIN.x, q.z - ORIGIN.z, TRAWL.phase === 'stowed' || q.dist > q.R + 160 ? 1 : 0.2);
+      } else if (PORT.phase) {
+        this.mode = 'port';
+        PORT.helm(dt);
       } else {
         this.mode = 'skipper';
         this.skipper(dt);
@@ -174,7 +193,10 @@ const HELM = {
     this.pilot(dt);
     // (the gear in the water holds her back)
     S.want.thr = Math.min(S.want.thr, TRAWL.cap());
-    // the marker rides the sea
+    this.ride();
+  },
+  /* the marker rides the sea */
+  ride() {
     const b = this.buoy;
     b.visible = !!this.mark;
     if (this.mark) {

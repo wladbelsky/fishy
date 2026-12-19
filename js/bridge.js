@@ -1,12 +1,13 @@
 'use strict';
-/* ===== The bridge: the engine telegraph and four gauges =====
+/* ===== The bridge: the engine telegraph and the gauges =====
    Beside the compass, of a size with it and of the same brass (the user, 2026-12-19: these in place of an echo sounder).
    - **The telegraph** is the throttle: a lever over a dial of five orders, STOP … FULL AHEAD (`ORDERS`). Its lever lies at
      what is asked of the engine; the small red hand answers as the engine room does — what the engine is doing now. A
      click on an order, or the lever dragged to it, is the user's (`HELM.setEngine`): she runs at that whoever steers,
      but no faster than her gear in the water or a danger ahead lets her; a click on the hub in the middle gives the
      engine back. Nobody having touched it, the lever moves by itself: it is the skipper's.
-   - **The gauges**: her speed, the water under her, her rudder, the strain on the warps.
+   - **The gauges**: her speed, the water under her, how full her hold is, her rudder, the strain on the warps; and a
+     clock with the hour of the scene.
    - Under them what the gear is doing, in words.
    One SVG a dial, built here; a hand is turned only when it has moved by half a degree, words are written only when they
    change. Property `instruments` (CFG.instruments) hides it all. */
@@ -235,6 +236,31 @@ const BRIDGE = {
     mk('circle', { r: 89, fill: svg.glass }, svg);
     this.g[key] = { hand, lo, hi };
   },
+  /* a clock with the hour of the scene */
+  clock(box) {
+    const mk = this.mk,
+      svg = this.dial(box, 'gauge', 'Clock');
+    for (let i = 0; i < 12; i++) {
+      const p = this.pol(87, i * 30),
+        q = this.pol(i % 3 ? 78 : 71, i * 30),
+        line = mk(
+          'line',
+          { x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#1d1a14', 'stroke-width': i % 3 ? 1.8 : 3 },
+          svg
+        );
+      LUME.paint(line, { by: 'stroke' });
+      if (i % 3 === 0) this.word(svg, String(i || 12), ...this.pol(53, i * 30), 25);
+    }
+    const hand = pts => {
+      const g = mk('g', {}, svg);
+      LUME.paint(mk('polygon', { points: pts, fill: '#17130d' }, g), { halo: 5 });
+      return g;
+    };
+    this.hour = hand('0,-46 -5,0 0,12 5,0');
+    this.minute = hand('0,-76 -3.4,0 0,14 3.4,0');
+    LUME.dull(mk('circle', { r: 7, fill: svg.brass, stroke: '#3a2a08', 'stroke-width': 1 }, svg));
+    mk('circle', { r: 89, fill: svg.glass }, svg);
+  },
   init() {
     const div = (cls, parent) => {
       const e = document.createElement('div');
@@ -247,17 +273,18 @@ const BRIDGE = {
     const a = div('inst', this.el),
       b = div('inst', this.el);
     this.telegraph(a);
-    const four = div('four', b),
+    b.classList.add('wide');
+    const six = div('six', b),
       even = (n, t) => Array.from({ length: n }, (_, i) => [i / (n - 1), t(i)]);
     this.gauge(
-      four,
+      six,
       'speed',
       'SPEED',
       'knots',
       even(5, i => String(i * 3))
     );
     this.gauge(
-      four,
+      six,
       'depth',
       'DEPTH',
       'metres',
@@ -265,7 +292,15 @@ const BRIDGE = {
       [[0, 1 / 4, '#c23a2a']]
     );
     this.gauge(
-      four,
+      six,
+      'hold',
+      'HOLD',
+      'tonnes',
+      even(TRAWL.CAP / 1000 + 1, i => String(i)),
+      [[PORT.FULL, 1, '#c23a2a']]
+    );
+    this.gauge(
+      six,
       'rudder',
       'RUDDER',
       'degrees',
@@ -284,13 +319,14 @@ const BRIDGE = {
       90
     );
     this.gauge(
-      four,
+      six,
       'strain',
       'WARPS',
       'tonnes',
       even(4, i => String(i * 2)),
       [[5 / 6, 1, '#c23a2a']]
     );
+    this.clock(six);
     this.t1 = div('hd', a);
     this.t2 = div('md', a);
     this.w1 = div('hd', b);
@@ -298,7 +334,34 @@ const BRIDGE = {
     // (two lines more, empty: the compass has them, and the dials stand level with it)
     for (const e of [a, b]) for (const c of ['zn', 'md']) div(c, e).textContent = '\u00a0';
     document.body.appendChild(this.el);
+    this.strip();
     this.update(0);
+  },
+  /* on a telephone, in place of the dials (style.css, `SMALL` there): the orders in a row, the work, the hold as a bar */
+  strip() {
+    const el = (this.small = document.createElement('div')),
+      add = (tag, cls, parent) => {
+        const e = document.createElement(tag);
+        e.className = cls;
+        parent.appendChild(e);
+        return e;
+      };
+    el.id = 'strip';
+    const row = add('div', 'tel', el);
+    this.keys = this.ORDERS.map(o => {
+      const b = add('button', 'key', row);
+      b.type = 'button';
+      b.textContent = o.t.join(' ');
+      b.setAttribute('aria-label', o.say);
+      // (the user's own order again: the engine is given back)
+      b.addEventListener('click', () => HELM.setEngine(HELM.eng && HELM.eng.k === o.k ? null : o.k));
+      return b;
+    });
+    const low = add('div', 'low', el);
+    this.s1 = add('span', 'work', low);
+    this.bar = add('i', '', add('span', 'bar', low));
+    this.s2 = add('span', 'kg', low);
+    document.body.appendChild(el);
   },
   turn(el, key, deg) {
     const v = Math.round(deg * 2) / 2;
@@ -358,6 +421,9 @@ const BRIDGE = {
       case 'sort':
         return ['SORTING THE CATCH', R.last ? kilos(R.last.kg) : ''];
     }
+    if (PORT.phase === 'land') return ['LANDING THE CATCH', `${kilos(TRAWL.hold)} STILL BELOW`];
+    if (PORT.phase) return [PORT.holds() ? 'IN HARBOUR' : 'MAKING FOR HARBOUR', this.hold()];
+    if (TRAWL.hold >= TRAWL.CAP) return ['THE HOLD IS FULL', this.hold()];
     if (HELM.mode === 'fish' || (HELM.leg && HELM.leg.shoal)) return ['MAKING FOR A SHOAL', this.hold()];
     return ['GEAR ABOARD', this.hold()];
   },
@@ -369,7 +435,7 @@ const BRIDGE = {
     const show = !!CFG.instruments;
     if (this.was.show !== show) {
       this.was.show = show;
-      this.el.style.display = show ? '' : 'none';
+      this.el.style.display = this.small.style.display = show ? '' : 'none';
     }
     const pull = this.pull(dt);
     if (!show) return;
@@ -391,15 +457,34 @@ const BRIDGE = {
       this.was.mine = mine;
       this.lamp.setAttribute('fill', mine ? '#ffb63a' : '#3a2a08');
     }
+    const key = this.ORDERS.indexOf(o) + (mine ? 10 : 0);
+    if (this.was.key !== key) {
+      this.was.key = key;
+      this.keys.forEach((b, i) => {
+        b.classList.toggle('on', this.ORDERS[i] === o);
+        b.classList.toggle('mine', mine && this.ORDERS[i] === o);
+      });
+    }
     this.text(this.t1, 't1', o.say);
     this.text(this.t2, 't2', mine ? 'YOUR ORDER' : 'AS THE SKIPPER WILL');
     this.needle('speed', (Math.max(0, S.v) * this.KNOT) / 12);
     this.needle('depth', this.deep(WORLD.depth(ORIGIN.x + S.x, ORIGIN.z + S.z)));
+    this.needle('hold', TRAWL.hold / TRAWL.CAP);
+    const h = sceneHour(T);
+    this.turn(this.hour, 'hour', (h % 12) * 30);
+    this.turn(this.minute, 'minute', (h % 1) * 360);
     this.needle('rudder', 0.5 + S.rud * 0.5);
     this.needle('strain', pull / this.STRAIN.MAX);
     const [a, b] = this.words();
     this.text(this.w1, 'w1', a);
     this.text(this.w2, 'w2', b);
+    this.text(this.s1, 's1', a);
+    this.text(this.s2, 's2', `HOLD ${kilos(TRAWL.hold)}`);
+    const full = Math.round(clamp(TRAWL.hold / TRAWL.CAP, 0, 1) * 100);
+    if (this.was.full !== full) {
+      this.was.full = full;
+      this.bar.style.width = full + '%';
+    }
   },
 };
 /* a weight in words: 840 kg, 1.24 t */

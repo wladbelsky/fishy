@@ -50,6 +50,9 @@ const WORLD = (() => {
       },
       danger: { bands: ['black', 'red', 'black'], top: 'balls', rhythm: [0.5, 1, 0.5, 3] },
       safe: { bands: ['red', 'white', 'red', 'white'], top: 'ball', rhythm: [2, 8] },
+      // the sides of a fairway, for who comes in from the sea: red to port, green to starboard
+      port: { bands: ['red'], top: 'can', rhythm: [1, 2], light: [1, 0.22, 0.14] },
+      starboard: { bands: ['green'], top: 'cone', rhythm: [1, 2], light: [0.2, 1, 0.45] },
     },
     /* the names of islands, by the water they lie in */
     NAMES: {
@@ -505,7 +508,12 @@ const WORLD = (() => {
           });
         }
       }
-      for (const f of land) if (f.kind === 'island') this.heads(f);
+      for (const f of land)
+        if (f.kind === 'island') {
+          this.heads(f);
+          // (whether there is a harbour on it; where it lies is worked out when it is asked for: `port`)
+          f.harbour = start || (f.R > this.PORT.ISLE && this.hash(f.id, 51, 7) < this.PORT.SHARE);
+        }
       return { i, j, land, buoys, bergs, sights, done: false };
     },
     /* what the land took: a buoy or a berg on the rocks or in the shallows is not there; a light stands on its island.
@@ -517,6 +525,11 @@ const WORLD = (() => {
       c.bergs = c.bergs.filter(
         b => this.ground(b.x, b.z) < -40 && this.ground(b.x + b.r, b.z) < -25 && this.ground(b.x - b.r, b.z) < -25
       );
+      // (no ice before a harbour)
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++)
+          for (const f of this.cell(c.i + di, c.j + dj).land)
+            if (f.harbour) c.bergs = c.bergs.filter(b => Math.hypot(b.x - f.x, b.z - f.z) > f.R * 1.5 + 700);
       for (const b of c.buoys)
         Object.assign(b, { kind: 'buoy', mark: this.MARKS[b.type], phase: this.hash(b.id, 5, 9) * 20 });
       for (const f of c.land) if (f.light) this.lightOn(f);
@@ -544,6 +557,208 @@ const WORLD = (() => {
       L.beams = 1 + Math.floor(q * 3);
       L.period = 8 + Math.floor(this.hash(f.id, 4, 4) * 8);
       L.phase = this.hash(f.id, 6, 6) * Math.PI * 2;
+    },
+    /* ---- harbours ---- */
+    PORT: {
+      ISLE: 240, // m: an island smaller than this has none
+      SHARE: 0.75, // of the others that have one
+      DEEP: 6.2, // m of water off the pier's head
+      WAY: 5.2, // m: the least along the fairway (she draws 3)
+      SHORT: 34, // m: no pier is shorter (there are boats behind it) …
+      LONG: 190, // … or longer
+      HEAD: 64, // m: its head, along which she lies
+      OFF: 9.8, // m from the head's middle line to hers
+      /* the way in and out, from the berth: [m along it, m out to sea of it] */
+      IN: [
+        [-235, 430],
+        [-222, 260],
+        [-178, 116],
+        [-112, 30],
+        [-56, 3],
+        [0, 0],
+      ],
+      OUT: [
+        [0, 0],
+        [60, 4],
+        [122, 34],
+        [182, 122],
+        [216, 262],
+        [232, 430],
+      ],
+      ROWS: 5, // of houses
+      HOUSES: 26, // at most
+    },
+    /* the harbour of an island: where its pier stands, the way in and out, its village — or null, where there is no
+       room for one. Worked out once, when first asked. Its frame: the origin on the water in the middle of the pier's
+       head, `Z` towards the land, `X` along the shore; she lies on the seaward side heading `s` · X.
+       { f, x, z, X, Z, D (m from the shore to the head), s, berth: { x, z, h }, way: { in, out }, marks, houses } */
+    port(f) {
+      const job = this.portJob(f);
+      let r;
+      do r = job.next();
+      while (!r.done);
+      return r.value;
+    },
+    /* the same a piece at a time (it is some 60 ms of looking at the ground) */
+    *portJob(f) {
+      if (f.port !== undefined) return f.port;
+      if (!f.harbour) return (f.port = null);
+      const P = this.PORT,
+        own = (x, z) => Math.max(-this.base(x, z), this.rise(f, x, z)),
+        sites = [],
+        a0 = this.hash(f.id, 52, 7);
+      for (let n = 0; n < 24; n++) {
+        yield;
+        const a = ((n + a0) / 24) * Math.PI * 2,
+          dx = Math.sin(a),
+          dz = -Math.cos(a);
+        if (f.light) {
+          const q = Math.abs(((a - f.light.a + Math.PI * 5) % (Math.PI * 2)) - Math.PI);
+          if (q < 0.4) continue;
+        }
+        // the coast on that bearing
+        let s = f.R * 1.9;
+        while (s > 0 && this.rise(f, f.x + dx * s, f.z + dz * s) <= 0) s -= f.R * 0.05;
+        if (s <= 0) continue;
+        let lo = s,
+          hi = s + f.R * 0.05;
+        for (let k = 0; k < 5; k++) {
+          const m = (lo + hi) / 2;
+          if (this.rise(f, f.x + dx * m, f.z + dz * m) > 0) lo = m;
+          else hi = m;
+        }
+        if (this.bluff(f, dx * lo, dz * lo) > 0.02) continue;
+        const x = f.x + dx * lo,
+          z = f.z + dz * lo,
+          // straight out to sea from it
+          gx = own(x + 45, z) - own(x - 45, z),
+          gz = own(x, z + 45) - own(x, z - 45),
+          gl = Math.hypot(gx, gz) || 1,
+          ox = -gx / gl,
+          oz = -gz / gl;
+        if (ox * dx + oz * dz < 0.4) continue;
+        let D = P.SHORT;
+        while (D < P.LONG && own(x + ox * D, z + oz * D) > -P.DEEP) D += 5;
+        if (D >= P.LONG) continue;
+        // a village needs ground: neither a bog nor a wall behind the shore
+        let good = 0;
+        for (const u of [-90, -30, 30, 90])
+          for (const v of [40, 80, 125]) {
+            const e = own(x - ox * v - oz * u, z - oz * v + ox * u);
+            if (e > 2.2 && e < 8 + v * 0.16) good++;
+          }
+        sites.push({ x, z, ox, oz, D, score: good * 10 - D * 0.45 });
+      }
+      sites.sort((a, b) => b.score - a.score);
+      for (const q of sites.slice(0, 6))
+        // (so that the land is to starboard of her, if it may be: then the view from off her quarter has it)
+        for (const s of [1, -1]) {
+          yield;
+          const p = this.berthAt(f, q, s);
+          if (!p) continue;
+          p.houses = [];
+          yield* this.village(p);
+          return (f.port = p);
+        }
+      return (f.port = null);
+    },
+    berthAt(f, q, s) {
+      const P = this.PORT,
+        x = q.x + q.ox * q.D,
+        z = q.z + q.oz * q.D,
+        Z = [-q.ox, -q.oz],
+        X = [Z[1], -Z[0]],
+        at = (u, v) => [x + X[0] * s * u - Z[0] * (P.OFF + v), z + X[1] * s * u - Z[1] * (P.OFF + v)],
+        way = { in: P.IN.map(w => at(w[0], w[1])), out: P.OUT.map(w => at(w[0], w[1])) };
+      for (const w of [way.in, way.out])
+        for (let i = 0; i < w.length - 1; i++) {
+          const n = Math.ceil(Math.hypot(w[i + 1][0] - w[i][0], w[i + 1][1] - w[i][1]) / 14);
+          for (let k = 0; k <= n; k++)
+            if (this.depth(lp(w[i][0], w[i + 1][0], k / n), lp(w[i][1], w[i + 1][1], k / n)) < P.WAY) return null;
+        }
+      const b = at(0, 0),
+        mark = (u, v, type) => {
+          const [mx, mz] = at(u, v);
+          return {
+            kind: 'buoy',
+            id: f.id + ':' + type + u,
+            x: mx,
+            z: mz,
+            type,
+            mark: this.MARKS[type],
+            phase: this.hash(f.id, u | 0, 9) * 20,
+          };
+        },
+        p = {
+          f,
+          x,
+          z,
+          X,
+          Z,
+          D: q.D,
+          s,
+          temp: this.temp(f.x, f.z),
+          name: f.name + ' harbour',
+          berth: { x: b[0], z: b[1], h: Math.atan2(X[0] * s, -X[1] * s) },
+          way,
+          // (coming in she has the land to starboard for s = 1: the green mark on that side)
+          marks: [
+            mark(-262, 452, 'safe'),
+            mark(-196, 112, s > 0 ? 'starboard' : 'port'),
+            mark(-158, 134, s > 0 ? 'port' : 'starboard'),
+            mark(150, 106, s > 0 ? 'port' : 'starboard'),
+          ],
+        };
+      return p;
+    },
+    /* a place of a harbour's frame in the world */
+    inPort: (p, u, v) => [p.x + p.X[0] * u + p.Z[0] * v, p.z + p.X[1] * u + p.Z[1] * v],
+    /* the village behind a pier: rows of houses up from the shore, each where the ground carries it, a church among
+       them; { u, v (in the port's frame), y, turn, w, d, h, tone, kind } */
+    *village(p) {
+      const P = this.PORT,
+        r = this.stream(p.f.id, 53, 3),
+        out = p.houses,
+        most = Math.round(P.HOUSES * (0.45 + 0.55 * r())),
+        e = (u, v) => {
+          const [x, z] = this.inPort(p, u, v);
+          return this.ground(x, z);
+        };
+      for (let row = 0; row < P.ROWS; row++) {
+        yield;
+        for (let i = -7; i <= 7; i++) {
+          const u = (i + (row % 2 ? 0.5 : 0)) * 17.5 + (r() - 0.5) * 7,
+            v = p.D + 26 + row * 25 + (r() - 0.5) * 8,
+            keep = r(),
+            w = 8 + r() * 4.5,
+            d = 6 + r() * 1.8,
+            h = 2.7 + r() * 1.5,
+            turn = (r() - 0.5) * 0.5 + (r() < 0.25 ? Math.PI / 2 : 0),
+            tone = r(),
+            big = r();
+          // (the road up from the pier is kept free)
+          if (Math.abs(u) < 8.5 || keep > 0.86 - Math.abs(i) * 0.045 - row * 0.04 || out.length >= most) continue;
+          const y = e(u, v),
+            a = e(u + 6, v),
+            b = e(u - 6, v),
+            c = e(u, v + 6),
+            g = e(u, v - 6),
+            low = Math.min(y, a, b, c, g);
+          if (low < 1.9 || Math.max(y, a, b, c, g) - low > 3.4 || y > 34) continue;
+          const church = row >= 1 && Math.abs(i) < 5 && big > 0.6 && !out.some(q => q.kind === 'church');
+          out.push({
+            u,
+            v,
+            y: low,
+            turn: church ? Math.PI / 2 : turn,
+            w,
+            d,
+            h,
+            tone,
+            kind: church ? 'church' : 'house',
+          });
+        }
+      }
     },
     /* everything a cell holds within R of (x, z), of a kind ('land', 'buoys', 'bergs', 'sights') */
     near(x, z, R, what) {

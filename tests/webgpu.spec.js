@@ -77,6 +77,19 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     }
     __t.sim(3);
     __t.render();
+    // a harbour: built with its island, the crane and the boxes, her lines, the boats, its lamps by night
+    const P = WORLD.port(WORLD.near(0, 0, 6000, 'land').find(q => q.name === 'Gannet Rock'));
+    jumpTo(P.berth.x, P.berth.z);
+    TRAWL.hold = 900;
+    PORT.begin(P, true);
+    PORT.go('in');
+    HARBOUR.stage(P);
+    PORT.go('moor');
+    __t.sim(60);
+    __t.render();
+    __t.props({ camera: 'iso' });
+    __t.sim(1);
+    __t.render();
     return window.__pipes;
   });
   expect(after).toBe(before);

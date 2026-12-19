@@ -8,6 +8,7 @@
    - a click on the ship in the middle: nothing is ordered any more (`HELM.release`);
    - a flag on the rim is the bearing of the marker buoy; **a small fish that of the nearest shoal** worth fishing — a
      click on it sends her there to fish it (`HELM.goFish`), and it turns to brass while she is on her way.
+   - a small anchor that of the nearest harbour in range: a click on it sends her there (`PORT.order`).
    Under it: her heading and speed, and who has the helm; the water she is in and its depth (stage 3: js/world.js's
    zones), and the nearest island in sight with its bearing.
    It is an SVG built here (no file is loaded, no font: the letters are the system's serif). Its parts are turned by
@@ -249,6 +250,20 @@ const HUD = {
       },
       this.fish
     );
+    this.anchor = mk('g', { visibility: 'hidden' }, card);
+    this.fluke = mk(
+      'path',
+      {
+        d: 'M0,-92 L0,-74 M-4.5,-87 L4.5,-87 M-8,-80 C-7.5,-75 -4,-73.5 0,-73.5 C4,-73.5 7.5,-75 8,-80',
+        fill: 'none',
+        stroke: '#f1e8cd',
+        'stroke-width': 2.6,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      },
+      this.anchor
+    );
+    mk('circle', { cy: -94.4, r: 2.4, fill: 'none', stroke: '#f1e8cd', 'stroke-width': 1.7 }, this.anchor);
     // ---- the ship in the middle, lying as she heads
     this.ship = mk('g', {}, svg);
     mk('circle', { r: 21, fill: '#071225', opacity: 0.72, stroke: '#e9dfc4', 'stroke-width': 0.5 }, this.ship);
@@ -295,13 +310,19 @@ const HUD = {
     const r = Math.hypot(x, y) * (208 / 89);
     if (r > 1.14) return;
     if (r < this.HUB) HELM.release();
-    else if (this.shoal && this.onFish(x, y)) HELM.goFish(this.shoal);
-    else HELM.setCourse(this.viewAz() * DEG + Math.atan2(x, -y));
+    else {
+      // (the fish and the anchor: the nearer of the two to the click)
+      const f = this.shoal ? this.off(this.shoal, x, y) : Infinity,
+        a = PORT.near ? this.off(PORT.near, x, y) : Infinity;
+      if (f < this.FISH[1] && f <= a) HELM.goFish(this.shoal);
+      else if (a < this.FISH[1]) PORT.order();
+      else HELM.setCourse(this.viewAz() * DEG + Math.atan2(x, -y));
+    }
   },
-  /* the click is on the fish */
-  onFish(x, y) {
-    const a = this.bearing(this.shoal) - this.viewAz() * DEG;
-    return Math.hypot(x - Math.sin(a) * this.FISH[0], y + Math.cos(a) * this.FISH[0]) < this.FISH[1];
+  /* how far a click is from the mark on the rim of a place in the world */
+  off(s, x, y) {
+    const a = this.bearing(s) - this.viewAz() * DEG;
+    return Math.hypot(x - Math.sin(a) * this.FISH[0], y + Math.cos(a) * this.FISH[0]);
   },
   /* the bearing of a place in the world from her, radians */
   bearing(s) {
@@ -346,6 +367,12 @@ const HUD = {
       this.was.sent = !!q;
       this.fin.setAttribute('fill', q ? '#ffd76a' : '#8fe0d2');
     }
+    const hb = PORT.near;
+    this.turn(this.anchor, 'anchor', hb ? this.bearing(hb) / DEG : 0, !!hb);
+    if (this.was.called !== !!PORT.phase) {
+      this.was.called = !!PORT.phase;
+      this.fluke.setAttribute('stroke', PORT.phase ? '#ffd76a' : '#f1e8cd');
+    }
     const hd = ((Math.round(S.hdg / DEG) % 360) + 360) % 360,
       pt = this.POINTS[Math.round(hd / 22.5) % 16];
     this.text(
@@ -363,7 +390,9 @@ const HUD = {
           ? `COURSE ${String(((Math.round(H.crs.hdg / DEG) % 360) + 360) % 360).padStart(3, '0')}°`
           : H.mode === 'fish' && q
             ? `TO THE SHOAL · ${Math.round(q.dist / 10) * 10} m`
-            : 'THE SKIPPER HAS HER'
+            : H.mode === 'port' && PORT.p
+              ? PORT.words()
+              : 'THE SKIPPER HAS HER'
     );
     // the water: its zone and depth (to the metre in shallows, to ten in deep water)
     const wx = ORIGIN.x + S.x,

@@ -165,9 +165,10 @@ function init() {
     antialias: false,
     depth: false,
     powerPreference: 'high-performance',
-    forceWebGL: QS.get('gl') === 'webgl2',
+    forceWebGL: WATCH.webgl,
     trackTimestamp: GPU.timing,
   });
+  WATCH.attach(renderer);
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, CFG.dpr));
   RES.init();
   /* Neutral: colours under ~0.8 come out as they were written (the palettes are authored for the screen), bright ones
@@ -228,12 +229,14 @@ function init() {
   CREW.init();
   LIFE.init(scene);
   HELM.init(scene, canvas);
+  HARBOUR.init(scene);
   TRAFFIC.init(scene);
   HUD.init();
   BRIDGE.init();
   STUDIO.init();
   ATLAS.init();
   CARD.init();
+  BOARD.init();
   CAM.follow(0, true);
   LAND.refresh();
   initPipeline();
@@ -251,11 +254,15 @@ function init() {
     .init()
     .then(() => {
       GPU.webgpu = !!renderer.backend.isWebGPUBackend;
+      // (a telephone's card may be given up for hung while everything there is is drawn at once for the first time:
+      // under the splash a small picture will do)
+      if (CFG.phone) renderer.setPixelRatio(RES.base * RES.k * WARM_K);
       return warm();
     })
     .then(settle)
     .then(
       () => {
+        if (CFG.phone) renderer.setPixelRatio(RES.base * RES.k);
         shadersReady = true;
         renderer.setAnimationLoop(frame);
       },
@@ -315,7 +322,8 @@ async function warm() {
 }
 /* a few frames more under the splash, each waited for until the card has done it (Pit Wall: the card was still at the
    first frame's work when the picture came up) — WebGPU only */
-const SETTLE = 4;
+const SETTLE = 4,
+  WARM_K = 0.3;
 async function settle() {
   const d = renderer.backend.device;
   if (!d) return;
@@ -356,6 +364,7 @@ function jumpTo(x, z) {
   TRAFFIC.reset();
   SHIP.v = 0;
   SHIP.settle();
+  PORT.reset();
   TRAWL.reset();
   CREW.reset();
   LIFE.reset();
@@ -373,19 +382,32 @@ function initPipeline() {
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: CFG.samples });
   PIPE.rp = new THREE.RenderPipeline(renderer);
 }
+/* the scene's picture with every pixel a colour: one that is not a number (a driver's own idea of a power of nought, a
+   length of nothing) would be spread by the bloom's blur over the whole frame and leave it black. Told by its bits — a
+   compiler may take it that there are none and drop any comparison. It takes the horizon's colour. */
+function sound(pass) {
+  const { Fn, vec4, uint, floatBitsToUint, select, min, max } = THREE.TSL,
+    INF = 0x7f800000;
+  return Fn(() => {
+    const c = pass.rgb.toVar(),
+      bad = floatBitsToUint(c.r.add(c.g).add(c.b)).bitAnd(uint(INF)).equal(uint(INF));
+    return vec4(select(bad, SKY.U.hor, min(max(c, 0), 1000)), 1);
+  })();
+}
 function updatePipeline() {
   PIPE.scene.camera = CAM.view;
-  const key = CFG.bloom ? 'b' : '-';
+  const bloom = CFG.bloom && !WATCH.noBloom,
+    key = bloom ? 'b' : '-';
   if (key === PIPE.key) return;
   PIPE.key = key;
   const { vec4 } = THREE.TSL,
-    s = PIPE.scene;
+    s = sound(PIPE.scene);
   if (PIPE.bloom) {
     PIPE.bloom.dispose();
     PIPE.bloom = null;
   }
   let out = s;
-  if (CFG.bloom) {
+  if (bloom) {
     PIPE.bloom = THREE.bloom(s, 0.5, 0.4, 1.0);
     PIPE.bloom.smoothWidth.value = 0.5;
     out = s.add(PIPE.bloom);
@@ -469,6 +491,7 @@ function frame(ms) {
   RES.tick(el);
   AUTOQ.tick(raw);
   renderFrame();
+  WATCH.tick();
   AUTOQ.probe(performance.now() - t0);
   if (PERF.recs.length) PERF.sample(ms, t1 - t0, performance.now() - t1);
   GPU.read(ms);
@@ -492,6 +515,7 @@ function step(dt) {
   FX.glow.begin();
   HELM.update(dt);
   SHIP.update(dt);
+  PORT.update(dt);
   TRAWL.update(dt);
   CREW.update(dt);
   if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
