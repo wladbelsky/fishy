@@ -4,9 +4,9 @@ A live wallpaper: a trawler at work on an endless sea, drawn in procedural 3D. T
 the whole day, and the music playing on your PC quietly animates the world around her.
 
 > **Being rewritten.** Fishy was a pixel-art fisherman on a lake; it is being rebuilt from the keel up as a 3D trawler
-> (the plan and its stages are in `CLAUDE.md`). Right now the sea and the sky are in: waves that break into foam, the
-> sun, the moon in its phase, stars and clouds by the hour, in two cameras, with a buoy where the trawler will be. The
-> pixel-art lake is in the repository's history.
+> (the plan and its stages are in `CLAUDE.md`). Right now the sea, the sky and the trawler are in: she floats on the
+> waves, leaves a wake, lights her lamps at dusk, and sails where the cursor points (or by herself). Fishing comes
+> next. The pixel-art lake is in the repository's history.
 
 ## Where it is going
 
@@ -38,6 +38,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Zoom, % | how close the camera is |
 | Time of day | the PC's clock, a fixed hour, or a day that cycles in so many minutes |
 | Clouds, % | how much of the sky the clouds take; 0 for a clear sky |
+| Steer with the mouse | the cursor on the water sets her course, a click drops a marker she sails to; off, the skipper always has her |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
 | Graphics quality | *Auto* picks by the graphics card (and measures one it does not know), *Low* (30 fps, lighter picture), *High* |
@@ -55,6 +56,8 @@ fallback) is vendored as `js/three.min.js`. npm is only for the tests, Prettier 
 - Formatting: `tools/format.ps1` or `npm run format`.
 - Review sheets (pictures of the scene by the hour, in both cameras): `npx playwright test -c tools/preview.config.js`
   → `review/`.
+- The showroom: `http://localhost:8765/models.html` — the trawler on her own, from any side, by day and with her lamps
+  lit.
 
 ## Licence
 

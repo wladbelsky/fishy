@@ -47,6 +47,7 @@ const CFG = {
   samples: 4, // multisampling of the scene pass (the canvas itself has none)
   dpr: 1.5, // the most the device's pixel ratio is taken as
   clouds: 1, // how much of the sky they take, × the usual
+  steer: true, // the cursor and a click steer the ship (off: the skipper always has her)
   bloom: true,
   scheme: [0.22, 0.35, 0.45],
   we: typeof window.wallpaperRegisterAudioListener === 'function',

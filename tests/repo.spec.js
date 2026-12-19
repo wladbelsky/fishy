@@ -7,10 +7,11 @@ const root = path.resolve(__dirname, '..'),
   read = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('every script and stylesheet carries the same cache-buster, the one CLAUDE.md names', () => {
-  const html = read('index.html'),
+  // (the showroom page loads the same scripts: one version for both)
+  const html = read('index.html') + read('models.html'),
     tags = [...html.matchAll(/(?:src|href)="((?:js\/|style)[^"]+)"/g)].map(m => m[1]),
     vs = tags.map(t => (t.match(/\?v=(\d+)$/) || [])[1]);
-  expect(tags.length).toBeGreaterThan(5);
+  expect(tags.length).toBeGreaterThan(10);
   expect(vs.every(Boolean), 'every tag has ?v=N: ' + tags.join(' ')).toBe(true);
   expect(new Set(vs).size, 'one version on all tags').toBe(1);
   expect(read('CLAUDE.md')).toContain('Current: `v=' + vs[0] + '`');

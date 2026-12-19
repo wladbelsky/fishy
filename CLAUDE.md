@@ -51,8 +51,9 @@ Update the status here when a stage is finished.
 1. **Sea and sky** — done: the water (waves — one table for JS and TSL — Fresnel, foam where the crests break, the
    path of the sun and the moon), the day by the clock, sun / moon with its phase / stars / clouds, haze; both cameras
    on the buoy, which rides the waves. The bass already lifts the swell. See "The sea and the sky".
-2. **The trawler and the helm**: the model (a showroom page, `models.html`), buoyancy on `waveH`, wake and bow wave,
-   lights; cursor → course, click → waypoint, the skipper after the mouse has stood still; a floating origin.
+2. **The trawler and the helm** — done: the model (the kit, the hull as a formula; a showroom page, `models.html`),
+   buoyancy on `waveH`, her wake drawn into a map the sea reads, spray, lamps at night; cursor → course, click → a
+   marker, the skipper after the mouse has stood still; the floating origin. See "The trawler and the helm".
 3. **The world**: the depth field, zones (cold ↔ warm), islands with lighthouses, ice floes and icebergs, buoys, ships
    on the horizon, the water's colour by depth; a compass and the zone's line.
 4. **Fishing**: the trawl's animation (every phase), shoals, gulls, the echo sounder, a haul's make-up, the crew's
@@ -85,6 +86,9 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **Atmosphere and a collection, not an idle game**: an atlas of species and records, awards → paint, a harbour and
   landing. No money, upgrades, crew management or time away.
 - **Two cameras by a property**: with the horizon and the sky, and isometric.
+  **The isometric one is likely to go** (the user, 2026-12-19: "I think we will drop it, but leave it until stage 4 — I
+  will look there and say for certain"). Until then it is kept working (the tests draw it, the helm picks through it)
+  and **not polished**: no time goes into how it looks.
 - **An endless sea with zones**: "north" colder (floes, icebergs, aurora), "south" warmer (turquoise, reefs); shoals,
   banks and deeps by noise; islands with lighthouses; each zone its own species.
 - **Berthing is always the pilot's**: along a fairway from a sea buoy. Steering her alongside by the cursor would be a
@@ -131,6 +135,47 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **Tuning by eye**: `-g waves` and `-g hours`; look at dusk and night in the isometric view (what glows there is
   wrong), at zoom 50 (repetition shows) and under `wp.sim(…, 'bass')`.
 
+## The trawler and the helm (stage 2)
+- **The model is written, not loaded**: `KIT` writes parts into one geometry (colour and `kit` = kind, paint slot, a
+  number for the kind, at every vertex), one material draws every kind. **Paint is uniforms** (`KIT.uniforms`: hull,
+  house, trim, funnel band, bottom, boot-topping): stage 7 repaints without a shader. A new part of the ship is calls
+  of the kit in `TRAWLER.build`; a part that will move is a mesh of its own in `parts`. The kit's smooth parts wind
+  their faces to agree with their normals (`sm`): the material is two-sided, and a face wound against its normal is
+  lit from the inside. Look a new or changed model over in the showroom (`-g model`) before the sea.
+- **The hull is a formula** (`TRAWLER.z(u, y)`: half-breadth at the station u and the height y; the rail's step at the
+  forecastle's break is `rail`): fenders, belting, scuppers, anchors hang on it by `pt` / `nrm`, the wake's skirt
+  takes its `outline`. Model frame: +X the bow, +Y up, +Z starboard, y = 0 her waterline; she swims `SHIP.SINK` deeper.
+- **She floats on the drawn sea**: the plane that fits `waveH` at eight places round her waterline (`SHIP.FLOAT`) is
+  what three springs take her to (`SPRING`: stiff and well damped — softer ones resonated with the 28 m sea she
+  steams into, and her stern went under); and her deck's edge is never nearer the sea than `DRY` (`awash`: she is
+  lifted — else the sea showed through the deck). `WATER.swell(dt)` runs first in a step, so everything afloat asks
+  the same phases the frame is drawn with.
+- **She handles as a ship**: the helm only says a heading and how much engine (`SHIP.want`); rudder, turn rate and
+  way each follow at their own pace (`RUD`, `RMAX`, the screw's race turns her at low speed), she heels out of a turn.
+- **The helm has three hands** (`HELM.mode`): `cursor` — the point of the sea under the pointer (`pick`: a ray through
+  the camera's own matrices, from the near plane — its depth is −1 on WebGL and 0 on WebGPU), faster the further it
+  is, stopped within `NEAR`; above the horizon it is a bearing. The camera follows without turning, so a still cursor
+  is a stick, not a place. `mark` — a click drops the marker buoy; she goes to it whatever the mouse does, until it is
+  reached or another is dropped. `skipper` — the mouse still for `IDLE` s, or `CFG.steer` off (property `mousesteer`):
+  legs of a few hundred metres on a veering course, now and then hove to. He gets reasons to go somewhere in stage 3.
+- **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
+  s), and every frame ribbons are drawn from it, from above, into one half-float texture round her (`HALF` m): foam,
+  the slick, the slope of the V's arms; plus a skirt of wash round her waterline. The water's shader reads it by the
+  pixel's place. Nothing is fed back from frame to frame, so it is the same at any frame rate. **Anything else that
+  disturbs the sea is one more ribbon there** (the trawl's doors, a boat, a quay). Its pass has its own scene and an
+  orthographic camera — never the scene pass's.
+- **The floating origin**: `ORIGIN` + a place in the scene = the place in the world. When she is `ORIGIN.R` m out,
+  `rebase` (js/main.js) moves the scene back under her by whole `STEP`s and tells everything that has a place:
+  `SHIP`, `HELM`, `WAKE`, `FX`, `CAM`, `WATER` (the waves' phases; and every noise the sea reads has an offset of its
+  own — `tile` / `sq` in `WATER.init` — the origin as a fraction of that noise's tile, worked out in doubles).
+  **Something new with a place in the scene gets a `rebase(dx, dz)` and a line there**; a new noise lookup in the
+  water goes through `sq(scale)`. A test moves her a hundred kilometres and compares the picture.
+- **Her lamps are not lights**: glows are sprites (`FX.glow`), the windows and lamp bodies glow in the material, the
+  two floodlights light her deck in her own shader (`lampA`, `lampB`, in the world) and the water in the sea's
+  (`shipAt`, `shipLight`). The scene's lights are three and never change: the sun or moon (with the one shadow map,
+  fitted round her: `SHADOW`), the sky's hemisphere, and `fillLight` — the sky at the camera's back (the horizon view
+  looks into the sun: without it everything shows its dark side).
+
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
   top-level names unique across files), **no build step** for the wallpaper. npm only for the tests, Prettier and
@@ -145,7 +190,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `core → audio → mood → sky → water → camera → main → properties → settings`.
+- Load order: `core → audio → mood → sky → water → wake → kit → trawler → fx → ship → helm → camera → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -156,10 +201,17 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `js/audio.js` | `AudioAnalyzer` — **a verbatim copy** of music-engine's `js/core/audio.js` (not formatted, in `.prettierignore`); `DemoSource`, `WebAudioSource` |
 | `js/mood.js` | `MOOD`: audio → `swell` / `gear` / `sparkle` / `energy` with non-zero idle floors, tagged beats; `WIND` |
 | `js/sky.js` | `SKY`: the sky as a function of a direction (`SKY.at(d, 'full' \| 'soft' \| 'air')`: the dome, what the water mirrors, the air's colour), its uniforms `SKY.U`, the dome, where the sun and the moon stand (`place`, `SUN`, `MOON`), `light` / `lightK` / `moonlit`, clouds |
+| `js/wake.js` | `WAKE`: what a ship does to the sea — her track (`track`, `update`), drawn from above every frame as ribbons into one texture round her (`draw`: foam, the slick, the slope of her waves), read by the water's shader (`node`) |
+| `js/kit.js` | `KIND`, `KIT`: the writer of geometry (`open`, `ink`, `at`, `box`, `cyl`, `tube`, `torus`, `skin`, `wall` / `pane`, `fan`, `mesh`) and the one material everything built is made of (`uniforms`, `material`: paint by slot, hull zones, glass, lamps, planks, net, the floodlights' light) |
+| `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint)` → `{ group, U, mat, parts: { body, radar, drum, doors }, lamps, floodA / floodB, tick }` |
+| `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step) and `spray` (`Spray`: a pool of drops), each one instanced sprite |
+| `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
+| `js/helm.js` | `HELM`: who steers (`mode` 'cursor' / 'mark' / 'skipper'), the pointer (`point`, `click`, `pick`), the skipper's legs, the marker buoy |
 | `js/water.js` | `WAVE` (the one table of waves: `COMPS`, `init`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), its shader (relief, Fresnel, the light's path, foam), `update` (the swell from `MOOD`, the hour's colours) |
-| `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`, 180 = south; `iso`), `tgt`, zoom |
-| `js/main.js` | URL parameters (`URLP`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `buildProbe` / `floatProbe` (the stand-in buoy, until stage 2), `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
+| `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`, 180 = south; `iso`), `tgt` and how it follows the ship (`follow`), zoom |
+| `js/main.js` | URL parameters (`URLP`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
+| `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
 | `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, and the preview audio sources; returns early inside WE |
 | `project.json` | the WE manifest and its properties |
 | `preview.jpg` | the WE / Workshop cover — **still the old lake's**, replaced in stage 10 |
@@ -170,8 +222,9 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 | `tests/`, `playwright.config.js`, `package.json` | the automated tests (Playwright Test); `.github/workflows/tests.yml` runs them on every push |
 
 ## Rules / conventions
-- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` —
-  WE's CEF caches aggressively. Current: `v=102`.
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
+  `models.html` —
+  WE's CEF caches aggressively. Current: `v=103`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -278,15 +331,21 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
     shader draws, a moved world keeps its sea, the bass lifts the swell from its floor, foam by day in both views, the
     sun and the moon in the horizon view's frame, the moon's phase by the date, the `clouds` property, the generated
     textures the same at every start.
+  - `tests/ship.spec.js`: the model (whole, the same twice, its budget; the showroom), the hull's formula, how she
+    floats (on the sea's height, her deck dry) and handles, the cursor / a bearing above the horizon / a click's
+    marker / the skipper, real mouse events in both views, the scene moved under her (places kept, the picture the
+    same), her wake in the picture, lamps, spray.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the harness
     counts `createRenderPipeline`), vertex buffers.
   - `tests/repo.spec.js`: the cache-buster (all tags equal, matches "Current: `v=N`" here), the load order line above,
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|quick"] --trace off` → `review/*.jpg`
-  (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy bass;
-  `SHOT='?hour=19&cam=iso'` with `-g quick` for any one view). **Read the
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|quick"] --trace off` →
+  `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
+  bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `SHOT='?hour=19&cam=iso'` with
+  `-g quick` for any one view — `PRE='HELM.leg = { x: SHIP.x + 5000, z: SHIP.z, thr: 1 };'` a line run in the page
+  first, `SIMT=45` the seconds simulated before the picture). **Read the
   pictures** — a passing test says nothing about how it looks.
 - Console by hand: all globals are reachable; `paused = true`, then `step(dt)` and `renderFrame()`;
   `renderer.info.render.drawCalls`, `renderer.info.memory.geometries` (must plateau over a long run).

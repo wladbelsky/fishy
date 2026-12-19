@@ -95,6 +95,12 @@ const WE_PROPERTIES = {
   "max": 200,
   "value": 100
  },
+ "mousesteer": {
+  "order": 20,
+  "text": "Steer with the mouse",
+  "type": "bool",
+  "value": true
+ },
  "quality": {
   "order": 40,
   "text": "Graphics quality",

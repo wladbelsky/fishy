@@ -34,18 +34,23 @@ test('the waves: bounded, level on average, smooth in time; a normal is a normal
   expect(r.jump).toBeLessThan(0.15);
   expect(r.geo).toBeLessThan(r.comps); // the short ones only shade
 });
-test('what floats rides the sea the shader draws: the buoy is on the surface, leaning with it', async ({ wp }) => {
+test('what floats rides the sea the shader draws: the helm’s marker is on the surface, leaning with it', async ({
+  wp,
+}) => {
   await wp.boot({ query: '?hour=13' });
   const r = await wp.run(() => {
+    HELM.mark = new V3(SHIP.x + 400, 0, SHIP.z + 300);
     const out = [];
     let lean = 0;
     for (let i = 0; i < 40; i++) {
       step(0.25);
-      out.push(Math.abs(probe.position.y + 0.25 - waveH(0, 0)));
-      lean = Math.max(lean, probe.up.clone().applyQuaternion(probe.quaternion).angleTo(probe.up));
+      const b = HELM.buoy;
+      out.push(Math.abs(b.position.y - waveH(HELM.mark.x, HELM.mark.z)));
+      lean = Math.max(lean, b.up.clone().applyQuaternion(b.quaternion).angleTo(b.up));
     }
-    return { off: Math.max(...out), lean, ys: [...new Set(out.map((_, i) => i))].length };
+    return { off: Math.max(...out), lean, seen: HELM.buoy.visible };
   });
+  expect(r.seen).toBe(true);
   expect(r.off).toBeLessThan(1e-6);
   expect(r.lean).toBeGreaterThan(0.02); // it leans
   expect(r.lean).toBeLessThan(0.6); // and does not capsize
