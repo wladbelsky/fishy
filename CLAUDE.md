@@ -78,13 +78,15 @@ Update the status here when a stage is finished.
 8. **Weather and the whole of the music** — done: a front that wanders from clear to storm, fog, rain and snow, lightning,
    the aurora over cold seas and the glow of warm ones, the music in all of it and the beat where it may be heard. See
    "Weather, and the music in it".
-9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk).
+9. ~~The director~~ — dropped (the user, 2026-12-19: "there is enough as it is"): a camera that jumps about by itself
+   distracts on a wallpaper, and the view already turns to a harbour's village and to her side in the yard.
 10. **Finish**: measured on both PCs (UHD 770 — low, 30 fps; RTX 5080 — high, 60), a soak test, README, the preview,
     `project.json`, this file, a welcome at the first start. **`?diag=1` goes before the release** (the user,
     2026-12-19): the trial and the probes of js/watch.js, `PARTS` / `off` of js/kit.js, its line in the README; what notices a refused shader or a
     black frame stays.
 
-Backlog (not in the plan): a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
+Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
+director), a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
 moved by a code / QR, installing as an app, a pixel filter as a property.
 
 **The licence** (the user, 2026-12-19): GPL-3.0 (`LICENSE.md`, `package.json`, README). **If sound is ever added, the
@@ -584,6 +586,11 @@ what was published before stays under the GPL.
 - `perfReport(60)` in the console (WE: Settings → General → "CEF devtools port", open it in Chrome): frames avg / p95 /
   max, hitches, CPU split into steps and drawing, draw calls, triangles; `perfFlags({ gputime: true })` + reload for
   the card's own time, `perfFlags({ bloom: false })` to measure without it, `perfFlags({})` back.
+- Measured (2026-12-19, RTX 5080, Edge, 2560×1440, eight scenes: fair, storm, a harbour at night, the aurora, the
+  glowing sea, both views): high 360–465 fps with no limit; at 60 no hitch, no frame over 24 ms, 1.5–2 ms of the
+  processor a frame, the card 7–9 % busy at half its clock. Low costs the card a quarter less. No weather costs
+  noticeably more than a fair day. The limiter on a 164 Hz screen: even, 55 fps; on 144 Hz it is not even (13.9 / 20.8
+  ms: 60 does not go into it). The basic PC is not measured yet.
 - Targets: the user's basic PC (Intel UHD 770) — low at 30 fps; the RTX 5080 PC — high at a steady 60.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
