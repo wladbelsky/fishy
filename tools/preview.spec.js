@@ -210,6 +210,71 @@ test('fishing', async ({ wp }) => {
   );
 });
 
+/* every species' portrait on one sheet, and the atlas: a tab, a species' page (stage 5) */
+test('species', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const b64 = await wp.run(async () => {
+    const cw = 300,
+      ch = 178,
+      cols = 8,
+      cv = Object.assign(document.createElement('canvas'), { width: cols * cw, height: Math.ceil(60 / cols) * ch }),
+      g = cv.getContext('2d'),
+      pics = FISH.KINDS.map(k => STUDIO.picture(k));
+    for (let i = 0; i < 4000 && (STUDIO.queue.length || STUDIO.busy); i++) {
+      renderer._nodes.nodeFrame.update();
+      STUDIO.tick();
+      await new Promise(q => setTimeout(q, 5));
+    }
+    g.fillStyle = '#12304f';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.font = '600 13px ui-monospace, Consolas, monospace';
+    FISH.KINDS.forEach((k, i) => {
+      const x = (i % cols) * cw,
+        y = Math.floor(i / cols) * ch;
+      g.drawImage(pics[i], x + 8, y + 4, 284, 142);
+      g.fillStyle = { c: '#e8e0cc', u: '#9fd0e8', r: '#ffb27a', l: '#ffd98a' }[k.rare];
+      g.fillText(k.name, x + 10, y + 162);
+    });
+    return cv.toDataURL('image/jpeg', 0.92).split(',')[1];
+  });
+  save('species.jpg', b64);
+});
+test('atlas', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  await wp.run(() => {
+    let s = 7;
+    const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (const k of FISH.KINDS)
+      if (r() < { c: 0.9, u: 0.6, r: 0.4, l: 0.6 }[k.rare])
+        LOG.d.kinds[k.id] = {
+          n: 1 + Math.floor(r() * 400),
+          kg: k.kg[0] * (1 + r() * 300),
+          best: k.kg[0] + r() * 0.6 * (k.kg[1] - k.kg[0]),
+          first: Date.now() - r() * 4e9,
+          water: 'Cold waters',
+        };
+    LOG.d.hauls = 214;
+    LOG.d.kg = 98400;
+    ATLAS.news.add('salmon');
+    ATLAS.toggle(true);
+  });
+  const shot = async name => {
+    for (let i = 0; i < 60; i++) {
+      await wp.run(() => __t.render());
+      if (!(await wp.run(() => STUDIO.queue.length || STUDIO.busy))) break;
+    }
+    await wp.page.screenshot({ path: path.join(OUT, name), type: 'jpeg', quality: 90 });
+  };
+  await shot('atlas-cold.jpg');
+  await wp.run(() => ATLAS.go('warm'));
+  await shot('atlas-warm.jpg');
+  await wp.run(() => {
+    ATLAS.go('warm', 0, FISH.kind('mahi'));
+    T += 1;
+  });
+  await shot('atlas-page.jpg');
+});
+
 /* the world's models in the showroom: the three lighthouses, the marks, the ships that pass */
 test('world models', async ({ wp }) => {
   const views = [

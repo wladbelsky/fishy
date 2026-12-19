@@ -72,7 +72,7 @@ const LIFE = {
     K.ink(GREY, KIND.paint).quad([0.13, 0, 0], [0.06, 0, 0.26], [-0.05, 0, 0.26], [-0.04, 0, 0]);
     K.ink(BLACK, KIND.paint).tri([0.06, 0, 0.26], [-0.07, 0, 0.42], [-0.05, 0, 0.26]);
     this.outer = inst(K.mesh(mat), this.N * 2);
-    this.fish = new THREE.InstancedMesh(CATCH.geo, mat, this.LEAPS);
+    this.fish = new THREE.InstancedMesh(CATCH.meshes.tuna.geometry, mat, this.LEAPS);
     for (let i = 0; i < this.LEAPS; i++) this.fish.setColorAt(i, this._c.setRGB(0.8, 0.85, 0.9));
     this.fish.frustumCulled = false;
     this.fish.count = 0;

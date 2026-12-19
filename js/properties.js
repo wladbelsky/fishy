@@ -126,6 +126,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "atlas": {
+  "order": 33,
+  "text": "Atlas of species",
+  "type": "bool",
+  "value": true
+ },
  "quality": {
   "order": 40,
   "text": "Graphics quality",

@@ -31,6 +31,7 @@ const HELM = {
   SAFE: 7, // m of water she keeps under her: her draught is 3
   LOOK: [80, 240], // m the pilot looks ahead, stopped … at full speed
   BANK: [18, 80], // m: the depths the skipper likes to fish (stage 4 gives him fish)
+  QUEST: 1.5, // how much a leg towards the water of species not yet found is worth
   pilotT: 0,
   avoid: null, // the heading the pilot gives instead of the one wanted, while that runs into shallows
   side: 1,
@@ -230,7 +231,10 @@ const HELM = {
   nextLeg() {
     const S = SHIP,
       x = ORIGIN.x + S.x,
-      z = ORIGIN.z + S.z;
+      z = ORIGIN.z + S.z,
+      // the water he would be in: where there are species the atlas has not (js/log.js)
+      here = WORLD.temp(x, z),
+      want = LOG.quest(here);
     let best = null;
     for (let c = 0; c < 10; c++) {
       const crs = angleWrap(this.course + (c < 9 ? rand(-1.2, 1.2) : Math.PI)),
@@ -246,6 +250,8 @@ const HELM = {
         isle = WORLD.near(ex, ez, 2400, 'sights').filter(f => f.kind !== 'skerries' || Math.random() < 0.5);
       let score = Math.random() * 0.5 - 0.35 * Math.abs(angleWrap(crs - this.course));
       if (dep > this.BANK[0] && dep < this.BANK[1]) score += 1.2;
+      if (want !== null)
+        score += this.QUEST * clamp((Math.abs(here - want) - Math.abs(WORLD.temp(ex, ez) - want)) / 0.05, -1, 1);
       for (const f of isle) {
         const k = Math.hypot(f.x - ex, f.z - ez) - (f.R || 200);
         if (k > 350 && k < 1800) score += f.light ? 0.9 : 0.6;

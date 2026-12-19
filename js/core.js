@@ -52,6 +52,7 @@ const CFG = {
   compass: true, // the compass is shown
   instruments: true, // the engine telegraph and the gauges are
   card: true, // a haul's card is
+  atlas: true, // the atlas' button is
   bloom: true,
   scheme: [0.22, 0.35, 0.45],
   we: typeof window.wallpaperRegisterAudioListener === 'function',

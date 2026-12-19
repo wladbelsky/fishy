@@ -7,7 +7,8 @@ the whole day, and the music playing on your PC quietly animates the world aroun
 > (the plan and its stages are in `CLAUDE.md`). Right now the sea, the sky, the trawler, the world and
 > the fishing are in: she sails where you send her (or by herself) on an endless sea — islands with lighthouses,
 > skerries and buoys, ice to the north and turquoise shallows to the south, ships passing on the horizon — finds a
-> shoal, shoots her trawl, tows it, hauls it and lands the catch on her deck. The atlas of species comes next. The
+> shoal, shoots her trawl, tows it, hauls it and lands the catch on her deck, and every
+> species caught goes into the atlas. A harbour to land it in comes next. The
 > pixel-art lake is in the repository's history.
 
 ## Where it is going
@@ -47,6 +48,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Catch card | what each haul was, for a few seconds once it is on the deck |
 | Audio sensitivity, % | how loud the music is taken to be |
 | How much music moves the world, % | the whole effect, down to none at all |
+| Atlas of species | the round button of the atlas (below) |
 | Graphics quality | *Auto* picks by the graphics card (and measures one it does not know), *Low* (30 fps, lighter picture), *High* |
 | Bloom | a glow round what is brighter than white |
 
@@ -74,6 +76,16 @@ warps. She tows it through the shoal at four knots, hauls it, the cod end is lif
 crew throw the catch below. A card says what it was. **The little fish on the
 compass points to the nearest shoal: click on it** and she goes there and shoots at once. A marker or a course comes
 first: the gear is hauled, and under one she shoots nothing.
+
+## The atlas
+
+Sixty species live in this sea, all of them real but for how often they are met: cod and haddock in the cold, mackerel
+and plaice in mild water, tuna and parrotfish in the tropics, lanternfish in the deeps — and four legends. The round
+button, bottom right, opens the atlas: what has been caught, with the largest of each; what has not, as a shadow and the
+water to look for it in. Click one for its own page. The skipper makes for the waters that still hide something.
+
+The log — the atlas, the records, the hold, where she is — is kept in the browser's storage (Wallpaper Engine's own, a
+monitor each) and goes on after a restart.
 
 ## Development
 

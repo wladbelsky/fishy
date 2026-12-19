@@ -31,7 +31,9 @@ function initScript({ seed, we, keep }) {
   } catch (e) {
     /* no storage (a page opened from a file may have none) */
   }
-  window.requestAnimationFrame = () => 0; // no frame loop: tests step the simulation themselves
+  // no frame loop: tests step the simulation themselves. (But for three's own wait for pixels read back on WebGL, which
+  // asks its fence again in the next frame: without one a picture never comes)
+  window.requestAnimationFrame = f => (/clientWaitSync/.test(String(f)) ? setTimeout(f, 1) : 0);
   // WebGPU: every render pipeline made is counted (one made after the start is a blocking compile: a hitch)
   window.__pipes = 0;
   if (window.GPUDevice)

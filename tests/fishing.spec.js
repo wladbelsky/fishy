@@ -647,7 +647,7 @@ test('the catch card: what the haul was, for a while; its property', async ({ wp
         TRAWL.begin(null);
         while (TRAWL.phase !== 'tow') step(0.05);
         TRAWL.got = 0.9;
-        TRAWL.shoal = { kind: FISH.KINDS[5], rich: 0.9 };
+        TRAWL.shoal = { kind: FISH.kind('herring'), rich: 0.9 };
         TRAWL.go('haul');
         while (TRAWL.phase !== 'sort') step(0.05);
         step(0.05);
@@ -659,7 +659,7 @@ test('the catch card: what the haul was, for a while; its property', async ({ wp
     o.rows = [...CARD.el.querySelectorAll('.row')].map(e => [
       e.querySelector('.nm').textContent,
       e.querySelector('.w').textContent,
-      !!e.querySelector('svg path'),
+      !!e.querySelector('canvas.fish'),
     ]);
     o.want = TRAWL.last.rows.slice(0, CARD.ROWS).map(q => q.kind.name);
     __t.sim(CARD.SHOW + 1);

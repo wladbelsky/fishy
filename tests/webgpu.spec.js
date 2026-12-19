@@ -81,6 +81,35 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
   });
   expect(after).toBe(before);
 });
+/* the pixels come back the other way up than on WebGL, and a portrait's pipeline is made under the splash */
+test('WebGPU: a portrait is drawn the right way up, with no pipeline of its own after the start', async ({ wp }) => {
+  await wp.boot({ gl: 'webgpu', query: '?hour=13' });
+  const r = await wp.run(async () => {
+    __t.render();
+    const before = window.__pipes,
+      // (a lumpfish is blue above and red below)
+      cv = STUDIO.picture(FISH.kind('lumpfish'));
+    for (let i = 0; i < 200 && (STUDIO.queue.length || STUDIO.busy); i++) {
+      renderer._nodes.nodeFrame.update();
+      STUDIO.tick();
+      await new Promise(q => setTimeout(q, 10));
+    }
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data,
+      red = [0, 0],
+      n = [0, 0];
+    for (let y = 0; y < cv.height; y++)
+      for (let x = 0; x < cv.width; x++) {
+        const o = (y * cv.width + x) * 4,
+          h = y < cv.height / 2 ? 0 : 1;
+        if (d[o + 3] < 200) continue;
+        red[h] += d[o] - d[o + 2];
+        n[h]++;
+      }
+    return { top: red[0] / n[0], bottom: red[1] / n[1], pipes: window.__pipes - before };
+  });
+  expect(r.pipes).toBe(0);
+  expect(r.bottom).toBeGreaterThan(r.top + 30);
+});
 test('WebGPU: no mesh has more vertex buffers than it takes', async ({ wp }) => {
   await wp.boot({ gl: 'webgpu' });
   expect((await wp.run(() => __t.buffers())).most).toBeLessThanOrEqual(8);

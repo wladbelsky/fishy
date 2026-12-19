@@ -19,7 +19,7 @@
    - Everything lies **in the ship's own frame** (children of her group: nothing to do at a rebase) but is worked out on
      the sea: what is astern lies along the way she came (`astern`, her wake's track) and floats on `waveH`.
    - The catch is worked out by js/fish.js (pure) from the shoal, how much of it the net went through, and the ground.
-     `hold`: kg below, `hauls`: how many — kept only while the page lives (the save comes with the atlas, stage 5). */
+     `hold`: kg below, `hauls`: how many — kept in the ship's log (js/log.js), which every haul is entered in. */
 const TRAWL = {
   LEN: 34, // m of net
   OUT: 95, // m: how far astern the doors tow
@@ -56,6 +56,7 @@ const TRAWL = {
   lookT: 0,
   THINK: 3, // s between two looks round for a shoal to make for
   choiceT: 0,
+  NEWS: 900, // m further the skipper goes for a shoal of a kind he has not caught yet
   strain: 0,
 
   /* ---- the state ---- */
@@ -88,7 +89,8 @@ const TRAWL = {
     for (const s of this.shoals) {
       if (s.k < 0.5 || this.fished.has(s.id)) continue;
       const turn = Math.abs(angleWrap(Math.atan2(s.x - x, -(s.z - z)) - SHIP.hdg)),
-        cost = s.dist * (1 + 0.25 * turn) - 500 * s.rich;
+        // (a kind not in the atlas yet is worth a way)
+        cost = s.dist * (1 + 0.25 * turn) - 500 * s.rich - (LOG.has(s.kind.id) ? 0 : this.NEWS);
       if (best && cost >= best.cost) continue;
       let ok = true;
       for (let d = 40; d < s.dist + 200 && ok; d += 60)
@@ -180,10 +182,16 @@ const TRAWL = {
         this.go(this.fishing ? 'spill' : 'stow');
       }
     } else if (this.phase === 'spill') {
-      if (this.t >= tm.spill + 1.6) this.go('sort');
+      if (this.t >= tm.spill + 1.6) {
+        LOG.take(this.last);
+        ATLAS.took(this.last);
+        this.go('sort');
+      }
     } else if (this.phase === 'sort') {
       if (this.t >= 3 && !CATCH.lying) {
         this.hold += this.last.kg;
+        LOG.d.hold = this.hold;
+        LOG.save();
         this.go('stow');
       }
     } else if (this.phase === 'stow' && this.t >= tm.stow) {
@@ -251,6 +259,8 @@ const TRAWL = {
   },
   init() {
     this.clock = Date.now() / 1000;
+    this.hauls = LOG.d.hauls;
+    this.hold = LOG.d.hold;
     GEAR.init();
     CATCH.init();
     this.reset();
@@ -635,10 +645,13 @@ TRAWL.bagGuess = function () {
 };
 
 /* ===== The catch on the deck: fish that fall, lie, flap, and are thrown below =====
-   One instanced fish in her frame. Each lies in a heap by the stern in the place its number has (the first at the
+   An instanced fish for each family of shape (js/fishgen.js, `low`), in her frame. Each lies in a heap by the stern in the place its number has (the first at the
    bottom), so the heap grows from the planks up and is taken down from the top. */
 const CATCH = {
-  mesh: null,
+  meshes: {}, // family → its instances
+  BIG: 1.9, // m: the largest fish drawn on the deck
+  SMALL: 0.36,
+  used: {}, // family → how many of them this haul has
   items: [],
   n: 0, // how many this haul shows
   poured: 0,
@@ -651,53 +664,17 @@ const CATCH = {
   _s: new V3(),
   _c: new THREE.Color(),
 
-  /* a fish of unit length along +X, its back up: the kit's paint, dark above and light below; its kind's colour is the
-     instance's */
-  shape() {
-    const K = KIT,
-      pr = [
-        [0.5, 0.02],
-        [0.42, 0.09],
-        [0.25, 0.14],
-        [0, 0.145],
-        [-0.22, 0.09],
-        [-0.38, 0.035],
-      ],
-      n = 8;
-    K.open();
-    const shade = [1, 0.72, 0.42, 0.72, 1];
-    for (let i = 0; i < pr.length - 1; i++)
-      for (let j = 0; j < n; j++) {
-        const at = (k, q) => {
-            const a = (q / n) * TAU,
-              [x, r] = pr[k];
-            return { p: [x, Math.sin(a) * r, Math.cos(a) * r * 0.5], n: [0.1, Math.sin(a), Math.cos(a)] };
-          },
-          up = Math.sin(((j + 0.5) / n) * TAU),
-          g = Math.round(lerp(shade[0], shade[2], smoothstep(-0.3, 0.9, up)) * 255);
-        K.ink((g << 16) | (g << 8) | g, KIND.paint);
-        const a = at(i, j),
-          b = at(i + 1, j),
-          c = at(i + 1, j + 1),
-          d = at(i, j + 1);
-        K.sm(a, b, c);
-        K.sm(a, c, d);
-      }
-    K.ink(0x8a8a8a, KIND.paint);
-    K.tri([-0.36, 0, 0], [-0.54, 0.15, 0], [-0.46, 0, 0]);
-    K.tri([-0.36, 0, 0], [-0.46, 0, 0], [-0.54, -0.15, 0]);
-    K.tri([0.12, 0.13, 0], [-0.12, 0.11, 0], [-0.06, 0.21, 0]);
-    return K.mesh(SHIP.model.mat).geometry;
-  },
   init() {
-    const geo = (this.geo = this.shape()),
-      m = (this.mesh = new THREE.InstancedMesh(geo, SHIP.model.mat, TRAWL.N)),
-      rnd = seeded(0xf15);
-    for (let i = 0; i < TRAWL.N; i++) m.setColorAt(i, this._c.setRGB(1, 1, 1));
-    m.frustumCulled = false;
-    m.receiveShadow = true;
-    m.visible = false;
-    SHIP.model.group.add(m);
+    const rnd = seeded(0xf15);
+    for (const f in FISHGEN.FAM) {
+      const m = (this.meshes[f] = new THREE.InstancedMesh(FISHGEN.low(f), SHIP.model.mat, TRAWL.N));
+      for (let i = 0; i < TRAWL.N; i++) m.setColorAt(i, this._c.setRGB(1, 1, 1));
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.visible = false;
+      m.count = 0;
+      SHIP.model.group.add(m);
+    }
     for (let i = 0; i < TRAWL.N; i++) {
       // its place in the heap: widest at the planks, higher towards the middle
       const r = Math.sqrt(rnd()),
@@ -727,31 +704,43 @@ const CATCH = {
   load(h) {
     const N = TRAWL.N;
     this.n = Math.round(clamp(0.16 + 0.84 * Math.pow(h.kg / FISH.MAX, 0.7), 0.16, 1) * N);
+    for (const f in this.meshes) this.used[f] = 0;
     for (let i = 0; i < this.n; i++) {
-      let r = Math.random() * h.kg,
-        w = null;
-      for (const q of h.rows) {
-        w = q;
-        if ((r -= q.kg) <= 0) break;
+      // the topmost are one of each kind: what came up alone is seen, and lies on the heap
+      let w = h.rows[this.n - 1 - i];
+      if (!w) {
+        let r = Math.random() * h.kg;
+        for (const q of h.rows) {
+          if (q.n === 1 && q !== h.rows[0]) continue;
+          w = q;
+          if ((r -= q.kg) <= 0) break;
+        }
       }
       const it = this.items[i],
-        k = w.kind;
+        k = w.kind,
+        F = FISHGEN.FAM[k.fam],
+        M = this.meshes[k.fam];
+      it.fam = k.fam;
+      it.at = this.used[k.fam]++;
+      it.legend = k.rare === 'l';
       // (its size as drawn: larger than life for the small ones, or they would be specks)
-      it.s = clamp(0.5 * Math.pow(k.kg[0], 0.2), 0.36, 1.25) * (0.85 + 0.3 * Math.random());
-      it.fat = k.flat ? 1.5 : lerp(0.85, 1.35, smoothstep(0.15, 0.42, k.sh[0]));
+      it.s = clamp(0.5 * Math.pow(w.n === 1 ? w.best : k.kg[0], 0.2), this.SMALL, this.BIG) * rand(0.88, 1.12);
+      it.fat = k.g.h && F.h ? clamp(k.g.h / F.h, 0.5, 1.9) : 1;
       // (wet scales: lighter than the back's own colour)
-      this.mesh.setColorAt(i, this._c.setHex(k.back).lerp(_belly.setHex(k.belly), 0.35 + 0.3 * Math.random()));
+      M.setColorAt(it.at, this._c.setHex(k.back).lerp(_belly.setHex(k.belly), 0.35 + 0.3 * Math.random()));
       it.st = 0;
     }
-    this.mesh.instanceColor.needsUpdate = true;
+    for (const f in this.meshes) this.meshes[f].instanceColor.needsUpdate = true;
     this.poured = 0;
     this.acc = 0;
   },
   clear() {
     for (const it of this.items) it.st = 0;
     this.lying = this.n = this.poured = 0;
-    this.mesh.count = 0;
-    this.mesh.visible = false;
+    for (const f in this.meshes) {
+      this.meshes[f].count = 0;
+      this.meshes[f].visible = false;
+    }
   },
   /* the crew take the topmost: thrown from the heap to the open hold (js/crew.js gives the hand it leaves) */
   toss(from) {
@@ -769,8 +758,7 @@ const CATCH = {
     return false;
   },
   update(dt) {
-    const R = TRAWL,
-      M = this.mesh;
+    const R = TRAWL;
     if (!this.n) return;
     if (R.phase === 'spill' && this.poured < this.n) {
       // out of the bag's foot, a stream that thins
@@ -799,7 +787,7 @@ const CATCH = {
     }
     let shown = 0,
       lying = 0;
-    for (let i = 0; i < this.poured; i++) {
+    for (let i = 0; i < this.n; i++) {
       const it = this.items[i];
       it.t += dt;
       let tilt = 0,
@@ -836,20 +824,29 @@ const CATCH = {
         it.y = it.hy + up;
         it.z = it.hz;
         // (they lie on their sides)
-        roll = Math.PI / 2 + Math.sin(it.yaw * 5) * 0.35 + wag;
+        // (a ray on its belly)
+        roll = (it.fam === 'ray' || it.fam === 'squid' ? 0 : Math.PI / 2) + Math.sin(it.yaw * 5) * 0.35 + wag;
         tilt = Math.sin(it.yaw * 3) * 0.14;
       }
       if (it.st === 0 || it.st === 4) this._s.setScalar(0);
       else this._s.set(it.s, it.s * it.fat, it.s);
       this._q.setFromEuler(this._e.set(roll, it.yaw, tilt));
-      M.setMatrixAt(i, this._m.compose(this._p.set(it.x, it.y, it.z), this._q, this._s));
+      this.meshes[it.fam].setMatrixAt(it.at, this._m.compose(this._p.set(it.x, it.y, it.z), this._q, this._s));
+      // a legend glows on the deck
+      if (it.legend && it.st && it.st < 4)
+        FX.glow.add(SHIP.local(_gLeg.set(it.x, it.y + 0.15, it.z), _gLeg), _gold, 3.4, 0.5 + 0.12 * Math.sin(T * 2.1));
       if (it.st && it.st < 4) shown++;
     }
     this.lying = lying + (R.phase === 'spill' ? 1 : 0);
-    M.count = this.poured;
-    M.visible = shown > 0;
-    M.instanceMatrix.needsUpdate = true;
+    for (const f in this.meshes) {
+      const M = this.meshes[f];
+      M.count = this.used[f];
+      M.visible = shown > 0 && this.used[f] > 0;
+      if (M.visible) M.instanceMatrix.needsUpdate = true;
+    }
     if (!shown && R.phase === 'stow') this.clear();
   },
 };
-const _belly = new THREE.Color();
+const _belly = new THREE.Color(),
+  _gold = new THREE.Color(1, 0.72, 0.28),
+  _gLeg = new V3();

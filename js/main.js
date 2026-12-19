@@ -82,6 +82,7 @@ function applyUserProperties(p, src) {
   bool('compass', 'compass');
   bool('instruments', 'instruments');
   bool('card', 'catchcard');
+  bool('atlas', 'atlas');
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -204,7 +205,15 @@ function init() {
   CAM.init();
   SKY.init(scene);
   WAKE.init();
-  // where she starts: the scene's zero at the nearest whole step of the floating origin
+  LOG.init();
+  // where she starts: where the address says, else where the log left her; the scene's zero at the
+  // nearest whole step of the floating origin
+  const kept = QS.has('at') ? null : LOG.place();
+  if (kept) {
+    START[0] = kept[0];
+    START[1] = kept[1];
+    SHIP.hdg = SHIP.want.hdg = kept[2];
+  }
   ORIGIN.x = Math.round((START[0] || 0) / ORIGIN.STEP) * ORIGIN.STEP;
   ORIGIN.z = Math.round((START[1] || 0) / ORIGIN.STEP) * ORIGIN.STEP;
   SHIP.x = (START[0] || 0) - ORIGIN.x;
@@ -222,6 +231,8 @@ function init() {
   TRAFFIC.init(scene);
   HUD.init();
   BRIDGE.init();
+  STUDIO.init();
+  ATLAS.init();
   CARD.init();
   CAM.follow(0, true);
   LAND.refresh();
@@ -291,6 +302,7 @@ async function warm() {
   WATER.all = true;
   try {
     await PIPE.scene.compileAsync(renderer);
+    STUDIO.warm();
     renderFrame();
   } catch (e) {
     console.warn('shader warm-up failed', e);
@@ -386,6 +398,7 @@ function renderFrame() {
   PIPE.scene.camera = CAM.view;
   WATER.look();
   WAKE.draw(SHIP);
+  if (shadersReady) STUDIO.tick();
   PIPE.rp.render();
 }
 
@@ -496,6 +509,8 @@ function step(dt) {
   HUD.update();
   BRIDGE.update(dt);
   CARD.update();
+  ATLAS.update();
+  LOG.tick(dt);
   updateLights();
 }
 
