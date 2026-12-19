@@ -38,8 +38,9 @@ const SKY = {
   drift: new THREE.Vector2(),
   /* M: m over which the mist has taken most of what is seen through it; POW: how late it begins; UP: how far up the sky
      it reaches (a sine: 0.03 is 1.7°); TOP: m over the sea it thins away in; PALE: how much of the palette's own fog is
-     in its colour; DUSK: how much thicker it is with the sun at the horizon */
-  MIST: { M: 2800, POW: 1.3, UP: 0.03, TOP: 110, PALE: 0.35, DUSK: 0.5 },
+     in its colour; DUSK: how much thicker it is with the sun at the horizon; MOON: how much of the
+     moon's light is in it under the moon */
+  MIST: { M: 2800, POW: 1.3, UP: 0.03, TOP: 110, PALE: 0.35, DUSK: 0.5, MOON: 0.13 },
   mistK: 1,
 
   init(scene) {
@@ -97,7 +98,14 @@ const SKY = {
       cover = n => ss(one(U.cloud).sub(0.1), one(U.cloud).add(0.16), n);
 
     /* the mist's colour on a level bearing d (a unit vector; its height is not asked) */
-    this.mist = d => mix(this.at(vec3(d.x, 0.02, d.z).normalize(), 'air'), U.fog, this.MIST.PALE);
+    this.mist = d => {
+      const f = vec3(d.x, 0.02, d.z).normalize(),
+        // (the moon lights it over its own path on the sea: dark there, it would cut the path off with a line)
+        m = max(dot(f, U.moonDir.mul(vec3(1, 0, 1)).normalize()), 0);
+      return mix(this.at(f, 'air'), U.fog, this.MIST.PALE).add(
+        U.moonCol.mul(pow(m, 70).mul(this.MIST.MOON).mul(U.moonK))
+      );
+    };
     /* how much of it lies between the eye and something `dist` m off */
     this.mistAt = dist => one(dist.mul(U.mist).div(this.MIST.M).pow(this.MIST.POW).negate().exp());
     this.at = (d, mode) => {
