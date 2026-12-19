@@ -1,8 +1,8 @@
 'use strict';
 /* ===== Is there a picture at all? =====
    On a telephone of the user's (2026-12-19) the ship sailed, the compass turned and the canvas stayed black: in Chrome
-   for Android, with WebGPU; with WebGL 2 (Firefox, or ?gl=webgl2) all was drawn. Its driver refused one shader, the
-   kit's with a colour an instance (js/kit.js, `many`), and WebGPU drops a whole pass for one bad pipeline in it. So a
+   for Android, with WebGPU; with WebGL 2 (Firefox, or ?gl=webgl2) all was drawn. Its driver refuses one shader,
+   the kit's (js/kit.js; what of it is being looked for), and WebGPU drops a whole pass for one bad pipeline in it. So a
    refusal is told under the splash (`refused`, `checked`) and the page starts again with WebGL 2. But for that, a page
    cannot ask a graphics driver what is the matter with it, but it can look at what came out: `look` reads a frame back,
    very small, a few times after the start (`AT`), and if all of it is black goes one step down —
@@ -15,7 +15,7 @@
    What helped is kept for `KEEP` ms for this browser and this version of the page (`fishy.gl`), then WebGPU is tried
    afresh.
    `?gl=webgpu|webgl2` is an order: nothing is changed of it. `?diag=1` is for finding out: WebGPU whatever the device,
-   the report, and a trial of every part of the scene by itself (`trial`) — one that a driver refuses takes the whole
+   the report, a trial of every part of the scene by itself (`trial`) and of the kit's shader (`probes`) — one that a driver refuses takes the whole
    frame with it (WebGPU drops all of a pass that holds one bad pipeline), so a black frame says nothing of which. */
 const WATCH = {
   KEY: 'fishy.gl',
@@ -27,6 +27,7 @@ const WATCH = {
   V: (/[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || '') || [])[1] || '',
   refused: [], // the pipelines a driver would not make
   diag: QS.has('diag'),
+  kit: '', // … of the kit's material
   tried: [], // what the trial found, a line a part
   noBloom: false,
   webgl: false,
@@ -223,7 +224,7 @@ const WATCH = {
       );
       parts.forEach((p, k) => (p.visible = shown[k]));
     }
-    await this.probes(see);
+    await this.probes();
     WAKE.draw = wake;
     WATER.look = look;
     parts.forEach((o, i) => (o.visible = shown[i]));
@@ -244,43 +245,59 @@ const WATCH = {
     } else if (!this.webgl && !QS.has('gl') && this.keep({ webgl: true, noBloom: false })) this.reload();
     else this.report();
   },
-  /* the kit's material in each way it is drawn, the one that was refused among them: for the next such driver */
-  async probes(see) {
-    const hid = scene.children.filter(o => !o.isLight && o.visible);
-    for (const o of hid) o.visible = false;
-    const geo = HARBOUR.boxes.geometry,
-      kit = SHIP.model.mat,
-      plain = new THREE.MeshStandardNodeMaterial({ color: 0x888888 }),
-      put = m => {
-        for (let i = 0; i < 2; i++) m.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i * 2, 0, 0));
-        return m;
-      },
-      old = mat => {
-        const m = put(new THREE.InstancedMesh(geo, mat, 2));
-        for (let i = 0; i < 2; i++) m.setColorAt(i, new THREE.Color(1, 0.5, 0.2));
-        return m;
-      };
-    for (const [name, m] of [
-      ['one', new THREE.Mesh(geo, kit)],
-      ['many', put(new THREE.InstancedMesh(geo, kit, 2))],
-      ['many, tinted', put(KIT.many(geo, kit, 2))],
-      ['many, a colour an instance', old(kit)],
-      ['plain, a colour an instance', old(plain)],
-    ]) {
-      for (const shadow of [false, true]) {
-        m.frustumCulled = false;
-        m.receiveShadow = shadow;
-        m.position.set(SHIP.x, SHIP.heave + 4, SHIP.z);
-        // (large enough to tell in so small a look)
-        m.scale.setScalar(12);
-        scene.add(m);
-        await see(`kit: ${name}${shadow ? ', shadowed' : ''}`);
-        scene.remove(m);
-      }
-      if (m.isInstancedMesh) m.dispose();
+  /* of the parts of a shader the fewest a driver still refuses, and the parts it takes the shader without.
+     `refuses(off)`: is it refused with these left out */
+  async least(parts, refuses) {
+    if (!(await refuses(new Set()))) return null;
+    const without = [],
+      off = new Set();
+    for (const p of parts) if (!(await refuses(new Set([p])))) without.push(p);
+    for (const p of parts) {
+      off.add(p);
+      if (!(await refuses(off))) off.delete(p);
     }
+    return { need: parts.filter(p => !off.has(p)), without };
+  },
+  /* the kit's material, which the Adreno 750's driver refuses: what of it? */
+  async probes() {
+    const hid = scene.children.filter(o => !o.isLight && o.visible),
+      d = renderer.backend.device;
+    for (const o of hid) o.visible = false;
+    let n = 0;
+    const refuses = async off => {
+      const mat = KIT.material(KIT.uniforms(), false, off),
+        m = new THREE.Mesh(HARBOUR.boxes.geometry, mat),
+        was = this.refused.length;
+      m.frustumCulled = false;
+      m.position.set(SHIP.x, SHIP.heave + 4, SHIP.z);
+      scene.add(m);
+      renderer._nodes.nodeFrame.update();
+      renderFrame();
+      if (d) {
+        // (the driver's word on a pipeline comes before the answer to anything asked after it)
+        d.pushErrorScope('internal');
+        await d.popErrorScope();
+        await d.queue.onSubmittedWorkDone();
+      }
+      await new Promise(r => setTimeout(r, 30));
+      scene.remove(m);
+      mat.dispose();
+      this.say(`looking for the part refused · ${++n}`);
+      const bad = this.refused.slice(was).some(q => q.endsWith('_' + mat.id));
+      this.refused.length = was;
+      return bad;
+    };
+    const r = await this.least(KIT.PARTS, refuses);
+    this.say(
+      r
+        ? `KIT REFUSED FOR: ${r.need.join(' + ') || 'nothing of its own'}\nTAKEN WITHOUT: ${r.without.join(' | ') || 'no single part'}\n(${n} tried)`
+        : 'the kit is taken'
+    );
     for (const o of hid) o.visible = true;
-    plain.dispose();
+  },
+  say(t) {
+    this.kit = t;
+    this.report();
   },
   /* what is known, on the screen: for a telephone, which has no console */
   report() {
@@ -299,10 +316,13 @@ const WATCH = {
       l
         ? `varyings ${l.maxInterStageShaderVariables} · textures ${l.maxSampledTexturesPerShaderStage} · uniforms ${l.maxUniformBufferBindingSize}`
         : '',
-      this.refused.length ? `REFUSED ${this.refused.join(', ')}` : 'no shader refused',
+      this.kit,
+      this.refused.length
+        ? `REFUSED ${this.refused.map(q => q.replace(/^renderPipeline_|NodeMaterial/g, '')).join(', ')}`
+        : 'no shader refused',
+      ...this.errors.slice(0, 2).map(q => q.slice(0, 160)),
       ...this.tried.filter(q => q.startsWith('BLACK')),
       ...this.tried.filter(q => !q.startsWith('BLACK')),
-      ...this.errors,
     ]
       .filter(Boolean)
       .join('\n');

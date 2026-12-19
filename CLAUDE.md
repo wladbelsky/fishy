@@ -78,7 +78,7 @@ Update the status here when a stage is finished.
 9. **The director**: shots under the skipper (the haul, the deck, the bow in a wave, a harbour at dusk).
 10. **Finish**: measured on both PCs (UHD 770 — low, 30 fps; RTX 5080 — high, 60), a soak test, README, the preview,
     `project.json`, this file, a welcome at the first start. **`?diag=1` goes before the release** (the user,
-    2026-12-19): the trial and the probes of js/watch.js, its line in the README; what notices a refused shader or a
+    2026-12-19): the trial and the probes of js/watch.js, `PARTS` / `off` of js/kit.js, its line in the README; what notices a refused shader or a
     black frame stays.
 
 Backlog (not in the plan): a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
@@ -375,16 +375,17 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 - **A black picture** (js/watch.js): in Chrome on the user's Android telephone the ship sailed and the canvas was black,
   with WebGPU; with WebGL 2 all was drawn. `?diag=1` told why: the driver refused one shader
   (`CreateGraphicsPipelines failed with VK_ERROR_UNKNOWN`), and **WebGPU drops a whole pass for one bad pipeline in it**.
-  It was the kit's material on an `InstancedMesh` with `instanceColor`; nothing a PC shows. So **the kit's instances are
-  coloured by `KIT.many` / `KIT.tint`** (a `tint` attribute multiplied in the vertex shader, no varying of its own),
-  never by `setColorAt`.
+  It is the kit's material, in every way it is drawn (a first guess, colours an instance, was wrong: 2026-12-19). What of
+  it is looked for by the page itself on the telephone: `KIT.PARTS` / `off` leave parts out, `WATCH.least` finds the
+  fewest still refused. Until then that telephone falls back to WebGL 2 by itself. (The kit's instances are coloured by
+  `KIT.many` / `KIT.tint`, in the vertex shader; a test holds to it.)
 - What stands against the next one (`WATCH`): a refusal is noticed at the end of the warm-up (`checked`) and the page
   starts again with WebGL 2, kept for three days or until the next version; a few frames are looked at, and black ones
   go a step down — no bloom, then WebGL 2, then a note on the screen; a lost device starts the page again; `sound`
   (js/main.js) keeps a pixel that is not a number out of the bloom, which would spread it over the whole frame; under
   the splash a telephone warms its shaders at a small picture (`WARM_K`).
 - `?diag=1` is for finding out: WebGPU whatever is kept, what the driver refused, every part of the scene drawn by
-  itself (`trial`) and the kit in each way it is drawn (`probes`). `?gl=webgl2` / `webgpu` is an order.
+  itself (`trial`) and the part of the kit's shader it refuses (`probes`). `?gl=webgl2` / `webgpu` is an order.
 
 ## Stack & layout
 - Plain JS, `'use strict'` classic scripts sharing **global** scope (no modules: they may not load over `file://` in WE;
@@ -450,7 +451,7 @@ moved by a code / QR, installing as an app, a pixel filter as a property.
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=115`.
+  WE's CEF caches aggressively. Current: `v=116`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

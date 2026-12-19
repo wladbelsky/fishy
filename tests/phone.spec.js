@@ -155,6 +155,10 @@ test('a shader refused: the page again with WebGL 2, kept for this version; ?dia
     await WATCH.trial();
     o.same = o.was === seen() && PIPE.key === key && WAKE.draw === draw;
     o.tried = WATCH.tried;
+    o.kit = WATCH.kit;
+    // (a driver that cannot do two of the parts together, and one that is content)
+    o.least = await WATCH.least(KIT.PARTS, async off => !off.has('mirror') && !off.has('rust'));
+    o.any = await WATCH.least(KIT.PARTS, async off => !off.has('net') || !off.has('wet'));
     o.shown = WATCH.el.textContent.includes('everything');
     // a driver refuses a shader: told by the renderer, the page is loaded again, and the next start is WebGL 2
     const has = QS.has.bind(QS);
@@ -192,17 +196,16 @@ test('a shader refused: the page again with WebGL 2, kept for this version; ?dia
   expect(new Set(['nothing', 'SKY.mesh', 'WATER'].map(mean)).size).toBe(3);
   for (const part of ['everything', 'no bloom', 'nothing', 'the wake map', 'SKY.mesh', 'WATER'])
     expect(r.tried.some(l => l.includes(part))).toBe(true);
-  for (const way of ['kit: one', 'kit: many', 'kit: many, tinted', 'kit: many, a colour an instance'])
-    expect(mean(way), way).not.toBe(mean('nothing'));
-  expect(r.tried.filter(l => l.includes('kit: ')).length).toBe(10);
+  expect(r.kit).toBe('the kit is taken');
+  expect(r.least).toEqual({ need: ['mirror', 'rust'], without: ['mirror', 'rust'] });
+  expect(r.any.without).toEqual([]);
+  expect(r.any.need).toEqual(['net']);
   expect(r.fine).toEqual([false, 0]);
   expect(r.refused).toEqual([true, 1, 'renderPipeline_MeshStandardNodeMaterial_21']);
   expect([r.next, r.newer]).toEqual([true, false]);
 });
 
-test('no instance of the kit takes its colour to the pixels by itself: a telephone’s driver refuses that shader', async ({
-  wp,
-}) => {
+test('no instance of the kit takes its colour to the pixels by itself: one kind of shader, not two', async ({ wp }) => {
   await wp.boot({ query: '?hour=12' });
   const r = await wp.page.evaluate(() => {
     const kit = [],
@@ -221,4 +224,26 @@ test('no instance of the kit takes its colour to the pixels by itself: a telepho
   expect(r.kit.length).toBeGreaterThan(6);
   expect(r.kit.every(k => k[0] && k[1])).toBe(true);
   expect(r.coats).toBeGreaterThan(2);
+});
+
+test('every part of the kit’s shader can be left out, alone and with all the others', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12' });
+  const r = await wp.page.evaluate(async () => {
+    const all = KIT.PARTS,
+      code = [];
+    for (const off of [[], ...all.map(p => [p]), all]) {
+      const mat = KIT.material(KIT.uniforms(), false, new Set(off)),
+        m = new THREE.Mesh(HARBOUR.boxes.geometry, mat);
+      scene.add(m);
+      const s = await renderer.debug.getShaderAsync(scene, CAM.view, m);
+      scene.remove(m);
+      code.push(s.fragmentShader.length);
+    }
+    return code;
+  });
+  const full = r[0];
+  // (each takes something away, but the sides a face has; all of them leave next to nothing)
+  for (let i = 1; i < r.length - 1; i++) expect(r[i], `part ${i}`).toBeLessThanOrEqual(full);
+  expect(r.slice(1, -1).filter(n => n < full).length).toBeGreaterThan(13);
+  expect(r.at(-1)).toBeLessThan(full * 0.3);
 });
