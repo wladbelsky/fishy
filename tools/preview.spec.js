@@ -169,6 +169,47 @@ test('world', async ({ wp }) => {
   );
 });
 
+/* fishing (stage 4): the trawl's phases in both views, the catch on the deck, shoals, the work by night */
+test('fishing', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const at = (hour, cam, zoom) => `CFG.fixedHour = ${hour}; __t.props({ camera: '${cam}', zoom: ${zoom} });`,
+    till = c => `for (let i = 0; i < 8000 && !(${c}); i++) step(0.05);`,
+    // (towed as long as it takes to see it, with a good shoal in the net)
+    haul =
+      "TRAWL.got = 0.95; TRAWL.shoal = { rich: 1, kind: FISH.KINDS[0] }; if (TRAWL.phase === 'tow') TRAWL.go('haul');",
+    shoal =
+      '{ const s = FISH.near(0, 0, 9000, TRAWL.now()).find(q => q.kind.top && q.k > 0.9); jumpTo(s.x - 45, s.z - 45); TRAWL.rest = 1e9; HELM.leg = { x: SHIP.x, z: SHIP.z, thr: 0, until: 1e9 }; }';
+  await sheet(
+    wp,
+    'fishing.jpg',
+    3,
+    [
+      ['shooting the net', at(13, 'horizon', 170) + '__t.sim(20); TRAWL.begin(null); __t.sim(15);'],
+      ['the net out · iso', at(13, 'iso', 130) + till('TRAWL.net >= 1')],
+      ['towing', at(13, 'horizon', 130) + till("TRAWL.phase === 'tow'") + '__t.sim(15);'],
+      ['hauling', at(16.5, 'horizon', 170) + haul + till('TRAWL.warp <= 0') + '__t.sim(10);'],
+      ['the cod end comes up', at(16.5, 'horizon', 220) + till("TRAWL.phase === 'lift'") + '__t.sim(8);'],
+      ['opened', at(16.5, 'horizon', 300) + till("TRAWL.phase === 'spill'") + '__t.sim(3.5);'],
+      ['sorting', at(16.5, 'horizon', 300) + till("TRAWL.phase === 'sort'") + '__t.sim(5);'],
+      ['a shoal · iso', at(11, 'iso', 80) + shoal + '__t.sim(12);'],
+      ['a shoal · horizon', at(11, 'horizon', 130)],
+      [
+        'hauling by night',
+        at(23, 'horizon', 170) +
+          'TRAWL.begin(null);' +
+          till("TRAWL.phase === 'tow'") +
+          haul +
+          till("TRAWL.phase === 'lift'") +
+          '__t.sim(9);',
+      ],
+      ['sorting by night · iso', at(23, 'iso', 200) + till("TRAWL.phase === 'sort'") + '__t.sim(4);'],
+      ['dusk', at(19.3, 'horizon', 150) + '__t.sim(8);'],
+    ],
+    960,
+    540
+  );
+});
+
 /* the world's models in the showroom: the three lighthouses, the marks, the ships that pass */
 test('world models', async ({ wp }) => {
   const views = [

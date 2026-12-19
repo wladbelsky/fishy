@@ -80,6 +80,8 @@ function applyUserProperties(p, src) {
   num('clouds', 'clouds', 0.01);
   bool('steer', 'mousesteer');
   bool('compass', 'compass');
+  bool('sounder', 'sounder');
+  bool('card', 'catchcard');
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -213,9 +215,14 @@ function init() {
   initAir();
   FX.init(scene);
   SHIP.init(scene);
+  TRAWL.init();
+  CREW.init();
+  LIFE.init(scene);
   HELM.init(scene, canvas);
   TRAFFIC.init(scene);
   HUD.init();
+  SOUNDER.init();
+  CARD.init();
   CAM.follow(0, true);
   LAND.refresh();
   initPipeline();
@@ -324,6 +331,7 @@ function rebase() {
   WATER.rebase(dx, dz);
   LAND.rebase(dx, dz);
   TRAFFIC.rebase(dx, dz);
+  LIFE.rebase(dx, dz);
 }
 /* she is put somewhere else in the world (a test, a review sheet): the scene moved under her, what was near let go,
    what is near now built at once */
@@ -336,6 +344,10 @@ function jumpTo(x, z) {
   TRAFFIC.reset();
   SHIP.v = 0;
   SHIP.settle();
+  TRAWL.reset();
+  CREW.reset();
+  LIFE.reset();
+  SOUNDER.reset();
   CAM.follow(0, true);
   CAM.update(0);
   LAND.refresh();
@@ -470,6 +482,8 @@ function step(dt) {
   FX.glow.begin();
   HELM.update(dt);
   SHIP.update(dt);
+  TRAWL.update(dt);
+  CREW.update(dt);
   if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
   CAM.follow(dt);
   CAM.update(dt);
@@ -477,10 +491,13 @@ function step(dt) {
   WATER.update(dt, PAL);
   LAND.update(dt);
   TRAFFIC.update(dt);
+  LIFE.update(dt);
   WAKE.update(dt, SHIP);
   FX.spray.update(dt, WATER.U.foam.value);
   FX.glow.end();
   HUD.update();
+  SOUNDER.update(dt);
+  CARD.update();
   updateLights();
 }
 

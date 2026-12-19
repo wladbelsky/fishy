@@ -239,3 +239,165 @@ canvas#c {
     0 1px 3px rgba(0, 0, 0, 0.8),
     0 0 10px rgba(0, 0, 0, 0.5);
 }
+
+/* The echo sounder (js/sounder.js): beside the compass, of a height with it, in a brass frame like its. */
+#sounder {
+  position: fixed;
+  left: calc(26px + clamp(118px, 20vh, 214px) + 30px);
+  bottom: 66px;
+  z-index: 5;
+  width: clamp(168px, 28vh, 300px);
+  color: #f1e8cd;
+  text-align: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.9;
+}
+#sounder .glass {
+  position: relative;
+  border: 4px solid #b98a3a;
+  border-color: #e6c987 #a2762e #7a5620 #c79a48;
+  border-radius: 9px;
+  overflow: hidden;
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px #1b1408;
+}
+#sounder canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#sounder .glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.02) 42%, transparent);
+}
+#sounder .top,
+#sounder .foot,
+#sounder .deep {
+  position: absolute;
+  font-size: clamp(9px, 1.25vh, 12px);
+  line-height: 1;
+  text-shadow: 0 0 3px #000;
+}
+#sounder .top {
+  left: 5px;
+  top: 5px;
+}
+#sounder .foot {
+  left: 5px;
+  bottom: 5px;
+}
+#sounder .deep {
+  right: 6px;
+  top: 6px;
+  font-size: clamp(12px, 2vh, 19px);
+}
+#sounder .hd {
+  margin-top: 7px;
+  font-size: clamp(9px, 1.3vh, 12px);
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+}
+#sounder .md {
+  margin-top: 2px;
+  min-height: 1.3em;
+  font-size: clamp(8px, 1.15vh, 11px);
+  letter-spacing: 0.14em;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+#sounder .hd,
+#sounder .md {
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.8),
+    0 0 10px rgba(0, 0, 0, 0.5);
+}
+
+/* The catch card (js/card.js): slides in at the top right when a haul lies on the deck. */
+#card {
+  position: fixed;
+  right: 26px;
+  top: 26px;
+  z-index: 5;
+  width: clamp(230px, 34vh, 350px);
+  padding: 14px 16px 12px;
+  color: #f1e8cd;
+  background: linear-gradient(170deg, rgba(19, 44, 74, 0.93), rgba(7, 18, 37, 0.93));
+  border: 2px solid #b98a3a;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(12px, 1.75vh, 16px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(24px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s ease;
+}
+#card.on {
+  opacity: 1;
+  transform: none;
+}
+#card .head,
+#card .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#card .head {
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(233, 223, 196, 0.25);
+}
+#card .no {
+  letter-spacing: 0.16em;
+  font-size: 0.82em;
+}
+#card .kg {
+  font-size: 1.45em;
+  color: #ffd98a;
+}
+#card .row {
+  gap: 10px;
+  padding: 2px 0;
+}
+#card .row svg {
+  flex: none;
+  width: 3.9em;
+  height: auto;
+}
+#card .nm {
+  flex: 1;
+}
+#card .w {
+  opacity: 0.85;
+}
+#card .best {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(233, 223, 196, 0.25);
+}
+#card .hold {
+  margin-top: 2px;
+  font-size: 0.86em;
+  opacity: 0.72;
+}
+
+/* a narrow window (a telephone held upright): the sounder stands over the compass */
+@media (max-width: 620px) {
+  #sounder {
+    left: 26px;
+    bottom: calc(66px + clamp(118px, 20vh, 214px) + 92px);
+  }
+  #card {
+    left: 26px;
+    right: 26px;
+    width: auto;
+  }
+}

@@ -278,6 +278,8 @@ const WATER = {
       warm: uniform(new V3(0.62, 1.08, 1.12)),
       shallowC: col(),
       shallowW: col(),
+      // the shoals near her (js/life.js): (x, z, how wide, how much of it shows) — a dark, uneasy patch of water
+      shoals: [0, 1, 2].map(() => uniform(new THREE.Vector4(0, 0, 1, 0))),
     };
     // a mesh a view on one geometry, the one in use shown (`look`); both are compiled under the splash
     const geo = this.geometry();
@@ -497,11 +499,28 @@ const WATER = {
            out — and the slope of the waves she makes */
         wk = WAKE.node(positionWorld.xz),
         calm = wk.g.clamp(0, 1),
+        // fish under the surface: the patch's edge wanders, the water over it is ruffled
+        mass = texture(
+          TEX.noise,
+          p
+            .mul(1 / 47)
+            .add(U.scroll.mul(0.5))
+            .add(sq(47))
+        ),
+        fish = Fn(() => {
+          const s = float(0).toVar();
+          for (const u of U.shoals) {
+            const d = length(p.sub(u.xy)).div(u.z);
+            s.assign(max(s, one(ss(0.45, 1, d.add(mass.r.sub(0.5).mul(0.7)))).mul(u.w)));
+          }
+          return s;
+        })(),
         rip = r1.rg
           .sub(0.5)
           .mul(0.5)
           .add(r2.rg.sub(0.5).mul(0.3))
           .mul(one(calm.mul(0.8)))
+          .mul(fish.mul(1.1).add(1))
           .mul(L.rip);
       const slope = vec2(sx.mul(U.amp).add(rip.x).add(wk.b), sz.mul(U.amp).add(rip.y).add(wk.a)),
         N = normalize(vec3(slope.x.negate(), one(pile.mul(U.amp).mul(WAVE.Q)).max(0.3), slope.y.negate())),
@@ -551,6 +570,14 @@ const WATER = {
         green = max(iso ? up.mul(0.3).add(tone.mul(0.22)) : up.mul(0.5), wk.r.clamp(0, 1).mul(0.6)),
         body = mix(iso ? deep.mul(tone.mul(0.25).add(0.8)) : deep, U.through, green)
           .mul(relief.mul(U.reliefK).add(1))
+          // (so many backs: darker, and here and there a flank turns and flashes)
+          .mul(one(fish.mul(mass.g.mul(0.35).add(0.5))))
+          .add(
+            U.light
+              .mul(ss(0.8, 0.93, r1.b.mul(0.5).add(r2.b.mul(0.5)).add(mass.b.mul(0.18))))
+              .mul(fish)
+              .mul(0.5)
+          )
           .toVar();
       // what it mirrors, and the path of the light that is up: narrow near, wider where the sea blurs into the distance
       const sky = SKY.at(R, 'soft'),
@@ -559,7 +586,10 @@ const WATER = {
         path = pow(gl, mix(float(900), float(90), rough))
           .mul(mix(float(7), float(0.9), rough))
           .add(pow(gl, 24).mul(0.06).mul(rough));
-      const c = mix(body, sky, fres).add(U.light.mul(path).mul(U.specK)).toVar();
+      // (ruffled water mirrors less of the sky: the patch is seen from the side too)
+      const c = mix(body, sky, fres.mul(one(fish.mul(0.5))))
+        .add(U.light.mul(path).mul(U.specK))
+        .toVar();
       if (iso) {
         /* glitter. From up here the light's own mirror image is never in the frame (it rides low in the south, the
            view looks down from the south-west), and a sea with no glint on it is paint. So the faces turned a little

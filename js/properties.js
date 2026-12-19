@@ -114,6 +114,18 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "sounder": {
+  "order": 31,
+  "text": "Echo sounder",
+  "type": "bool",
+  "value": true
+ },
+ "catchcard": {
+  "order": 32,
+  "text": "Catch card",
+  "type": "bool",
+  "value": true
+ },
  "quality": {
   "order": 40,
   "text": "Graphics quality",

@@ -55,7 +55,7 @@ for (const cam of ['horizon', 'iso'])
 test('what floats rides the sea the shader draws: the helm’s marker is on the surface, leaning with it', async ({
   wp,
 }) => {
-  await wp.boot({ query: '?hour=13' });
+  await wp.boot({ query: '?hour=13&camera=iso' });
   const r = await wp.run(() => {
     HELM.mark = new V3(SHIP.x + 400, 0, SHIP.z + 300);
     const out = [];

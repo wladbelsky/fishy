@@ -33,11 +33,27 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     __t.render();
     // the ship under way: spray, her wake; a marker dropped; her lamps at night; the scene moved under her
     CFG.fixedHour = 13;
+    __t.props({ camera: 'iso' });
     HELM.click(innerWidth * 0.8, innerHeight * 0.7);
     for (let i = 0; i < 6; i++) {
       __t.sim(5);
       __t.render();
+      if (i === 2) __t.props({ camera: 'horizon' });
     }
+    // the trawl, every phase of it: the net, the doors, the bag, the catch, the crew, the gulls
+    TRAWL.begin(null);
+    for (let was = ''; TRAWL.phase !== 'stowed';) {
+      if (TRAWL.phase === 'tow') {
+        TRAWL.got = 0.9;
+        TRAWL.go('haul');
+      }
+      __t.sim(2);
+      if (TRAWL.phase !== was || TRAWL.phase === 'haul') __t.render();
+      was = TRAWL.phase;
+    }
+    LIFE.leap(SHIP.x + 10, SHIP.z, FISH.KINDS[0]);
+    __t.sim(0.2);
+    __t.render();
     SHIP.burst(20, 4);
     CFG.fixedHour = 23;
     __t.sim(3);

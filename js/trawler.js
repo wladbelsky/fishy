@@ -3,8 +3,9 @@
    A small stern trawler of our own drawing, 28 m: a high flared bow under a raised forecastle, the wheelhouse on it,
    a casing and a funnel behind, then the long low working deck — winch, hatch, net drum — and the gantry over the
    stern with the trawl doors hung outboard on their gallows. Written with the kit (js/kit.js) into a handful of
-   meshes of one material: the body, and each part that will move (the radar's scanner now; the net drum and the
-   doors from stage 4).
+   meshes of one material: the body, and each part that moves (the radar's scanner; the net drum and the net on it, the
+   doors, the warps to them, the cod end on the deck, the fish hold's cover: js/trawl.js works them). `still`: a ship
+   that only passes (js/traffic.js) has all but the scanner in the one body.
    **The hull is a formula** (`TRAWLER.z(u, y)`: the half-breadth at the station u — 0 the transom … 1 the stem — and
    the height y over the waterline), so anything that hangs on it (fenders, scuppers, belting, anchors) and anything
    that needs its shape (the waterline's outline for the wake, the points buoyancy samples) asks the same function.
@@ -94,8 +95,20 @@ const TRAWLER = {
     return [...s].sort((p, q) => p - q);
   },
 
-  /* → { group, U, mat, parts: { body, radar, drum, doors }, lamps: [{ p, c, s, k }], tris, tick(dt) } */
-  build(paint) {
+  /* where the gear is made fast, in her frame: the blocks under the gantry, the doors on their gallows (by side) */
+  block: s => [-11.1, 6.58, s * 1.5],
+  door: s => [-12.3, 4.0, s * 3.98],
+  /* a wire from a to b: the matrix that lays a unit bar (0 … 1 along +Y) between them */
+  between(a, b, out = new THREE.Matrix4()) {
+    const d = _twD.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+      l = d.length() || 1e-3;
+    _twQ.setFromUnitVectors(_twUp, d.divideScalar(l));
+    return out.compose(_twP.set(a[0], a[1], a[2]), _twQ, _twS.set(1, l, 1));
+  },
+
+  /* → { group, U, mat, parts: { body, radar, drum, roll, doors, warps, heap, cover }, lamps: [{ p, c, s, k }], tris,
+     tick(dt) } */
+  build(paint, still) {
     const T = this,
       K = KIT,
       U = K.uniforms(paint),
@@ -450,7 +463,13 @@ const TRAWLER = {
         for (const z of [0.42, 1.6]) K.cyl([-2.0, D + 0.85, s * z], [-2.0, D + 0.85, s * (z + 0.06)], 0.66, 0.66, 14);
       }
       K.ink(STEEL, KIND.dark).box(-5.0, D + 0.24, 0, 1.9, 0.42, 1.7);
-      K.ink(0xe0a526, KIND.paint, 3).box(-5.0, D + 0.48, 0, 2.02, 0.08, 1.82);
+      // (its cover slides off while the catch goes below: under it the hold is dark)
+      K.ink(0x07090a, KIND.dark).quad(
+        [-5.8, D + 0.455, -0.72],
+        [-5.8, D + 0.455, 0.72],
+        [-4.2, D + 0.455, 0.72],
+        [-4.2, D + 0.455, -0.72]
+      );
       const boxes = [0x2a6fb0, 0xd9b23a, 0xdedad0, 0x2a6fb0, 0xd9b23a];
       let bi = 0;
       for (const [x, z, n] of [
@@ -472,10 +491,6 @@ const TRAWLER = {
         }
       // the net drum's stands
       for (const s of [1, -1]) K.ink(STEEL, KIND.dark).box(-8.3, D + 0.6, s * 1.98, 0.9, 1.2, 0.14, [0.28, 0]);
-      // the cod end, heaped by the stern, floats on it
-      K.ink(0x2f8a6a, KIND.net).box(-11.6, D + 0.3, 0, 1.7, 0.55, 2.7, [0.35, 0.5]);
-      for (let i = 0; i < 9; i++)
-        K.ink(0xe8922a, KIND.paint).box(-11.9 + rnd() * 0.7, D + 0.62, -1.0 + i * 0.25, 0.2, 0.16, 0.17);
       // the stern roller
       const xr = T.x(0, T.rail(0)) + 0.05,
         yr = T.rail(0) + 0.12;
@@ -487,7 +502,7 @@ const TRAWLER = {
     /* ---- the gantry over the stern, its blocks, the warps to them from the winch; the doors' gallows ---- */
     const gx = -10.6,
       gy = 7.0,
-      block2 = s => [gx - 0.5, gy - 0.42, s * 1.5];
+      block2 = T.block;
     {
       K.ink(0xe0a526, KIND.paint, 3);
       for (const s of [1, -1]) {
@@ -500,19 +515,11 @@ const TRAWLER = {
         const b = block2(s);
         K.ink(DARK, KIND.dark).cyl([b[0], b[1], b[2] - 0.07], [b[0], b[1], b[2] + 0.07], 0.2, 0.2, 10);
         K.box(b[0], b[1] + 0.25, b[2], 0.06, 0.3, 0.06);
-        // the warp: off the winch's drum, up to the block, down to the door on its gallows
+        // the warp: off the winch's drum, up to the block (from there to the door it is a part of its own)
         K.ink(WIRE, KIND.rope).tube(
           [
             [-2.3, D + 1.25, s * 1.0],
             [b[0] + 0.15, b[1] + 0.12, b[2]],
-          ],
-          0.022,
-          4
-        );
-        K.tube(
-          [
-            [b[0] - 0.15, b[1] - 0.1, b[2]],
-            [-12.3, 4.25, s * 3.85],
           ],
           0.022,
           4
@@ -527,43 +534,92 @@ const TRAWLER = {
         K.cyl([-12.3, yr + 0.5, s * 3.26], [-12.3, 4.3, s * 3.75], 0.05, 0.05, 5);
       }
     }
-    const body = K.mesh(mat);
-    g.add(body);
-
-    /* ---- what moves, each a mesh of its own ---- */
+    /* ---- what moves, each a mesh of its own — or, on a ship that only passes, written into the body ---- */
+    const parts = { doors: [], warps: [] },
+      made = [],
+      part = (m, fn, put) => made.push({ m, fn, put });
+    // the net drum, and the net wound on it with the floats caught in its turns
+    const dm = K.frame(-8.3, D + 1.15, 0);
+    part(
+      dm,
+      () => {
+        K.ink(STEEL, KIND.dark).cyl([0, 0, -1.7], [0, 0, 1.7], 0.3, 0.3, 12, false);
+        for (const s of [1, -1]) K.cyl([0, 0, s * 1.7], [0, 0, s * 1.78], 1.08, 1.08, 18);
+        // (spokes of paint, so that it is seen to turn)
+        for (const s of [1, -1])
+          for (let i = 0; i < 4; i++)
+            K.ink(0xe0a526, KIND.paint, 3).at([0, 0, s * 1.79, 0, (i * Math.PI) / 2], () =>
+              K.box(0.66, 0, 0, 0.66, 0.12, 0.03)
+            );
+      },
+      m => (parts.drum = m)
+    );
+    part(
+      dm,
+      () => {
+        K.ink(0x2f8a6a, KIND.net).cyl([0, 0, -1.69], [0, 0, 1.69], 0.88, 0.88, 18, false);
+        for (let i = 0; i < 12; i++) {
+          const a = rnd() * TAU;
+          K.ink(0xe8922a, KIND.paint).box(Math.cos(a) * 0.9, Math.sin(a) * 0.9, -1.5 + rnd() * 3, 0.18, 0.18, 0.2);
+        }
+      },
+      m => (parts.roll = m)
+    );
+    // the trawl doors, hung outboard on their gallows by two short chains; the warps to them
+    for (const s of [1, -1]) {
+      const p = T.door(s);
+      part(
+        K.frame(p[0], p[1], p[2], 0, 0, s * 0.08),
+        () => {
+          K.ink(0x6b4a3a, KIND.dark).box(0, -0.9, 0, 1.75, 1.5, 0.09);
+          K.ink(0x34383c, KIND.dark).box(0, -1.68, 0, 1.85, 0.12, 0.16);
+          K.ink(0xe0a526, KIND.paint, 3).box(0, -0.9, s * 0.06, 0.5, 0.5, 0.05);
+          K.ink(WIRE, KIND.rope);
+          for (const x of [-0.55, 0.55]) K.cyl([x, -0.15, 0], [0, 0.25, 0], 0.03, 0.03, 4, false);
+        },
+        m => parts.doors.push(m)
+      );
+      part(
+        T.between(T.block(s), [p[0], p[1] + 0.25, p[2]]),
+        () => K.ink(WIRE, KIND.rope).cyl([0, 0, 0], [0, 1, 0], 0.03, 0.03, 4, false),
+        m => parts.warps.push(m)
+      );
+    }
+    // the cod end, heaped by the stern, floats on it
+    part(
+      K.frame(-11.6, D, 0),
+      () => {
+        K.ink(0x2f8a6a, KIND.net).box(0, 0.3, 0, 1.7, 0.55, 2.7, [0.35, 0.5]);
+        for (let i = 0; i < 9; i++)
+          K.ink(0xe8922a, KIND.paint).box(-0.3 + rnd() * 0.7, 0.62, -1.0 + i * 0.25, 0.2, 0.16, 0.17);
+      },
+      m => (parts.heap = m)
+    );
+    // the hold's cover
+    part(
+      K.frame(-5.0, D + 0.48, 0),
+      () => K.ink(0xe0a526, KIND.paint, 3).box(0, 0.01, 0, 2.02, 0.08, 1.82),
+      m => (parts.cover = m)
+    );
+    if (still) for (const q of made) K.at(q.m, q.fn);
+    parts.body = K.mesh(mat);
+    g.add(parts.body);
+    if (!still)
+      for (const q of made) {
+        K.open();
+        q.fn();
+        const m = K.mesh(mat);
+        q.m.decompose(m.position, m.quaternion, m.scale);
+        g.add(m);
+        q.put(m);
+      }
     // the radar's scanner, turning
     K.open();
     K.ink(0xf1f0ea, KIND.paint).cyl([0, 0, 0], [0, 0.16, 0], 0.11, 0.09, 8);
     K.box(0, 0.22, 0, 0.14, 0.11, 1.7);
-    const radar = K.mesh(mat);
+    const radar = (parts.radar = K.mesh(mat));
     radar.position.set(wxa + 1.85, wy1 + 0.12 + 1.46, 0);
     g.add(radar);
-    // the net drum: the net wound on it, floats caught in the turns
-    K.open();
-    K.ink(0x2f8a6a, KIND.net).cyl([0, 0, -1.7], [0, 0, 1.7], 0.88, 0.88, 18, false);
-    K.ink(STEEL, KIND.dark);
-    for (const s of [1, -1]) K.cyl([0, 0, s * 1.7], [0, 0, s * 1.78], 1.08, 1.08, 18);
-    for (let i = 0; i < 12; i++) {
-      const a = rnd() * TAU;
-      K.ink(0xe8922a, KIND.paint).box(Math.cos(a) * 0.9, Math.sin(a) * 0.9, -1.5 + rnd() * 3, 0.18, 0.18, 0.2);
-    }
-    const drum = K.mesh(mat);
-    drum.position.set(-8.3, D + 1.15, 0);
-    g.add(drum);
-    // the trawl doors, hung outboard on their gallows by two short chains
-    const doors = [1, -1].map(s => {
-      K.open();
-      K.ink(0x6b4a3a, KIND.dark).box(0, -0.9, 0, 1.75, 1.5, 0.09);
-      K.ink(0x34383c, KIND.dark).box(0, -1.68, 0, 1.85, 0.12, 0.16);
-      K.ink(0xe0a526, KIND.paint, 3).box(0, -0.9, s * 0.06, 0.5, 0.5, 0.05);
-      K.ink(WIRE, KIND.rope);
-      for (const x of [-0.55, 0.55]) K.cyl([x, -0.15, 0], [0, 0.25, 0], 0.03, 0.03, 4, false);
-      const m = K.mesh(mat);
-      m.position.set(-12.3, 4.0, s * 3.98);
-      m.rotation.x = s * 0.08;
-      g.add(m);
-      return m;
-    });
 
     let tris = 0;
     g.traverse(o => {
@@ -573,7 +629,7 @@ const TRAWLER = {
       group: g,
       U,
       mat,
-      parts: { body, radar, drum, doors },
+      parts,
       lamps,
       tris,
       // where her two floodlights' light comes from, in her own frame (the material wants them in the world)
@@ -585,3 +641,8 @@ const TRAWLER = {
     };
   },
 };
+const _twD = new V3(),
+  _twP = new V3(),
+  _twS = new V3(),
+  _twUp = new V3(0, 1, 0),
+  _twQ = new THREE.Quaternion();

@@ -1,20 +1,19 @@
 'use strict';
 /* ===== The helm: who steers =====
-   Four hands, because a cursor is seldom over a wallpaper:
-   - **a click** on the sea drops a marker — a dan buoy with a flag — and she goes to it whatever the mouse does after;
-     reached (or another click), it is taken up.
+   **Each view has a hand of its own** (the user, 2026-12-19), the compass works in both:
+   - **a click on the sea, in the isometric view** only, drops a marker — a dan buoy with a flag — and she goes to it
+     whatever the mouse does after; reached (or another click, or the other view), it is taken up. The cursor does not
+     steer there.
    - **a course** from the compass (js/hud.js): a bearing she holds, full ahead, for `COURSE_HOLD` s or until anything
      else is ordered; the compass' middle hands her back (`release`).
-   - **the cursor**, only while the view does not turn (`CAM.turns()` false: the horizon view held still by the
-     property `camerafollow` off, or the isometric view): she heads for the point of the sea under it, faster the
-     further it is (within `NEAR` m she lies stopped). The camera follows her without turning, so a still cursor is a
-     still bearing and distance from her — a stick, not a place she ever reaches; above the horizon it is a bearing,
-     full ahead. Under a view that swings after her the cursor does not steer: the point under a still cursor would
-     wander over the water and she would circle (the user, 2026-12-19: no remembered places — a switch instead).
-   - **the skipper**, when nothing is ordered and the cursor does not steer or has been still for `IDLE` s (or
-     steering by the mouse is off, `CFG.steer`): he sails on by himself. Stage 2's skipper only wanders — legs of a
-     few hundred metres on a course that veers a little each time, now and then hove to; shoals, zones and harbours
-     give him reasons later.
+   - **the mouse, in the view from astern** only (there is no marker there). Under the view that swings after her it is
+     a wheel: how far the cursor is to the left or the right of the frame's middle is how hard she turns that way, and
+     within `WHEEL[0]` of the middle she keeps the heading she has (`wheel`) — the place under a still cursor wanders
+     over the water as the view turns, and steering for it she would circle. Held still on the south (the property
+     `camerafollow` off) the view does not turn and she heads for the point of the sea under the cursor, faster the
+     further it is (within `NEAR` m she lies stopped); above the horizon it is a bearing, full ahead.
+   - **the skipper**, when nothing is ordered and the mouse has been still for `IDLE` s (or steering by it is off,
+     `CFG.steer`): he sails on by himself.
    An order (a marker, a course) outranks the cursor; each replaces the other.
    **The pilot** (`pilot`) has the last word whoever steers: she keeps `SAFE` m of water under her and off the bergs
    (`WORLD.clear`). He looks along the heading wanted as far as she runs in half a minute; if that way is not clear he
@@ -22,7 +21,9 @@
    stops and turns to where there is most room. A marker dropped on land, or the cursor over it, is moved out to the
    water on the way back to her (`seaward`).
    **The skipper's reasons** (stage 3): of a handful of legs he could sail he takes the one with clear water all the
-   way that ends on a fishing bank, or with an island in sight, and does not turn her about for nothing.
+   way that ends on a fishing bank, or with an island in sight, and does not turn her about for nothing. Stage 4: first
+   of all he goes to a shoal he knows of (`fishLeg`), and while the gear is out he keeps the tow's course. **The gear**
+   (js/trawl.js) holds her back whoever steers, and an order has it hauled.
    `HELM.mode`: 'cursor' | 'mark' | 'course' | 'skipper'. It writes `SHIP.want` (heading, how much engine) each step. */
 const HELM = {
   IDLE: 20,
@@ -31,6 +32,9 @@ const HELM = {
   FULL: 85, // m: one this far (or further) for all of it
   REACH: 16, // m: a marker this close is reached
   MARK: 1.5, // the marker is drawn this much larger than life: it has to be found from 80 m off
+  WHEEL: [0.1, 0.85], // of half the frame: the mouse this far off its middle begins to turn her … has the rudder over
+  SWEEP: 0.95, // rad: how far off her heading she is asked to go then
+  keep: null, // the heading she keeps while the mouse is in the middle
   SAFE: 7, // m of water she keeps under her: her draught is 3
   LOOK: [80, 240], // m the pilot looks ahead, stopped … at full speed
   BANK: [18, 80], // m: the depths the skipper likes to fish (stage 4 gives him fish)
@@ -77,6 +81,8 @@ const HELM = {
   click(x, y) {
     if (!CFG.steer) return;
     this.point(x, y);
+    // (a marker belongs to the isometric view; the other is steered by the mouse itself)
+    if (CFG.cam !== 'iso') return;
     const p = this.pick(x, y, this._a);
     if (!p) return;
     if (!p.onSea) {
@@ -86,12 +92,14 @@ const HELM = {
     this.seaward(p);
     (this.mark || (this.mark = new V3())).set(p.x, 0, p.z);
     this.crs = null;
+    TRAWL.ordered();
   },
   /* the compass' order: hold this bearing (radians, 0 north), full ahead */
   setCourse(hdg) {
     if (!CFG.steer) return;
     this.crs = { hdg: angleWrap(hdg), until: T + this.COURSE_HOLD };
     this.mark = null;
+    TRAWL.ordered();
   },
   /* nothing is ordered any more: the cursor's again if it moves, else the skipper's */
   release() {
@@ -132,6 +140,7 @@ const HELM = {
   update(dt) {
     const S = SHIP;
     if (!CFG.steer) this.mark = this.crs = null;
+    if (CFG.cam !== 'iso') this.mark = null;
     if (this.crs && T > this.crs.until) this.crs = null;
     if (this.mark) {
       this.mode = 'mark';
@@ -146,9 +155,13 @@ const HELM = {
       this.steer(S.x + Math.sin(this.crs.hdg) * 1000, S.z - Math.cos(this.crs.hdg) * 1000, 1);
     }
     if (!this.mark && !this.crs) {
-      const live = CFG.steer && !CAM.turns() && this.has && RT() - this.moved < this.IDLE,
-        p = live && this.pick(this.px, this.py, this._a);
-      if (p) {
+      const live = CFG.steer && CFG.cam !== 'iso' && this.has && RT() - this.moved < this.IDLE,
+        p = live && !CAM.turns() && this.pick(this.px, this.py, this._a);
+      if (live && CAM.turns()) {
+        this.mode = 'cursor';
+        this.leg = null;
+        this.wheel();
+      } else if (p) {
         this.mode = 'cursor';
         this.leg = null;
         if (p.onSea) {
@@ -161,7 +174,10 @@ const HELM = {
         this.skipper(dt);
       }
     }
+    if (this.mode !== 'cursor') this.keep = null;
     this.pilot(dt);
+    // (the gear in the water holds her back)
+    S.want.thr = Math.min(S.want.thr, TRAWL.cap());
     // the marker rides the sea
     const b = this.buoy;
     b.visible = !!this.mark;
@@ -178,17 +194,50 @@ const HELM = {
     if (!hold) S.want.hdg = Math.atan2(x - S.x, -(z - S.z));
     S.want.thr = thr;
   },
+  /* the mouse as a wheel: off the middle of the frame she turns that way, the harder the further; in it she keeps the
+     heading she had as it came back */
+  wheel() {
+    const S = SHIP,
+      x = (this.px / Math.max(1, innerWidth)) * 2 - 1,
+      k = smoothstep(this.WHEEL[0], this.WHEEL[1], Math.abs(x));
+    if (k > 0) this.keep = null;
+    else if (this.keep === null) this.keep = angleWrap(S.hdg + S.r * 2.5);
+    const h = k > 0 ? S.hdg + Math.sign(x) * k * this.SWEEP : this.keep;
+    this.steer(S.x + Math.sin(h) * 1000, S.z - Math.cos(h) * 1000, 1);
+  },
+  /* a leg to the shoal he would fish next, if he knows one */
+  fishLeg() {
+    const s = TRAWL.choice();
+    if (!s) return null;
+    this.course = Math.atan2(s.x - ORIGIN.x - SHIP.x, -(s.z - ORIGIN.z - SHIP.z));
+    return { x: s.x - ORIGIN.x, z: s.z - ORIGIN.z, thr: 1, shoal: s.id, until: T + 900 };
+  },
   skipper(dt) {
     const S = SHIP;
+    // the gear is out: he keeps the tow's course, whatever he had in mind
+    if (TRAWL.out() || TRAWL.phase === 'tow') {
+      this.leg = null;
+      this.course = TRAWL.crs;
+      this.steer(S.x + Math.sin(TRAWL.crs) * 1000, S.z - Math.cos(TRAWL.crs) * 1000, 1);
+      return;
+    }
     let L = this.leg;
+    // (a shoal he has come to know of is a better reason than the leg he was on — if the leg was his own)
+    if (L && L.own && !L.shoal) {
+      const f = this.fishLeg();
+      if (f) L = this.leg = f;
+    }
     if (L && L.until !== undefined && T > L.until) L = this.leg = null;
-    if (L && L.until === undefined && Math.hypot(L.x - S.x, L.z - S.z) < 30) L = this.leg = null;
+    if (L && (L.until === undefined || L.shoal) && Math.hypot(L.x - S.x, L.z - S.z) < 30) L = this.leg = null;
     // (a leg he can no longer sail — the pilot has had her round a headland for long — is given up)
-    if (L && L.until === undefined && this.avoid !== null && (L.held = (L.held || 0) + dt) > 40) L = this.leg = null;
+    if (L && (L.until === undefined || L.shoal) && this.avoid !== null && (L.held = (L.held || 0) + dt) > 40)
+      L = this.leg = null;
     if (!L) {
-      if (Math.random() < 0.14 && S.v > 2) {
+      const f = this.fishLeg();
+      if (f) L = this.leg = f;
+      else if (Math.random() < 0.14 && S.v > 2) {
         // hove to for a while: the engine eased, she lies to the sea
-        L = this.leg = { x: S.x + S.fwd.x * 200, z: S.z + S.fwd.z * 200, thr: 0, until: T + rand(9, 22) };
+        L = this.leg = { x: S.x + S.fwd.x * 200, z: S.z + S.fwd.z * 200, thr: 0, until: T + rand(9, 22), own: true };
       } else L = this.leg = this.nextLeg();
     }
     this.steer(L.x, L.z, L.thr, L.thr === 0);
@@ -225,7 +274,7 @@ const HELM = {
       return { x: S.x + Math.sin(this.course) * 300, z: S.z - Math.cos(this.course) * 300, thr: 0.5 };
     }
     this.course = best.crs;
-    return { x: best.x, z: best.z, thr: rand(0.7, 1) };
+    return { x: best.x, z: best.z, thr: rand(0.7, 1), own: true };
   },
   /* a place of the scene on land or in shallows is moved out to the water, back towards her */
   seaward(p) {

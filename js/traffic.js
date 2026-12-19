@@ -26,7 +26,7 @@ const TRAFFIC = {
     };
     add('coaster', this.coaster());
     add('tanker', this.tanker());
-    const t = TRAWLER.build({ hull: 0x2b5876, house: 0xe6e2d6, trim: 0xd7cfb5, band: 0x8b2b22, anti: 0x3c2a26 });
+    const t = TRAWLER.build({ hull: 0x2b5876, house: 0xe6e2d6, trim: 0xd7cfb5, band: 0x8b2b22, anti: 0x3c2a26 }, true);
     t.U.lampA.value.set(0, -1e4, 0);
     t.U.lampB.value.set(0, -1e4, 0);
     for (const m of t.group.children) m.castShadow = m.receiveShadow = true;

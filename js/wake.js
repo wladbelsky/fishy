@@ -12,7 +12,8 @@
    - an arm starts at her bow (and a weaker one at her stern) on each side and moves out sideways at a third of the
      speed she had there — which draws the V at its angle whatever she does, a curve where she turned;
    - a skirt round her waterline: the wash against the hull, more at the bow and the faster she goes.
-   Anything else that disturbs the sea later (the trawl's doors, a boat alongside, a quay) is one more ribbon here. */
+   - `extra`: the white water the trawl's net and its bag make astern (js/trawl.js writes its places every step).
+   Anything else that disturbs the sea later (a boat alongside, a quay) is one more ribbon here. */
 const WAKE = {
   HALF: 192,
   SIZE: CFG.low ? 512 : 1024,
@@ -26,6 +27,14 @@ const WAKE = {
   at: null, // uniform: the map's middle (x, z) and its half size
   track: [],
   hull: [], // the waterline's outline, in the ship's frame: [x, z, nx, nz, how far forward 0…1]
+  extra: {
+    N: 14,
+    on: false,
+    x: new Float32Array(14),
+    z: new Float32Array(14),
+    w: new Float32Array(14),
+    f: new Float32Array(14),
+  },
   slam: 0, // a bow that has just come down: the skirt flares white for a moment
 
   init() {
@@ -52,10 +61,10 @@ const WAKE = {
       }
       return [p[0], p[1], nx, nz, smoothstep(TRAWLER.X0, TRAWLER.X1, p[0])];
     });
-    // five ribbons of N cross-sections of two points, and the skirt
+    // five ribbons of N cross-sections of two points, the skirt, and the trawl's ribbon
     const N = this.N,
       M = this.hull.length,
-      nv = 5 * N * 2 + (M + 1) * 2,
+      nv = 5 * N * 2 + (M + 1) * 2 + this.extra.N * 2,
       g = (this.g = new THREE.BufferGeometry()),
       idx = [];
     this.pos = new Float32Array(nv * 3);
@@ -70,6 +79,7 @@ const WAKE = {
     };
     for (let r = 0; r < 5; r++) strip(r * N * 2, N);
     strip(5 * N * 2, M + 1);
+    strip(5 * N * 2 + (M + 1) * 2, this.extra.N);
     g.setIndex(idx);
     const m = new THREE.MeshBasicNodeMaterial({
       transparent: true,
@@ -103,6 +113,7 @@ const WAKE = {
   },
   reset() {
     this.track.length = 0;
+    this.extra.on = false;
   },
   /* the map at a place in the world (a vec2 node of x and z) → vec4, nothing outside it */
   node(p) {
@@ -142,6 +153,10 @@ const WAKE = {
       p.bz -= dz;
       p.sx -= dx;
       p.sz -= dz;
+    }
+    for (let i = 0; i < this.extra.N; i++) {
+      this.extra.x[i] -= dx;
+      this.extra.z[i] -= dz;
     }
   },
   /* write the ribbons from the track and draw the map; `s`: the ship (her place, her heading's matrix, her speed) */
@@ -219,6 +234,22 @@ const WAKE = {
         foam = 0.2 + sf * (0.25 + 0.75 * q[4] * q[4]) + this.slam * (0.3 + 0.9 * q[4]);
       put(v0 + k * 2, wx - nx * 0.5, wz - nz * 0.5, 0, foam, 0, 0, 0);
       put(v0 + k * 2 + 1, wx + nx * W, wz + nz * W, 1, foam, 0, 0, 0);
+    }
+    // the trawl's: its edges square to its way
+    const E = this.extra,
+      v1 = v0 + (M + 1) * 2;
+    for (let i = 0; i < E.N; i++) {
+      const a = Math.max(0, i - 1),
+        b = Math.min(E.N - 1, i + 1),
+        tx = E.x[b] - E.x[a],
+        tz = E.z[b] - E.z[a],
+        l = Math.hypot(tx, tz) || 1,
+        w = E.on ? E.w[i] : 0,
+        f1 = E.on ? E.f[i] : 0;
+      for (let j = 0; j < 2; j++) {
+        const u = j ? 1 : -1;
+        put(v1 + i * 2 + j, E.x[i] - (tz / l) * w * u, E.z[i] + (tx / l) * w * u, u, f1, f1 * 0.5, 0, 0);
+      }
     }
     this.g.attributes.position.needsUpdate = this.g.attributes.wk.needsUpdate = true;
     // the map's middle on a whole texel, so what is still does not shimmer as she moves

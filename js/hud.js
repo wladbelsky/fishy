@@ -6,8 +6,8 @@
    heads.
    - a click on the card: hold that bearing, full ahead (`HELM.setCourse`) — a brass bug rides the rim at it;
    - a click on the ship in the middle: nothing is ordered any more (`HELM.release`);
-   - a flag on the rim is the bearing of the marker buoy, a small ring that of the point under the cursor while it
-     steers.
+   - a flag on the rim is the bearing of the marker buoy, a small ring the way the mouse has her go while it steers, a
+     small fish that of the nearest shoal the skipper knows of.
    Under it: her heading and speed, and who has the helm; the water she is in and its depth (stage 3: js/world.js's
    zones), and the nearest island in sight with its bearing.
    It is an SVG built here (no file is loaded, no font: the letters are the system's serif). Its parts are turned by
@@ -20,6 +20,7 @@ const HUD = {
   bug: null,
   flag: null,
   aim: null,
+  fish: null,
   l1: null,
   l2: null,
   l3: null,
@@ -153,6 +154,18 @@ const HUD = {
     );
     this.aim = mk('g', { visibility: 'hidden' }, card);
     mk('circle', { cy: -83.5, r: 4, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.8 }, this.aim);
+    this.fish = mk('g', { visibility: 'hidden' }, card);
+    mk(
+      'path',
+      {
+        d: 'M0,-90 C4,-86 4,-80 1,-77 L4,-73 L-4,-73 L-1,-77 C-4,-80 -4,-86 0,-90 Z',
+        fill: '#8fe0d2',
+        stroke: '#06202a',
+        'stroke-width': 0.9,
+        'stroke-linejoin': 'round',
+      },
+      this.fish
+    );
     // ---- the ship in the middle, lying as she heads
     this.ship = mk('g', {}, svg);
     mk('circle', { r: 21, fill: '#071225', opacity: 0.72, stroke: '#e9dfc4', 'stroke-width': 0.5 }, this.ship);
@@ -231,6 +244,8 @@ const HUD = {
     this.turn(this.flag, 'flag', H.mark ? brg(H.mark.x, H.mark.z) : 0, !!H.mark);
     const a = H.mode === 'cursor';
     this.turn(this.aim, 'aim', a ? brg(H.tgt.x, H.tgt.z) : 0, a);
+    const sh = TRAWL.shoals.find(s => s.k > 0.5 && !TRAWL.fished.has(s.id));
+    this.turn(this.fish, 'fish', sh ? brg(sh.x - ORIGIN.x, sh.z - ORIGIN.z) : 0, !!sh);
     const hd = ((Math.round(S.hdg / DEG) % 360) + 360) % 360,
       pt = this.POINTS[Math.round(hd / 22.5) % 16];
     this.text(
@@ -247,7 +262,9 @@ const HUD = {
         : H.mode === 'course'
           ? `COURSE ${String(((Math.round(H.crs.hdg / DEG) % 360) + 360) % 360).padStart(3, '0')}°`
           : H.mode === 'cursor'
-            ? 'TO THE CURSOR'
+            ? CAM.turns()
+              ? 'STEERED BY THE MOUSE'
+              : 'TO THE CURSOR'
             : 'THE SKIPPER HAS HER'
     );
     // the water: its zone and depth (to the metre in shallows, to ten in deep water)
