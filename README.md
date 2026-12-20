@@ -95,7 +95,7 @@ the top of the ⚙ drawer.
 
 - **The sea, the weather and the gulls** come from what is on the screen. The water runs along her side by her speed, and
   you hear her bow when it strikes a wave. Her engine hums as hard as it works, and falls silent when you ring it to stop;
-  the winch runs while the net goes out or comes in. Her bell answers when you give her a course. Thunder follows its lightning, the gulls cry from where they fly, and there is
+  the winch runs while the net goes out or comes in. Her bell answers when you give her a course, and lower when you hand her back; the telegraph rings as you move its lever. Thunder follows its lightning, the gulls cry from where they fly, and there is
   surf by the coasts.
 - **The shanties** go by what is happening: morning, day, evening, night, fog, a storm, a haul, a harbour. Between two of
   them there is only the sea. They stir the waves as any music does.

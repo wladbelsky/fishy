@@ -47,6 +47,7 @@ test('what is listed is there, what is there is listed and credited', () => {
   for (const k of ['morning', 'day', 'evening', 'night', 'fog', 'storm', 'haul', 'harbour', 'quay'])
     expect(n[k], k).toBeGreaterThan(0);
   expect(Math.min(n.day, n.night)).toBeGreaterThan(5);
+  expect(A.sheets.bell.slots.length).toBe(3);
   const B = A.sheets.bow;
   expect(B.slots.length).toBe(B.k.length * B.per);
   for (const s of Object.values(A.sheets))
@@ -242,13 +243,15 @@ test('the engine is heard by its revolutions, the winch only while it winds', as
   expect(share('tow')).toBeLessThan(0.02);
 });
 
-test('her bell answers an order of where to go, and nothing else', async ({ wp }) => {
+test('her bell answers an order and her being handed back, a gong the telegraph; nothing rings by itself', async ({
+  wp,
+}) => {
   await wp.boot({ we: false, query: '?sound=1&camera=iso' });
   const r = await wp.run(() => {
     const rung = f => {
       SOUND.bellT = -1e9;
       f();
-      return SOUND.bellT === SOUND.clock;
+      return SOUND.bellT === SOUND.clock ? SOUND.bellN : null;
     };
     __t.sim(3);
     const s = TRAWL.shoals[0] || { id: 'x', x: 900, z: 0, k: 1 };
@@ -266,18 +269,25 @@ test('her bell answers an order of where to go, and nothing else', async ({ wp }
         PORT.order();
       }),
       engine: rung(() => HELM.setEngine(0.5)),
-      release: rung(() => HELM.release()),
+      held: rung(() => HELM.setEngine(0.5)),
+      handed: rung(() => HELM.setEngine(null)),
+      back: rung(() => HUD.click(0, 0)),
+      // (she is the skipper's already)
+      again: rung(() => HUD.click(0, 0)),
       skipper: rung(() => __t.sim(20)),
     };
   });
   expect(r).toEqual({
-    course: true,
-    marker: true,
-    shoal: true,
-    harbour: true,
-    engine: false,
-    release: false,
-    skipper: false,
+    course: 0,
+    marker: 0,
+    shoal: 0,
+    harbour: 0,
+    engine: 2,
+    held: null,
+    handed: 2,
+    back: 1,
+    again: null,
+    skipper: null,
   });
   // the very first click of a page may be the order: it is heard as soon as the file is there
   await wp.run(() => {

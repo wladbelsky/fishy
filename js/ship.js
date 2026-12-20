@@ -128,10 +128,10 @@ const SHIP = {
   local(p, out) {
     return out.copy(p).applyMatrix4(this.model.group.matrixWorld);
   },
-  update(dt) {
+  /* the helm: rudder → turn, engine → way */
+  sail(dt) {
     const S = this,
       W = S.want;
-    // ---- the helm: rudder → turn, engine → way
     const err = angleWrap(W.hdg - S.hdg),
       cmd = clamp(err * 1.7 - S.r * 4.5, -1, 1);
     S.rud += clamp(cmd - S.rud, -S.RUD * dt, S.RUD * dt);
@@ -147,6 +147,11 @@ const SHIP = {
     S.fwd.set(Math.sin(S.hdg), 0, -Math.cos(S.hdg));
     S.x += S.fwd.x * S.v * dt;
     S.z += S.fwd.z * S.v * dt;
+    return sf;
+  },
+  update(dt) {
+    const S = this,
+      sf = S.sail(dt);
     // ---- afloat: three springs towards what the sea under her asks
     const b = S.afloat(),
       spring = (x, v, to, [w, z]) => v + (w * w * (to - x) - 2 * z * w * v) * dt;

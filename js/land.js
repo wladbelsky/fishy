@@ -111,6 +111,8 @@ const LAND = {
 
   /* ---- what is near ---- */
   scan(x, z) {
+    this.sx = x;
+    this.sz = z;
     const want = new Map();
     for (const f of WORLD.near(x, z, this.BUILD + 2000, 'sights')) want.set(f.id, f);
     for (const f of WORLD.near(x, z, this.BUILD, 'bergs')) want.set(f.id, f);

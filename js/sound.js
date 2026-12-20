@@ -15,7 +15,8 @@
    - her engine (`engine`): its revolutions and its load are those the red hand of the telegraph shows; stopped, it is
      silent; the trawl's winch (`winch`): while it turns, hauling or paying out, and not a moment longer;
    - the bow (`bow`): called by js/ship.js at the very moment she comes down on a sea and throws it up, as hard as that;
-   - her bell (`bell`): two strokes as an order of where to go is taken (js/helm.js, js/port.js);
+   - her bell (`bell`): two strokes as an order of where to go is taken (js/helm.js, js/port.js), two lower ones as she
+     is handed back to the skipper (js/hud.js); the engine telegraph's gong as its lever is put over (`HELM.setEngine`);
    - thunder (`thunder`): after its own lightning, later and duller the further off it was;
    - gulls (`cries`): a bird that is there cries from where it is.
 
@@ -67,9 +68,10 @@ const SOUND = {
   lookT: 0,
   cryT: 3,
   lastHit: -1,
-  BELL: 0.3, // how loud her bell is
+  BELL: [0.3, 0.36, 0.45], // how loud: an order, she is handed back, the telegraph
   RUNG: 1.5, // s a stroke waits for its file (the first order may be the click that lets the page sound), then is let go
   bellT: -1e9,
+  bellN: 0,
   BOW: 0.735, // how loud her bow is on a sea (the user: a third less than it was)
   /* thunder is heard this many m off a second after its flash: three times as fast as it is, or nobody would put the two
      together (a real strike here would be heard ten seconds later, when the next one flashes) */
@@ -369,11 +371,14 @@ const SOUND = {
     return true;
   },
   get sounding() {
-    return this.live && this.set.sea && this.theirs !== 'mic' && !document.hidden && this.ctx.state === 'running';
+    return (
+      this.live && this.set.sea && this.theirs !== 'mic' && !document.hidden && !AWAY.on && this.ctx.state === 'running'
+    );
   },
-  /* an order of where to go was taken: the bell on her wheelhouse answers it (`tick` rings it) */
-  bell() {
+  /* an order was given — 0 where to go, 1 she is the skipper's again, 2 the engine's: it is answered (`tick` rings it) */
+  bell(n) {
     this.bellT = this.clock;
+    this.bellN = n;
   },
   /* she came down on a sea, so hard (0 … 1) */
   bow(k) {
@@ -624,7 +629,7 @@ const SOUND = {
     }
     if (works && this.sheet('bell') && this.clock - this.bellT < this.RUNG) {
       this.bellT = -1e9;
-      this.one('bell', 0, { gain: this.BELL, bus: this.hers });
+      this.one('bell', this.bellN, { gain: this.BELL[this.bellN], bus: this.hers });
     }
     const L = this.levels();
     for (const k in this.BED) this.bed(k, (this.WORKS.includes(k) ? works : on) ? L[k] : 0, dt);

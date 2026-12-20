@@ -281,10 +281,12 @@ function skyBodies(hour) {
   return { sun, moon, night, day: sun.up > 0 };
 }
 /* the hour the scene shows, from CFG and the wall clock; `t` is the sim's seconds (the cycle stops with a pause) */
+/* s the scene is behind the clock: while what a pause held up is worked off (AWAY, js/main.js) */
+let BEHIND = 0;
 function sceneHour(t) {
   if (CFG.timeMode === 'fixed') return clamp(CFG.fixedHour, 0, 24) % 24;
   if (CFG.timeMode === 'cycle') return wrap01(t / (Math.max(1, CFG.cycleMinutes) * 60)) * 24;
-  const d = new Date();
+  const d = new Date(Date.now() - BEHIND * 1000);
   return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
 }
 

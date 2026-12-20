@@ -457,8 +457,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   berth and with the telegraph at stop. **The trawl's winch** (the user): `winch()` by `TRAWL.phase`, only while something
   is wound; heavier hauling than paying out. Both have a switch and a volume of their own in the drawer (`WORKS`, the gain
   `hers`; the user), apart from the sea's. **Her bell** (the user, 2026-12-20): two strokes as an order of where to go is
-  taken — a course, the marker, a shoal, a harbour (`bell()`, from js/helm.js and js/port.js; rung by `tick`, so that the
-  click that lets the page sound is answered too); not the telegraph, nor handing her back. The bow's hits are 30 % down on what they were (`BOW`; the user).
+  taken — a course, the marker, a shoal, a harbour (`bell(0)`, from js/helm.js and js/port.js; rung by `tick`, so that the
+  click that lets the page sound is answered too); two lower ones as she is handed back by the compass' middle (`bell(1)`,
+  js/hud.js), the telegraph's gong as its lever is put over (`bell(2)`, `setEngine`). The bow's hits are 30 % down on what they were (`BOW`; the user).
   A new thing that sounds is a call from where it happens, or a row in `levels`.
 - **The music** (`situation`): storm, harbour / quay (by night), haul come at once, over the track that is playing; fog and
   the hours wait for it to end. A haul's music at most every `HAULS` s: there are two of them and she hauls all day.
@@ -553,7 +554,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/watch.js` | `WATCH`: is there a picture — a black frame, a lost device, what is tried then, the report on the screen |
 | `js/sound.js` | `SOUND`: what a browser hears — the beds (`levels`, `bed`), single sounds (`one`, `bow`, `thunder`, `cries`), the music (`situation`, `pick`, `start`), `AUDIODATA` |
 | `assets/audio/` | `tracks.js`: what there is to hear and whose it is; the sounds and the music as scripts |
-| `js/main.js` | URL parameters (`URLP`, `START`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `jumpTo` (she is put elsewhere in the world), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
+| `js/main.js` | URL parameters (`URLP`, `START`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `jumpTo` (she is put elsewhere in the world), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `AWAY` (time out of sight), `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
 | `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, and the preview audio sources; returns early inside WE |
@@ -569,7 +570,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=128`.
+  WE's CEF caches aggressively. Current: `v=129`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -652,8 +653,14 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   sails one round over and over.
 - Spawn rates use time accumulators, never per-frame counts (they must not scale with FPS).
 - Shared scratch vectors must not be passed into a function that also writes them.
-- The main loop keeps cadence with the frame limit; simulation runs in sub-steps of at most 50 ms, a stall (WE pause,
-  monitor sleep) is capped at 0.25 s.
+- The main loop keeps cadence with the frame limit; simulation runs in sub-steps of at most 50 ms, a stall in sight (a
+  hitch, the machine asleep) is capped at 0.25 s.
+- **She sails on while nobody looks** (`AWAY`, js/main.js; the user, 2026-12-20): the time a page is hidden, paused by
+  Wallpaper Engine or asked for no frame is worked off, a little every second or, if the page was frozen, as it is seen
+  again (an hour is half a second of work; `MOST` 4 h a pause). With the wallpaper closed nothing is counted: no time away.
+  `AWAY.sail` steps only what decides where she is and what she has caught, 0.2 s at a time; **something new that has a
+  say in that gets its line there** (without the crew, who clear the deck, she fished once and never again). `step(dt, true)`
+  is the sea with no land and no dials, for the last `TAIL` s.
 - A window of no size keeps the last good size (`resize`): a zero-size one once made every layout NaN.
 - No `DynamicDrawUsage`: three sends such a buffer again in every pass (Pit Wall: megabytes a frame); `needsUpdate` is
   all it takes.
@@ -719,6 +726,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   - `tests/sound.spec.js`: the files listed, there and credited; nothing of it in Wallpaper Engine; nothing asked for before a
     click, then the sea and a shanty the analyzer hears, a storm's after it; the bow heard at the moment it strikes,
     thunder after its flash; the engine by its revolutions, the winch only while it winds, the bell at an order; the situations; the order of the tracks; the settings kept, a copy without the files.
+  - `tests/away.spec.js`: an hour out of sight (hauls, never aground, afloat and the land built when seen), what is counted
+    and what is not.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
     and on its side.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world

@@ -245,6 +245,7 @@ function init() {
   YARD.init();
   HELLO.init();
   SOUND.init();
+  AWAY.init();
   CAM.follow(0, true);
   LAND.refresh();
   initPipeline();
@@ -516,10 +517,114 @@ function updateLights() {
 
 /* ---- main loop ---- */
 let splash = document.getElementById('splash');
+/* ===== While nobody looks (the user, 2026-12-20: she sails on a pause too) =====
+   A page that is hidden, or that Wallpaper Engine has paused, draws nothing, but the sea goes on as long as the page is
+   there: the time is counted (`from`, `owed`) and worked off — a little every second if the page is let run, and what is
+   left as it is seen again (a page that is frozen, as Wallpaper Engine may). A browser does not always say that a page
+   is out of sight: one that is asked for no frame (`seen`) is. **With the wallpaper closed nothing is counted**, nor
+   when the machine slept with the page in sight (its timer stood too: `SLEPT`).
+   `sail`: only what has a say in where she is and what she has caught, in longer steps; `TAIL`: the last of it goes
+   through the whole of the sea but the land (`step(dt, true)`), so that her wake, the crew and the gulls are there. */
+const AWAY = {
+  STEP: 0.2, // s
+  TAIL: 20, // s
+  MOST: 4 * 3600, // s of one pause: more is let go (an hour is half a second of work, and she stands still for it)
+  FAR: 250, // m: come further than this, and the land about her is built before she is seen
+  SLEPT: 90, // s between two of the timer's beats (a hidden page's are up to 60 apart)
+  LATE: 1.5, // s without a frame, and the page is out of sight
+  from: null, // when it was last counted, s; null: the page is in sight
+  seen: null, // the last frame, s
+  at: 0, // the timer's last beat, s
+  owed: 0,
+  on: false, // being worked off: nothing of it is heard
+  init() {
+    // (a test's time goes by its own steps)
+    if (SIMCLOCK) return;
+    document.addEventListener('visibilitychange', () => this.look());
+    setInterval(() => this.tick(), 1000);
+  },
+  get hid() {
+    return paused || document.hidden;
+  },
+  look() {
+    const t = performance.now() / 1000,
+      slept = t - this.at > this.SLEPT;
+    if (this.from !== null || this.seen === null) return;
+    if (this.hid) this.from = t;
+    else if (slept) this.seen = t;
+    else if (t - this.seen > this.LATE) this.from = this.seen;
+  },
+  count() {
+    const t = performance.now() / 1000;
+    this.owed = Math.min(this.MOST, this.owed + t - this.from);
+    this.from = t;
+  },
+  tick() {
+    this.look();
+    this.at = performance.now() / 1000;
+    if (this.from === null) return;
+    this.count();
+    this.sail();
+  },
+  /* in sight again */
+  back() {
+    this.count();
+    this.from = null;
+    this.pay();
+  },
+  sail() {
+    if (this.owed <= this.TAIL) return;
+    const dt = this.STEP;
+    this.on = true;
+    MOOD.turn();
+    for (; this.owed > this.TAIL; this.owed -= dt) {
+      T += dt;
+      BEHIND = this.owed;
+      const hour = sceneHour(T);
+      SKYB = skyBodies(hour);
+      WEATHER.update(dt, hour);
+      WATER.swell(dt);
+      FX.glow.begin();
+      HELM.update(dt);
+      SHIP.sail(dt);
+      SHIP.pose();
+      PORT.update(dt);
+      TRAWL.update(dt);
+      // (they clear the deck: without them the next haul would wait for ever)
+      CREW.update(dt);
+      if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
+      TRAFFIC.update(dt);
+      WAKE.update(dt, SHIP);
+      LOG.tick(dt);
+    }
+    BEHIND = 0;
+    this.on = false;
+    this.far = true;
+  },
+  pay() {
+    this.sail();
+    if (this.far) {
+      this.far = false;
+      SHIP.settle();
+      CAM.follow(0, true);
+    }
+    this.on = true;
+    for (; this.owed > 0.05; this.owed -= 0.05) step(0.05, true);
+    this.on = false;
+    this.owed = 0;
+    if (Math.hypot(LAND.wx() - LAND.sx, LAND.wz() - LAND.sz) > this.FAR) LAND.refresh();
+  },
+};
 function frame(ms) {
   if (paused) return;
+  if (AWAY.from !== null) {
+    AWAY.back();
+    lastMs = ms - 50;
+    AUTOQ.reset();
+  }
+  AWAY.seen = performance.now() / 1000;
   if (lastMs && ms - lastMs > 3000) {
-    // the page stood (hidden, asleep): no catching up, and nothing measured across the gap
+    // the page stood in sight (the machine asleep): no catching up, and nothing measured across the gap
     lastMs = ms - 250;
     AUTOQ.reset();
   }
@@ -542,7 +647,8 @@ function frame(ms) {
 }
 const _spray = new THREE.Color(),
   GLOW_COL = new THREE.Color(0.06, 0.75, 1.1);
-function step(dt) {
+/* `away`: nobody sees it (AWAY) */
+function step(dt, away) {
   T += dt;
   if (splash && shadersReady && T > 0.6) {
     const s = splash;
@@ -573,13 +679,16 @@ function step(dt) {
   CAM.update(dt);
   SKY.update(dt, PAL, SKYB, Date.now());
   WATER.update(dt, PAL);
-  LAND.update(dt);
+  if (!away) LAND.update(dt);
   TRAFFIC.update(dt);
   LIFE.update(dt);
   WEATHER.falling(dt);
   WAKE.update(dt, SHIP);
   FX.spray.update(dt, _spray.copy(WATER.U.foam.value).lerp(GLOW_COL, 0.7 * WEATHER.glow));
   FX.glow.end();
+  LOG.tick(dt);
+  // (what is told on a slip waits until there is somebody to read it)
+  if (away) return;
   LUME.night(SKYB.night);
   HUD.update();
   BRIDGE.update(dt);
@@ -587,7 +696,6 @@ function step(dt) {
   ATLAS.update();
   YARD.update(dt);
   HELLO.update(dt);
-  LOG.tick(dt);
   updateLights();
 }
 

@@ -81,7 +81,7 @@ const HELM = {
     this.crs = this.fish = null;
     TRAWL.ordered();
     PORT.ordered();
-    SOUND.bell();
+    SOUND.bell(0);
   },
   /* the compass' order: hold this bearing (radians, 0 north), full ahead */
   setCourse(hdg) {
@@ -90,11 +90,14 @@ const HELM = {
     this.mark = this.fish = null;
     TRAWL.ordered();
     PORT.ordered();
-    SOUND.bell();
+    SOUND.bell(0);
   },
   /* the telegraph's order: so much engine (null: given back) */
   setEngine(k) {
+    const was = this.eng && this.eng.k;
     this.eng = k === null || !CFG.steer ? null : { k, until: T + this.COURSE_HOLD };
+    // (the lever held where it is rings nothing)
+    if ((this.eng && this.eng.k) !== was) SOUND.bell(2);
   },
   /* the compass' fish: make for this shoal and fish it (one she is fishing already: let her) */
   goFish(s) {
@@ -106,7 +109,7 @@ const HELM = {
     this.crs = this.mark = this.leg = null;
     R.ordered();
     PORT.ordered();
-    SOUND.bell();
+    SOUND.bell(0);
   },
   /* the shoal she is sent to, as it stands now: none once it has gone, or has been fished */
   quarry() {

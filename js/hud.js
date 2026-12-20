@@ -316,8 +316,10 @@ const HUD = {
     // (the drawing's 104 units to a side against the card's 89)
     const r = Math.hypot(x, y) * (208 / 89);
     if (r > 1.14) return;
-    if (r < this.HUB) HELM.release();
-    else {
+    if (r < this.HUB) {
+      if (HELM.told) SOUND.bell(1);
+      HELM.release();
+    } else {
       // (the fish and the anchor: the nearer of the two to the click)
       const f = this.shoal ? this.off(this.shoal, x, y) : Infinity,
         a = PORT.near ? this.off(PORT.near, x, y) : Infinity;

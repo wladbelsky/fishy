@@ -73,8 +73,8 @@ const AUDIO_FILES = {
         [41.9, 4.4],
       ],
     },
-    // her bell: two strokes
-    bell: { f: 'bell.mp3', by: 'ours', slots: [[0.2, 3.6]] },
+    // her bell: an order taken, she is handed back (the same bell, cast lower); the telegraph's gong
+    bell: { f: 'bell.mp3', by: 'ours', slots: [[0.2, 3.6], [4.1, 3.9], [8.3, 2.0]] },
     thunder: {
       f: 'thunder.mp3',
       by: 'US National Park Service; ezwa; public domain',
