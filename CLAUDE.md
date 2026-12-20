@@ -84,9 +84,8 @@ Update the status here when a stage is finished.
    voyage in fast time (memory level at 38 MB; what it found is under "Performance & memory invariants" and "The skipper's
    voyages"), the welcome, the cover, README, `project.json`, the search page `?diag=1` taken out. **Left**: the basic PC
    (UHD 770) measured, a look in Wallpaper Engine itself, the Workshop.
-11. **Sound, in a browser only** — on the branch `sound`, to be listened to by the user; not in `main` (2026-12-20). See
-   "Sound".
-
+11. **Sound, in a browser only** — done (2026-12-20): every sound and track picked by the user by ear. With it: she sails on
+   while nobody looks. See "Sound" and "Performance & memory invariants".
 12. **Things met at sea** (the user, 2026-12-20: before the release, right after the music) — by chance, and **no log of
    them**: a whale, dolphins, a ghost ship, an oil rig, more kinds of ordinary ships than the three that pass now.
 13. **Installing as an app, and the save moved by a code** (the user, 2026-12-20: before the release; a code only, no QR).
