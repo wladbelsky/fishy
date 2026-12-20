@@ -1,8 +1,8 @@
 'use strict';
 /* What there is to hear in a browser (js/sound.js), and whose it is (README.md credits it: keep the two in step).
    Raise AUDIO_V when a file changes under its name. The files: tools/pack_audio.py.
-   A track's `on`: the situations it is played in (SOUND.situation). All of the music was made for this wallpaper with
-   ACE-Step 1.5; no one's recording was given to the model. */
+   A track's `on`: the situations it is played in (SOUND.situation); `loud`: how many times as loud as it was made.
+   All of the music was made for this wallpaper with ACE-Step 1.5; no one's recording was given to the model. */
 const AUDIO_V = 1;
 const AUDIO_FILES = {
   music: [
@@ -33,7 +33,7 @@ const AUDIO_FILES = {
     { f: 'fog_bell.mp3', title: 'Feeling the way', on: ['fog'] },
     { f: 'hauling_the_net.mp3', title: 'Hauling the net', on: ['haul'] },
     { f: 'at_the_winch.mp3', title: 'At the winch', on: ['haul'] },
-    { f: 'storm_shanty.mp3', title: 'Storm shanty', on: ['storm'] },
+    { f: 'storm_shanty.mp3', title: 'Storm shanty', on: ['storm'], loud: 1.25 },
     { f: 'gale.mp3', title: 'Gale', on: ['storm'] },
     { f: 'coming_home.mp3', title: 'Coming home', on: ['harbour'] },
     { f: 'harbour_lights.mp3', title: 'Harbour lights', on: ['quay'] },

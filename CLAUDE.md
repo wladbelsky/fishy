@@ -461,11 +461,12 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   the user by ear; all instrumental, the fog's hummed. A new one is a row with `on`.
 - **It feeds the analyzer** (`feed`), so the world answers what is heard; the synthetic beat is put off meanwhile (`demo`).
 - **Levels** are measured, against the mixes the user approved: at the default volumes the calm sea and a track are about
-  as loud as each other; **a storm drowns the music** (the user), by some 8 dB as the ear has it: `GALE`. `BED` are gains, the files are all as loud.
+  as loud as each other; **a storm stays under its
+  music**, by some 2–3 dB as the ear has it (the user; louder than the music, the music was not heard at all). `BED` are gains, the files are all as loud.
   What is to be heard over the sea needs a tone or a beat between 300 and 2000 Hz: the sea is noise and covers noise, and a
   small speaker gives no lows (the first engine and winch were not heard; the user).
 - **How it was made** (the machine-local folder `D:\ace_step`): the sounds by `src/fishy_snd/build.py` (the engine and
-  the winch: `engine.py`, the storm: `storm2.py`) out of open recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
+  the winch: `engine.py`) out of open recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
   (Freesound, BigSoundBank, OpenGameArt) are not downloaded from by a script.
 
 ## A telephone (the user, 2026-12-19)
@@ -561,7 +562,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=124`.
+  WE's CEF caches aggressively. Current: `v=125`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
