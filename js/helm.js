@@ -27,7 +27,7 @@
    (js/trawl.js) holds her back whoever steers, and an order has it hauled.
    `HELM.mode`: 'mark' | 'course' | 'fish' | 'port' | 'skipper'. It writes `SHIP.want` (heading, how much engine) each step. */
 const HELM = {
-  COURSE_HOLD: 600, // s: a course from the compass is held this long, then the skipper has her again
+  COURSE_HOLD: 1800, // s: a course from the compass is held this long (a belt of one water is some 13–21 min across)
   REACH: 16, // m: a marker this close is reached
   MARK: 1.5, // the marker is drawn this much larger than life: it has to be found from 80 m off
   SAFE: 7, // m of water she keeps under her: her draught is 3
@@ -81,6 +81,7 @@ const HELM = {
     this.crs = this.fish = null;
     TRAWL.ordered();
     PORT.ordered();
+    SOUND.bell();
   },
   /* the compass' order: hold this bearing (radians, 0 north), full ahead */
   setCourse(hdg) {
@@ -89,6 +90,7 @@ const HELM = {
     this.mark = this.fish = null;
     TRAWL.ordered();
     PORT.ordered();
+    SOUND.bell();
   },
   /* the telegraph's order: so much engine (null: given back) */
   setEngine(k) {
@@ -104,6 +106,7 @@ const HELM = {
     this.crs = this.mark = this.leg = null;
     R.ordered();
     PORT.ordered();
+    SOUND.bell();
   },
   /* the shoal she is sent to, as it stands now: none once it has gone, or has been fished */
   quarry() {

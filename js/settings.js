@@ -73,7 +73,7 @@
       [
         ['music', 'Shanties', 'musicVol'],
         ['sea', 'Sea, weather and gulls', 'seaVol'],
-        ['works', 'Engine and winch', 'worksVol'],
+        ['works', 'Engine, winch and bell', 'worksVol'],
       ]
         .map(
           ([on, name, vol]) =>

@@ -242,6 +242,51 @@ test('the engine is heard by its revolutions, the winch only while it winds', as
   expect(share('tow')).toBeLessThan(0.02);
 });
 
+test('her bell answers an order of where to go, and nothing else', async ({ wp }) => {
+  await wp.boot({ we: false, query: '?sound=1&camera=iso' });
+  const r = await wp.run(() => {
+    const rung = f => {
+      SOUND.bellT = -1e9;
+      f();
+      return SOUND.bellT === SOUND.clock;
+    };
+    __t.sim(3);
+    const s = TRAWL.shoals[0] || { id: 'x', x: 900, z: 0, k: 1 };
+    return {
+      course: rung(() => HELM.setCourse(1)),
+      marker: rung(() => HELM.click(innerWidth / 2 + 60, innerHeight / 2 - 60)),
+      shoal: rung(() => HELM.goFish(s)),
+      harbour: rung(() => {
+        PORT.near =
+          PORT.near ||
+          PORT.nearest() ||
+          WORLD.near(0, 0, 60000, 'sights')
+            .map(f => WORLD.port(f))
+            .find(p => p);
+        PORT.order();
+      }),
+      engine: rung(() => HELM.setEngine(0.5)),
+      release: rung(() => HELM.release()),
+      skipper: rung(() => __t.sim(20)),
+    };
+  });
+  expect(r).toEqual({
+    course: true,
+    marker: true,
+    shoal: true,
+    harbour: true,
+    engine: false,
+    release: false,
+    skipper: false,
+  });
+  // the very first click of a page may be the order: it is heard as soon as the file is there
+  await wp.run(() => {
+    document.querySelector('canvas').addEventListener('click', () => HELM.setCourse(2), { once: true });
+  });
+  await wp.page.mouse.click(500, 150);
+  await wp.page.waitForFunction(() => SOUND.heard && SOUND.heard.k === 'bell', null, { polling: 50 });
+});
+
 test('the music goes by the situation', async ({ wp }) => {
   await wp.boot();
   const r = await wp.run(() => {

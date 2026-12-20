@@ -15,6 +15,7 @@
    - her engine (`engine`): its revolutions and its load are those the red hand of the telegraph shows; stopped, it is
      silent; the trawl's winch (`winch`): while it turns, hauling or paying out, and not a moment longer;
    - the bow (`bow`): called by js/ship.js at the very moment she comes down on a sea and throws it up, as hard as that;
+   - her bell (`bell`): two strokes as an order of where to go is taken (js/helm.js, js/port.js);
    - thunder (`thunder`): after its own lightning, later and duller the further off it was;
    - gulls (`cries`): a bird that is there cries from where it is.
 
@@ -66,6 +67,9 @@ const SOUND = {
   lookT: 0,
   cryT: 3,
   lastHit: -1,
+  BELL: 0.3, // how loud her bell is
+  RUNG: 1.5, // s a stroke waits for its file (the first order may be the click that lets the page sound), then is let go
+  bellT: -1e9,
   BOW: 0.735, // how loud her bow is on a sea (the user: a third less than it was)
   /* thunder is heard this many m off a second after its flash: three times as fast as it is, or nobody would put the two
      together (a real strike here would be heard ten seconds later, when the next one flashes) */
@@ -331,8 +335,8 @@ const SOUND = {
     }
     return s.buf ? d : null;
   },
-  /* one of a sheet's: { gain, rate, pan (−1 … 1), low (Hz: what is above it is lost on the way), late (s) } */
-  one(k, i, { gain = 1, rate = 1, pan = 0, low = 0, late = 0 } = {}) {
+  /* one of a sheet's: { gain, rate, pan (−1 … 1), low (Hz: what is above it is lost on the way), late (s), bus } */
+  one(k, i, { gain = 1, rate = 1, pan = 0, low = 0, late = 0, bus = this.bus } = {}) {
     const d = this.sheet(k);
     if (!d || !(gain > 0)) return false;
     const c = this.ctx,
@@ -356,7 +360,7 @@ const SOUND = {
       p.pan.value = clamp(pan, -1, 1);
       row.push(p);
     }
-    row.push(this.bus);
+    row.push(bus);
     for (let n = 0; n < row.length - 1; n++) row[n].connect(row[n + 1]);
     // (the sheet's sounds have a quarter of a second of nothing between them)
     src.start(at, from - 0.02, len + 0.1);
@@ -366,6 +370,10 @@ const SOUND = {
   },
   get sounding() {
     return this.live && this.set.sea && this.theirs !== 'mic' && !document.hidden && this.ctx.state === 'running';
+  },
+  /* an order of where to go was taken: the bell on her wheelhouse answers it (`tick` rings it) */
+  bell() {
+    this.bellT = this.clock;
   },
   /* she came down on a sea, so hard (0 … 1) */
   bow(k) {
@@ -613,6 +621,10 @@ const SOUND = {
       this.sheet('bow');
       if (WEATHER.now.storm > 0.02) this.sheet('thunder');
       this.cries(dt);
+    }
+    if (works && this.sheet('bell') && this.clock - this.bellT < this.RUNG) {
+      this.bellT = -1e9;
+      this.one('bell', 0, { gain: this.BELL, bus: this.hers });
     }
     const L = this.levels();
     for (const k in this.BED) this.bed(k, (this.WORKS.includes(k) ? works : on) ? L[k] : 0, dt);

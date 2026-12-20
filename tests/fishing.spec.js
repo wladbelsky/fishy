@@ -516,7 +516,11 @@ test('the engine’s order: never faster than the gear, a marker or the pilot le
     step(0.05);
     o.course = SHIP.want.thr;
     HELM.setEngine(0.25);
-    __t.sim(HELM.COURSE_HOLD + 1);
+    // (half an hour of the whole sea would be a long test: its end alone)
+    HELM.eng.until -= HELM.COURSE_HOLD - 3;
+    __t.sim(1);
+    o.before = HELM.eng && HELM.eng.k;
+    __t.sim(3);
     o.after = HELM.eng;
     HELM.setEngine(0);
     __t.props({ mousesteer: false });
@@ -528,6 +532,7 @@ test('the engine’s order: never faster than the gear, a marker or the pilot le
   expect(r.tow[0]).toBe(r.tow[1]);
   expect(r.mark).toBeLessThan(0.5);
   expect(r.kept).toBe(1);
+  expect(r.before).toBe(0.25);
   expect(r.course).toBe(0.75);
   expect(r.after).toBe(null);
   expect(r.off).toBe(null);

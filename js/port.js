@@ -86,6 +86,7 @@ const PORT = {
   order() {
     if (!CFG.steer || !this.near || this.holds()) return;
     this.begin(this.near, true);
+    SOUND.bell();
   },
   go(phase) {
     this.phase = phase;

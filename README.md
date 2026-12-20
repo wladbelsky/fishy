@@ -65,7 +65,7 @@ The frame rate is Wallpaper Engine's own limit (Settings → Performance).
 - **A click on the little fish on the compass** sends her to the nearest shoal, to fish it.
 - **A click on the little anchor on the compass** sends her to the nearest harbour.
 - **The engine telegraph** beside the compass is the throttle: click an order from STOP to FULL, or drag its lever. She
-  keeps to it for ten minutes whoever steers; a click on its hub gives the engine back to the skipper.
+  keeps to it for half an hour whoever steers; a click on its hub gives the engine back to the skipper.
 - With nothing ordered the skipper sails her: from shoal to shoal, past the islands.
 - Whoever steers, she keeps off the rocks, the shallows and the ice. A marker dropped on land is put in the water
   nearest it. Under the compass: the water she is in (from the Arctic to the Tropics) and its depth, and the island in
@@ -90,12 +90,12 @@ she puts to sea again. An order given meanwhile is carried out once she is out.
 ## Sound
 
 In a browser only: in Wallpaper Engine the music is your own. It begins with your first click on the page, since browsers
-allow none before it. The shanties, the sea and her machinery (the engine and the winch) each have a switch and a volume at
+allow none before it. The shanties, the sea and her machinery (the engine, the winch and the bell) each have a switch and a volume at
 the top of the ⚙ drawer.
 
 - **The sea, the weather and the gulls** come from what is on the screen. The water runs along her side by her speed, and
   you hear her bow when it strikes a wave. Her engine hums as hard as it works, and falls silent when you ring it to stop;
-  the winch runs while the net goes out or comes in. Thunder follows its lightning, the gulls cry from where they fly, and there is
+  the winch runs while the net goes out or comes in. Her bell answers when you give her a course. Thunder follows its lightning, the gulls cry from where they fly, and there is
   surf by the coasts.
 - **The shanties** go by what is happening: morning, day, evening, night, fog, a storm, a haul, a harbour. Between two of
   them there is only the sea. They stir the waves as any music does.

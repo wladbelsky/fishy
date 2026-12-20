@@ -203,7 +203,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **Who has the helm** (`HELM.mode`, in this order): `mark` — a click on the sea **in the isometric view** drops the
   marker buoy, gone with that view (`pick`: a ray through the camera's own matrices, from the near plane — its depth
   is −1 on WebGL and 0 on WebGPU); she goes to it whatever the mouse does, until it is reached or another order is
-  given. `course` — a click on the compass: that bearing, full ahead, for `COURSE_HOLD` s (`setCourse`; `release`:
+  given. `course` — a click on the compass: that bearing, full ahead, for `COURSE_HOLD` s (half an hour, the user, 2026-12-20: a belt of one water is 13–21 min
+  across; `setCourse`; `release`:
   nothing is ordered any more). `fish` — a click on the compass' fish (`goFish`, `quarry`): she makes for that shoal,
   after it if it drifts, and shoots over it, rested or not. `skipper` — nothing ordered, or `CFG.steer` off (property
   `mousesteer`: then no order is taken at all): legs of a few hundred metres of clear water, to a shoal he knows of
@@ -455,7 +456,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   **Her engine** (the user): `engine()` by `SHIP.thr`, how loud and how fast it is played (`REVS`, `pace`); silent at her
   berth and with the telegraph at stop. **The trawl's winch** (the user): `winch()` by `TRAWL.phase`, only while something
   is wound; heavier hauling than paying out. Both have a switch and a volume of their own in the drawer (`WORKS`, the gain
-  `hers`; the user), apart from the sea's. The bow's hits are 30 % down on what they were (`BOW`; the user).
+  `hers`; the user), apart from the sea's. **Her bell** (the user, 2026-12-20): two strokes as an order of where to go is
+  taken — a course, the marker, a shoal, a harbour (`bell()`, from js/helm.js and js/port.js; rung by `tick`, so that the
+  click that lets the page sound is answered too); not the telegraph, nor handing her back. The bow's hits are 30 % down on what they were (`BOW`; the user).
   A new thing that sounds is a call from where it happens, or a row in `levels`.
 - **The music** (`situation`): storm, harbour / quay (by night), haul come at once, over the track that is playing; fog and
   the hours wait for it to end. A haul's music at most every `HAULS` s: there are two of them and she hauls all day.
@@ -470,7 +473,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   What is to be heard over the sea needs a tone or a beat between 300 and 2000 Hz: the sea is noise and covers noise, and a
   small speaker gives no lows (the first engine and winch were not heard; the user).
 - **How it was made** (the machine-local folder `D:\ace_step`): the sounds by `src/fishy_snd/build.py` (the engine and
-  the winch: `engine.py`) out of open recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
+  the winch: `engine.py`; the bell, nobody's recording: `bell.py`) out of open recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
   (Freesound, BigSoundBank, OpenGameArt) are not downloaded from by a script.
 
 ## A telephone (the user, 2026-12-19)
@@ -566,7 +569,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=127`.
+  WE's CEF caches aggressively. Current: `v=128`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -715,7 +718,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
     shader), the view to her side and back, the panel in three windows.
   - `tests/sound.spec.js`: the files listed, there and credited; nothing of it in Wallpaper Engine; nothing asked for before a
     click, then the sea and a shanty the analyzer hears, a storm's after it; the bow heard at the moment it strikes,
-    thunder after its flash; the engine by its revolutions, the winch only while it winds; the situations; the order of the tracks; the settings kept, a copy without the files.
+    thunder after its flash; the engine by its revolutions, the winch only while it winds, the bell at an order; the situations; the order of the tracks; the settings kept, a copy without the files.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
     and on its side.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world

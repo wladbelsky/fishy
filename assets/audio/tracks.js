@@ -73,6 +73,8 @@ const AUDIO_FILES = {
         [41.9, 4.4],
       ],
     },
+    // her bell: two strokes
+    bell: { f: 'bell.mp3', by: 'ours', slots: [[0.2, 3.6]] },
     thunder: {
       f: 'thunder.mp3',
       by: 'US National Park Service; ezwa; public domain',

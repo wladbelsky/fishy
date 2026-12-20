@@ -677,8 +677,13 @@ test('the compass: the view from above — a click on the card is a course, on t
   // a course is not held for ever, and the property hides the compass
   const d = await wp.run(() => {
     HELM.setCourse(1);
-    __t.sim(HELM.COURSE_HOLD + 1);
-    const o = [HELM.mode];
+    // (half an hour of the whole sea would be a long test: its end alone)
+    const o = [HELM.COURSE_HOLD];
+    HELM.crs.until -= HELM.COURSE_HOLD - 3;
+    __t.sim(1);
+    o.push(HELM.mode);
+    __t.sim(3);
+    o.push(HELM.mode);
     __t.props({ compass: false });
     step(0.05);
     o.push(getComputedStyle(document.getElementById('compass')).display);
@@ -688,5 +693,5 @@ test('the compass: the view from above — a click on the card is a course, on t
     o.push(HELM.mode);
     return o;
   });
-  expect(d).toEqual(['skipper', 'none', 'skipper']);
+  expect(d).toEqual([1800, 'course', 'skipper', 'none', 'skipper']);
 });
