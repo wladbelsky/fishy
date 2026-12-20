@@ -639,6 +639,41 @@ test('the compass: the view from above — a click on the card is a course, on t
     expect(c.slice(0, 4)).toEqual(['skipper', false, false, '']);
     expect(c[4]).toMatch(/^\d{3}° [NESW]{1,3}  ·  \d+\.\d kn$/);
   }
+  // the ship in the middle is of another colour while the user has ordered something, whatever it is, by day and by night
+  const col = await wp.run(() => {
+    const at = () => (step(0.05), HUD.hull.getAttribute('fill') + ' ' + HUD.ring.getAttribute('visibility')),
+      out = {};
+    HELM.release();
+    const own = at();
+    HELM.setCourse(1);
+    const told = at();
+    HELM.release();
+    out.back = at() === own;
+    out.differs = told !== own && told.endsWith('visible') && own.endsWith('hidden');
+    PORT.near = PORT.near || PORT.nearest();
+    if (PORT.near) {
+      PORT.order();
+      out.port = at() === told;
+      HELM.release();
+      out.port = out.port && at() === own;
+    }
+    // (the engine is the telegraph's own affair)
+    HELM.setEngine(0.5);
+    out.engine = at() === own;
+    HELM.setEngine(null);
+    LUME.night(1);
+    out.night = HUD.hull.getAttribute('fill');
+    HELM.setCourse(1);
+    HUD.update();
+    out.nightTold = HUD.hull.getAttribute('fill');
+    out.same = out.nightTold === told.split(' ')[0] || told.startsWith(out.nightTold);
+    HELM.release();
+    LUME.night(0);
+    return out;
+  });
+  expect(col).toMatchObject({ back: true, differs: true, engine: true, same: true });
+  if ('port' in col) expect(col.port).toBe(true);
+  expect(col.night).not.toBe(col.nightTold);
   // a course is not held for ever, and the property hides the compass
   const d = await wp.run(() => {
     HELM.setCourse(1);

@@ -61,7 +61,7 @@ The frame rate is Wallpaper Engine's own limit (Settings → Performance).
 - **The isometric view: a click on the sea** drops a marker buoy: she sails to it and takes it up.
 - **A click on the compass, in either view,** sets a course. The compass is the view seen from above — its top is where the camera
   looks — so a click to the right of its middle sends her to the right of the picture. A click on the little ship in
-  its middle hands her back to the skipper.
+  its middle hands her back to the skipper: it is amber while she is under your order, ivory when she is his.
 - **A click on the little fish on the compass** sends her to the nearest shoal, to fish it.
 - **A click on the little anchor on the compass** sends her to the nearest harbour.
 - **The engine telegraph** beside the compass is the throttle: click an order from STOP to FULL, or drag its lever. She

@@ -110,6 +110,10 @@ const HELM = {
     const s = this.fish && TRAWL.shoals.find(q => q.id === this.fish);
     return s && s.k > 0.2 && !TRAWL.fished.has(s.id) ? s : null;
   },
+  /* the user has ordered where she goes: a course, the marker, a shoal, a harbour (the engine is the telegraph's own) */
+  get told() {
+    return !!(this.crs || this.mark || this.fish || (PORT.phase && PORT.asked));
+  },
   /* nothing is ordered any more: she is the skipper's */
   release() {
     this.crs = this.mark = this.leg = this.fish = null;

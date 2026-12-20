@@ -5,7 +5,9 @@
    sea would: the card turns under a fixed lubber's mark as the view swings, the little ship in its middle lies as she
    heads.
    - a click on the card: hold that bearing, full ahead (`HELM.setCourse`) — a brass bug rides the rim at it;
-   - a click on the ship in the middle: nothing is ordered any more (`HELM.release`);
+   - a click on the ship in the middle: nothing is ordered any more (`HELM.release`). **While the user has ordered
+     something she is amber, with a ring round her** (`HELM.told`; the user, 2026-12-20): that is what to click to give
+     her back to the skipper, and then she is ivory again;
    - a flag on the rim is the bearing of the marker buoy; **a small fish that of the nearest shoal** worth fishing — a
      click on it sends her there to fish it (`HELM.goFish`), and it turns to brass while she is on her way.
    - a small anchor that of the nearest harbour in range: a click on it sends her there (`PORT.order`).
@@ -58,9 +60,10 @@ const LUME = {
     it.e.setAttribute(it.by, `rgb(${c})`);
     if (it.halo) it.e.setAttribute('stroke-opacity', (0.3 * lit).toFixed(3));
   },
-  /* its colour by day is another one now */
-  day(e, hex) {
+  /* its colour by day is another one now; `k`: so much of it goes over to the glow's (0: the same by night) */
+  day(e, hex, k = e.lume.k) {
     e.lume.day = this.rgb(hex);
+    e.lume.k = k;
     this.put(e.lume);
   },
   /* the dark over a face: put in after the face and before what shines on it */
@@ -97,6 +100,7 @@ const HUD = {
   flag: null,
   fish: null,
   shoal: null, // the one the fish on the rim points to
+  HULL: ['#f1e8cd', '#ff9d2e'], // the little ship in the middle: the skipper's, under the user's order
   FISH: [0.4, 0.092], // where that fish is, of the drawing's width from its middle, and how near a click on it is
   l1: null,
   l2: null,
@@ -268,18 +272,20 @@ const HUD = {
     // ---- the ship in the middle, lying as she heads
     this.ship = mk('g', {}, svg);
     mk('circle', { r: 21, fill: '#071225', opacity: 0.72, stroke: '#e9dfc4', 'stroke-width': 0.5 }, this.ship);
-    const hull = mk(
+    this.ring = mk('circle', { r: 21, fill: 'none', stroke: this.HULL[1], 'stroke-width': 2 }, this.ship);
+    this.ring.setAttribute('visibility', 'hidden');
+    this.hull = mk(
       'path',
       {
         d: 'M0,-17 C5,-10 6.5,-3 6.5,4 L6,14 L-6,14 L-6.5,4 C-6.5,-3 -5,-10 0,-17 Z',
-        fill: '#f1e8cd',
+        fill: this.HULL[0],
         stroke: '#1b1408',
         'stroke-width': 1,
         'stroke-linejoin': 'round',
       },
       this.ship
     );
-    LUME.paint(hull, { k: 0.85 });
+    LUME.paint(this.hull, { k: 0.85 });
     const house = mk('rect', { x: -3.4, y: -6, width: 6.8, height: 6.5, rx: 1, fill: '#b23a2c' }, this.ship);
     LUME.paint(house, { to: '#1d3a2a' });
     // ---- what does not turn: the lubber's mark at the top, the glass
@@ -359,6 +365,12 @@ const HUD = {
       brg = (x, z) => Math.atan2(x - S.x, -(z - S.z)) / DEG;
     this.turn(this.card, 'card', -az);
     this.turn(this.ship, 'ship', S.hdg / DEG - az);
+    const told = H.told;
+    if (this.was.told !== told) {
+      this.was.told = told;
+      LUME.day(this.hull, this.HULL[told ? 1 : 0], told ? 0 : 0.85);
+      this.ring.setAttribute('visibility', told ? 'visible' : 'hidden');
+    }
     this.turn(this.bug, 'bug', H.crs ? H.crs.hdg / DEG : 0, !!H.crs);
     this.turn(this.flag, 'flag', H.mark ? brg(H.mark.x, H.mark.z) : 0, !!H.mark);
     const q = H.quarry(),

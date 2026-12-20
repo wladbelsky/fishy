@@ -221,7 +221,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   sea would: the card turns under a fixed lubber's mark, the ship in its middle lies as she heads, a brass bug at the
   course ordered, a flag at the marker's bearing, a small
   fish at the nearest shoal's (`HUD.shoal`; brass while she is sent there). A click on the card: `HELM.setCourse`; on the
-  ship in the middle: `HELM.release`. Under it the water she is in and its depth, the island in sight, and what the
+  ship in the middle: `HELM.release`; **she is amber with a ring round her while the user has ordered something**
+  (`HELM.told`, `HUD.HULL`; the user, 2026-12-20), by night too. Under it the water she is in and its depth, the island in sight, and what the
   user has ordered; nothing while the skipper has her, nor her heading and speed, which the dials have (the user,
   2026-12-19; on a telephone, without dials, they are there). Its DOM is written only where something changed.
 - **The wake is a map, not meshes on the water** (`WAKE`): the ship's track is kept (a point every `STEP` m, `LIFE`
@@ -562,7 +563,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=125`.
+  WE's CEF caches aggressively. Current: `v=126`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -685,7 +686,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   - `tests/ship.spec.js`: the model (whole, the same twice, its budget; the showroom), the hull's formula, how she
     floats on either sea (on its height, her deck dry) and handles, a click's marker (isometric) / the skipper, real mouse events in both views (a move steers nothing), the
     view that follows her (late, never whipping round; the switch; a browser's always follows and its drawer has no
-    switch), the compass (a course, the marker's flag, a release, its property), the scene moved under her (places
+    switch), the compass (a course, the marker's flag, a release, the ship's colour under an order, its property), the scene moved under her (places
     kept, the picture the same), her wake in the picture, lamps, spray.
   - `tests/world.spec.js`: js/world.js run alone (no THREE, DOM, `Date`; `Math.random` throws) — one seed one sea,
     whatever order it is asked in, another seed another; the zones; the start open water with its island and light;
