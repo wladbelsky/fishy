@@ -244,6 +244,7 @@ function init() {
   BOARD.init();
   YARD.init();
   HELLO.init();
+  SOUND.init();
   CAM.follow(0, true);
   LAND.refresh();
   initPipeline();
@@ -255,7 +256,7 @@ function init() {
   step(0);
   if (!CFG.we && (!navigator.webdriver || QS.has('demo'))) {
     // no WE: a synthetic track feeds the analyzer, so the preview is not silent (the settings swap it for a file or the microphone)
-    AUDIO_SRC = new DemoSource(arr => window.onAudio(arr));
+    AUDIO_SRC = new DemoSource(arr => SOUND.demo(arr));
   }
   renderer
     .init()

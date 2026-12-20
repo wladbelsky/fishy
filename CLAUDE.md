@@ -84,14 +84,15 @@ Update the status here when a stage is finished.
    voyage in fast time (memory level at 38 MB; what it found is under "Performance & memory invariants" and "The skipper's
    voyages"), the welcome, the cover, README, `project.json`, the search page `?diag=1` taken out. **Left**: the basic PC
    (UHD 770) measured, a look in Wallpaper Engine itself, the Workshop.
+11. **Sound, in a browser only** — on the branch `sound`, to be listened to by the user; not in `main` (2026-12-20). See
+   "Sound".
 
 Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
 director), a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
 moved by a code / QR, installing as an app, a pixel filter as a property.
 
-**The licence** (the user, 2026-12-19): GPL-3.0 (`LICENSE.md`, `package.json`, README). **If sound is ever added, the
-licence is changed with it to PolyForm Noncommercial** — in those three places, in the commit that brings the sound;
-what was published before stays under the GPL.
+**The licence**: PolyForm Noncommercial 1.0.0 (`LICENSE.md`, `package.json`, README) since the sound was added — decided by
+the user, 2026-12-19; GPL-3.0 until then, and what was published before stays under it.
 
 ### Decided with the user (2026-12-18)
 - **Procedural 3D**, like the sibling wallpapers; nothing is loaded from a file, no Stable Diffusion.
@@ -437,6 +438,31 @@ what was published before stays under the GPL.
 - Property `weather`: as it comes, or held (`FRONT.HELD`). The tests have a fair day unless they ask (`?weather=`).
   Sheet: `-g weather`.
 
+## Sound (the user, 2026-12-20: on the web only, after Earth Fleet's)
+- **js/sound.js** (`SOUND`), never in Wallpaper Engine nor under the tests (`allowed`; `?sound=1|0` is an order). Its settings
+  are no properties: the top of the drawer, kept in `fishy.sound` (only what differs). It waits for the first click;
+  hidden, the page is silent.
+- **The files**: `assets/audio/<name>.mp3.js` = `AUDIODATA(name, mime, base64)`, scripts for the sake of `file://`; only they
+  are kept (`tools/pack_audio.py`, `--unpack` gives the mp3s back). `assets/audio/tracks.js` lists them, with whose each is:
+  README.md credits the same (tested). Loaded one by one, when first to be heard; without the folder the page is silent
+  and says so — a Workshop copy may leave `assets/audio` out (110 MB).
+- **No recording of a whole scene: every sound has its cause in the picture** (the user: hits of the bow in time with the
+  thunder sounded wrong; they must be heard when she *is seen* to strike a wave). `bow(k)` is called by js/ship.js where the
+  spray is thrown, with the same `k`; `thunder(far, az, k)` by `WEATHER.strike`, late by `far / BANG` (a third of the real
+  delay) and duller; `cries` picks a bird that is there and pans it. The beds (`levels`): sea ↔ storm by the weather's
+  `sea`, rain, hull by her way, surf near a coast, a faint colony of seals and gulls only near icebergs (the user).
+  A new thing that sounds is a call from where it happens, or a row in `levels`.
+- **The music** (`situation`): storm, harbour / quay (by night), haul come at once, over the track that is playing; fog and
+  the hours wait for it to end. A haul's music at most every `HAULS` s: there are two of them and she hauls all day.
+  Morning and evening borrow every n-th track (`MIX`). `PAUSE`: only the sea between two. 31 tracks, every one picked by
+  the user by ear; all instrumental, the fog's hummed. A new one is a row with `on`.
+- **It feeds the analyzer** (`feed`), so the world answers what is heard; the synthetic beat is put off meanwhile (`demo`).
+- **Levels** are measured, against the mixes the user approved: at the default volumes the calm sea and a track are about
+  as loud as each other, a storm some 5 dB over its track. `BED` are gains, the files are all as loud.
+- **How it was made** (the machine-local folder `D:\ace_step`): the sounds by `src/fishy_snd/build.py` out of open
+  recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
+  (Freesound, BigSoundBank, OpenGameArt) are not downloaded from by a script.
+
 ## A telephone (the user, 2026-12-19)
 - **Its instruments** (style.css, "SMALL": narrower than 760 px or lower than 480): a band along the top — the compass
   small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
@@ -471,7 +497,7 @@ what was published before stays under the GPL.
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → front → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → main → properties → settings`.
+- Load order: `world → fish → front → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → sound → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -512,6 +538,8 @@ what was published before stays under the GPL.
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
 | `js/watch.js` | `WATCH`: is there a picture — a black frame, a lost device, what is tried then, the report on the screen |
+| `js/sound.js` | `SOUND`: what a browser hears — the beds (`levels`, `bed`), single sounds (`one`, `bow`, `thunder`, `cries`), the music (`situation`, `pick`, `start`), `AUDIODATA` |
+| `assets/audio/` | `tracks.js`: what there is to hear and whose it is; the sounds and the music as scripts |
 | `js/main.js` | URL parameters (`URLP`, `START`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `jumpTo` (she is put elsewhere in the world), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
@@ -521,17 +549,18 @@ what was published before stays under the GPL.
 | `tools/build_three.sh` / `.ps1`, `tools/three-entry.js` | rebuild `js/three.min.js` from the `three` devDependency with esbuild |
 | `tools/test.ps1`, `tools/format.ps1` | the tests and Prettier in the Playwright Docker image (no local Node) |
 | `tools/preview.spec.js`, `tools/preview.config.js` | the review sheets → `review/*.jpg` |
+| `tools/pack_audio.py` | mp3 → `assets/audio/*.mp3.js`, and back |
 | `tools/gen_properties.py`, `tools/serve.py` | regenerate `js/properties.js`; a preview server that forbids caching |
 | `tests/`, `playwright.config.js`, `package.json` | the automated tests (Playwright Test); `.github/workflows/tests.yml` runs them on every push |
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=121`.
+  WE's CEF caches aggressively. Current: `v=122`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
-  Everything is drawn in code; data that must be a file is a classic script. `tests/boot.spec.js` opens the page from
+  Everything is drawn in code; data that must be a file is a classic script (as the browser's sounds are). `tests/boot.spec.js` opens the page from
   the disk.
 - **No shader is made after the start.** `warm()` compiles everything under the splash (hidden things shown, empty
   instanced meshes given one instance, culling off), then `settle()` draws a few frames more. Anything that appears
@@ -674,6 +703,9 @@ what was published before stays under the GPL.
   - `tests/awards.spec.js`: js/awards.js run alone (rows, gifts, every award can be earned, a look of what is open), a
     haul's marks in the log, the slip, the old lake, the yard clicked through and kept, nonsense, ornaments (budget, no
     shader), the view to her side and back, the panel in three windows.
+  - `tests/sound.spec.js`: the files listed, there and credited; nothing of it in Wallpaper Engine; nothing asked for before a
+    click, then the sea and a shanty the analyzer hears, a storm's after it; the bow heard at the moment it strikes,
+    thunder after its flash; the situations; the order of the tracks; the settings kept, a copy without the files.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
     and on its side.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world

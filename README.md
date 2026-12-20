@@ -16,6 +16,7 @@ the whole day, and the music playing on your PC quietly animates the world aroun
   some in the south.
 - **A collection, not a game to manage**: an atlas of sixty species, 31 awards that open paints and ornaments for her.
 - **Music moves the world, it does not draw it.** Everything already moves in silence; music decides how lively it is.
+- **In a browser she has a sound of her own**: the sea, the weather, gulls, and shanties without words.
 
 (Until December 2026 Fishy was a pixel-art fisherman on a lake. He is in the repository's history.)
 
@@ -86,6 +87,18 @@ lit in the evening. When her hold is nearly full the skipper makes for the neare
 her in between the marks and alongside; a crane lifts the catch out of the hold, and the tally goes up on a slate. Then
 she puts to sea again. An order given meanwhile is carried out once she is out.
 
+## Sound
+
+In a browser only: in Wallpaper Engine the music is your own. It begins with your first click on the page, since browsers
+allow none before it, and it is switched off, or set quieter, at the top of the ⚙ drawer.
+
+- **The sea, the weather and the gulls** come from what is on the screen. The water runs along her side by her speed, and
+  you hear her bow when it strikes a wave. Thunder follows its lightning, the gulls cry from where they fly, and there is
+  surf by the coasts.
+- **The shanties** go by what is happening: morning, day, evening, night, fog, a storm, a haul, a harbour. Between two of
+  them there is only the sea. They stir the waves as any music does.
+- Your own audio file (⚙, at the bottom) takes the shanties' place.
+
 ## On a phone
 
 The instruments are a band along the top: a small compass and the telegraph's orders in a row. If the picture stays
@@ -128,7 +141,27 @@ fallback) is vendored as `js/three.min.js`. npm is only for the tests, Prettier 
 - The showroom: `http://localhost:8765/models.html` — the trawler on her own, from any side, by day and with her lamps
   lit.
 
+## Credits
+
+The browser's sounds (`assets/audio/`; the list is `tracks.js`) are cut, levelled, filtered and mixed out of these
+recordings:
+
+- The sea, the storm, the bow and part of the water along her side: "Oceanwavescrushing" by Luftrum
+  ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Oceanwavescrushing.ogg)),
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changes made: looped, slowed down, filtered, single waves cut
+  out, synthesized wind and hull added. `sea`, `storm`, `bow` and `hull` stay under CC BY 3.0.
+- The surf, the colony by the ice (South Marble Island, recorded by H. Lentfer), a thunder and a stream: the US National
+  Park Service, public domain.
+- The rain and the other thunder: "Rain on a veranda and thunder" and "Rain thunder steps" by ezwa, public domain.
+- The gulls: XC707075 by Sonothèque ADVL (xeno-canto), CC0; "Gulls above the street at dawn" by earthcalling, public
+  domain.
+- The shanties were made for this wallpaper with [ACE-Step 1.5](https://github.com/ace-step/ACE-Step-1.5) (MIT).
+
+three.js is MIT (`js/three.LICENSE.txt`).
+
 ## Licence
 
-Copyright (C) 2026 wladbelsky. Fishy is free software under the GNU General Public License, version 3 (`LICENSE.md`);
-it comes with no warranty. three.js is MIT (`js/three.LICENSE.txt`).
+Copyright (c) 2026 wladbelsky. [PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)
+(`LICENSE.md`): free to use, change and share for any noncommercial purpose; any commercial use needs the author's
+permission. The parts by others keep their own licences (above). Versions published before the sound was added stay under
+the GPL, version 3.

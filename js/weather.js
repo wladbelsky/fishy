@@ -260,6 +260,7 @@ const WEATHER = {
     const az = (CAM.az + (Math.random() - 0.5) * 52) * DEG,
       far = rand(...this.FAR);
     this.dir = _wD.set(Math.sin(az), 0.16, -Math.cos(az)).normalize().clone();
+    SOUND.thunder(far, az, this.now.storm);
     if (CFG.cam === 'iso' || Math.random() < 0.34) return;
     const b = (this.bolt = this.bolts[randi(0, this.bolts.length - 1)]),
       p = CAM.view.position,

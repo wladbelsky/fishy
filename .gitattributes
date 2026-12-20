@@ -1,2 +1,4 @@
 # shell scripts run in Docker (tools/build_three.ps1): LF even in a Windows checkout
 *.sh text eol=lf
+# the sounds as scripts: one line of base64 each, nothing to convert or to compare
+assets/audio/*.mp3.js -text -diff

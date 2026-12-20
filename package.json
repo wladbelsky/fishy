@@ -1,7 +1,7 @@
 {
   "name": "fishy-tests",
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Automated tests and tooling for the Fishy wallpaper (the wallpaper itself has no build step)",
   "scripts": {
     "test": "playwright test",

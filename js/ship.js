@@ -175,12 +175,14 @@ const SHIP = {
       S.slamT = 1.4;
       WAKE.slam = Math.max(WAKE.slam, k);
       S.burst(Math.round(26 * k * lively), 2.2 + 3.4 * k);
+      SOUND.bow(k);
     }
     // … and on a heavy beat she comes down on the next one harder: only if she is coming down on one
     else if (S.slamT <= 0 && sf > 0.3 && S.vp < -0.004 && dip > -1.4 && MOOD.hit(0.45, 'bass')) {
       S.slamT = 1.2;
       WAKE.slam = Math.max(WAKE.slam, 0.55 * sf);
       S.burst(Math.round(15 * sf * lively), 2.6);
+      SOUND.bow(0.55 * sf);
     }
     // a steady feather at the stem while she has way on
     S.sprayAcc += dt * sf * sf * 9 * lively;

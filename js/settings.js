@@ -67,6 +67,20 @@
     .filter(([k, d]) => d.type !== 'color' && !WE_ONLY.includes(k))
     .sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
   let html = '<div class="hdr">SETTINGS<button id="drawerClose">×</button></div>';
+  // what the page plays itself (js/sound.js): a browser's only, so it is no property
+  if (SOUND.allowed)
+    html +=
+      [
+        ['music', 'Shanties', 'musicVol'],
+        ['sea', 'Sea, weather and gulls', 'seaVol'],
+      ]
+        .map(
+          ([on, name, vol]) =>
+            `<label class="row snd"><span>${name}</span><input type="checkbox" data-s="${on}"></label>` +
+            `<label class="row snd"><span class="sub">Volume, %</span><input type="range" data-s="${vol}" min="0" max="100" step="1"><b></b></label>`
+        )
+        .join('') +
+      '<div class="row snd" id="playing"><span></span><button>Next</button></div><div class="line"></div>';
   for (const [key, d] of rows) {
     const v = val(key);
     html += `<label class="row" data-key="${key}" data-cond="${d.condition || ''}"><span>${d.text}</span>`;
@@ -85,7 +99,7 @@
   }
   html +=
     '<div class="hdr">PREVIEW AUDIO</div>' +
-    '<div class="row audio"><button id="aDemo" class="on">Synthetic</button>' +
+    `<div class="row audio"><button id="aDemo" class="on">${SOUND.allowed ? 'The page’s' : 'Synthetic'}</button>` +
     '<button id="aFile">Audio file…</button><button id="aMic">Microphone</button></div>' +
     '<input type="file" id="aPick" accept="audio/*" hidden>' +
     '<div class="note">Everything here mirrors the Wallpaper Engine properties and is stored in this browser.</div>';
@@ -105,9 +119,43 @@
   };
   applyConds();
 
+  /* the sound's rows: as they are set, what is playing, and dead where there is nothing to play */
+  const sounds = () => {
+    const P = drawer.querySelector('#playing');
+    if (!P) return;
+    const none = SOUND.state === 'none',
+      now = SOUND.now && SOUND.now.el;
+    for (const el of drawer.querySelectorAll('[data-s]')) {
+      const v = SOUND.set[el.dataset.s];
+      el.disabled = none;
+      if (el.type === 'checkbox') el.checked = v && !none;
+      else {
+        el.value = v;
+        el.nextElementSibling.textContent = v;
+      }
+    }
+    P.firstChild.textContent = none
+      ? 'No sound files in this copy'
+      : now
+        ? '♪ ' + SOUND.now.f.title
+        : SOUND.theirs
+          ? '♪ your own'
+          : SOUND.set.music
+            ? '♪ …'
+            : '';
+    P.lastChild.hidden = !now;
+  };
+  SOUND.told = sounds;
+  if (drawer.querySelector('#playing'))
+    drawer.querySelector('#playing button').addEventListener('click', () => SOUND.next());
+
   drawer.addEventListener('input', e => {
     const el = e.target,
       key = el.dataset.k;
+    if (el.dataset.s) {
+      SOUND.change(el.dataset.s, el.type === 'checkbox' ? el.checked : +el.value);
+      sounds();
+    }
     if (!key) return;
     const v = el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value;
     set(key, v);
@@ -129,12 +177,14 @@
   const mark = id => {
     for (const k in btns) btns[k].classList.toggle('on', k === id);
   };
-  const swap = src => {
+  const swap = (src, theirs = '') => {
     if (AUDIO_SRC && AUDIO_SRC.stop) AUDIO_SRC.stop();
     AUDIO_SRC = src;
+    SOUND.theirs = theirs; // (our music is silent under the user's own; before the microphone all of it)
+    sounds();
   };
   btns.aDemo.addEventListener('click', () => {
-    swap(new DemoSource(a => window.onAudio(a)));
+    swap(new DemoSource(a => SOUND.demo(a)));
     mark('aDemo');
   });
   btns.aFile.addEventListener('click', () => drawer.querySelector('#aPick').click());
@@ -142,7 +192,7 @@
     const s = new WebAudioSource(a => window.onAudio(a));
     s.startMic()
       .then(() => {
-        swap(s);
+        swap(s, 'mic');
         mark('aMic');
       })
       .catch(() => {});
@@ -152,7 +202,7 @@
     if (!f) return;
     const s = new WebAudioSource(a => window.onAudio(a));
     s.startFile(f);
-    swap(s);
+    swap(s, 'file');
     mark('aFile');
   });
 })();

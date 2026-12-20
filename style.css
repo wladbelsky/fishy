@@ -158,6 +158,27 @@ canvas#c {
   font: inherit;
   max-width: 160px;
 }
+#drawer .row .sub {
+  padding-left: 14px;
+  opacity: 0.55;
+}
+#drawer #playing {
+  min-height: 24px;
+}
+#drawer #playing button {
+  background: rgba(207, 224, 238, 0.09);
+  color: inherit;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+#drawer .line {
+  border-bottom: 1px solid rgba(207, 224, 238, 0.14);
+  margin: 6px 0;
+}
 #drawer .row.audio {
   gap: 6px;
 }

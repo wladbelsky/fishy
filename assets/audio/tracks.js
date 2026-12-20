@@ -1,0 +1,111 @@
+'use strict';
+/* What there is to hear in a browser (js/sound.js), and whose it is (README.md credits it: keep the two in step).
+   Raise AUDIO_V when a file changes under its name. The files: tools/pack_audio.py.
+   A track's `on`: the situations it is played in (SOUND.situation). All of the music was made for this wallpaper with
+   ACE-Step 1.5; no one's recording was given to the model. */
+const AUDIO_V = 1;
+const AUDIO_FILES = {
+  music: [
+    { f: 'deck_shanty.mp3', title: 'Deck shanty', on: ['day'] },
+    { f: 'stamp_and_go.mp3', title: 'Stamp and go', on: ['day'] },
+    { f: 'pirate_tavern.mp3', title: 'The pirates’ tavern', on: ['day', 'harbour'] },
+    { f: 'sailors_jig.mp3', title: 'Sailors’ jig', on: ['day'] },
+    { f: 'long_passage.mp3', title: 'The long passage', on: ['day'] },
+    { f: 'full_sail_reel.mp3', title: 'Full sail reel', on: ['day'] },
+    { f: 'round_the_capstan.mp3', title: 'Round the capstan', on: ['day'] },
+    { f: 'fair_wind.mp3', title: 'Fair wind', on: ['day'] },
+    { f: 'open_ocean.mp3', title: 'Open ocean', on: ['day'] },
+    { f: 'setting_sail.mp3', title: 'Setting sail', on: ['morning'] },
+    { f: 'first_light.mp3', title: 'First light', on: ['morning'] },
+    { f: 'black_sail.mp3', title: 'Black sail', on: ['evening'] },
+    { f: 'sunset.mp3', title: 'Sunset', on: ['evening'] },
+    { f: 'evening_on_deck.mp3', title: 'Evening on deck', on: ['evening'] },
+    { f: 'night_lament.mp3', title: 'Night lament', on: ['night'] },
+    { f: 'under_the_stars.mp3', title: 'Under the stars', on: ['night'] },
+    { f: 'night_watch.mp3', title: 'The night watch', on: ['night'] },
+    { f: 'by_lantern.mp3', title: 'By lantern light', on: ['night'] },
+    { f: 'lone_concertina.mp3', title: 'A lone concertina', on: ['night'] },
+    { f: 'moonlight.mp3', title: 'Moonlight', on: ['night'] },
+    { f: 'fog_hum.mp3', title: 'Humming in the fog', on: ['fog'] },
+    { f: 'fog_hum_2.mp3', title: 'Humming in the fog II', on: ['fog'] },
+    { f: 'fog_stamping.mp3', title: 'Stamping in the fog', on: ['fog'] },
+    { f: 'fog_small_crew.mp3', title: 'A small crew', on: ['fog'] },
+    { f: 'fog_bell.mp3', title: 'Feeling the way', on: ['fog'] },
+    { f: 'hauling_the_net.mp3', title: 'Hauling the net', on: ['haul'] },
+    { f: 'at_the_winch.mp3', title: 'At the winch', on: ['haul'] },
+    { f: 'storm_shanty.mp3', title: 'Storm shanty', on: ['storm'] },
+    { f: 'gale.mp3', title: 'Gale', on: ['storm'] },
+    { f: 'coming_home.mp3', title: 'Coming home', on: ['harbour'] },
+    { f: 'harbour_lights.mp3', title: 'Harbour lights', on: ['quay'] },
+  ],
+  /* what goes on and on: `loop` — from where to where (s) it closes on itself; the file runs on a little at either end,
+     so a decoder's own silence before it does no harm */
+  beds: {
+    sea: { f: 'sea.mp3', loop: [0.3, 70.3], by: 'Luftrum, CC BY 3.0' },
+    storm: { f: 'storm.mp3', loop: [0.3, 70.3], by: 'out of the same recording; the wind is ours' },
+    rain: { f: 'rain.mp3', loop: [0.3, 45.3], by: 'ezwa, public domain' },
+    hull: { f: 'hull.mp3', loop: [0.3, 32.3], by: 'US National Park Service, public domain; Luftrum, CC BY 3.0' },
+    shore: { f: 'shore.mp3', loop: [0.3, 50.3], by: 'US National Park Service, public domain' },
+    ice: { f: 'ice.mp3', loop: [0.3, 45.3], by: 'H. Lentfer / US National Park Service, public domain' },
+  },
+  /* sheets of single sounds: [from, length] in s */
+  sheets: {
+    // the bow coming down on a sea: four strengths (`k`: how hard each was made for), `per` of each
+    bow: {
+      f: 'bow.mp3',
+      by: 'Luftrum, CC BY 3.0; the hull is ours',
+      k: [0.15, 0.4, 0.7, 1],
+      per: 3,
+      slots: [
+        [0.2, 2.87],
+        [3.32, 2.87],
+        [6.44, 2.87],
+        [9.56, 3.32],
+        [13.13, 3.32],
+        [16.7, 3.32],
+        [20.27, 3.86],
+        [24.38, 3.86],
+        [28.49, 3.86],
+        [32.6, 4.4],
+        [37.25, 4.4],
+        [41.9, 4.4],
+      ],
+    },
+    thunder: {
+      f: 'thunder.mp3',
+      by: 'US National Park Service; ezwa; public domain',
+      slots: [
+        [0.2, 9.7],
+        [10.15, 12.3],
+        [22.7, 13.9],
+      ],
+    },
+    // the first `near` are cries of one gull, the rest a flock some way off
+    gulls: {
+      f: 'gulls.mp3',
+      by: 'Sonothèque ADVL (XC707075), CC0; earthcalling, public domain',
+      near: 13,
+      slots: [
+        [0.2, 0.49],
+        [0.94, 0.49],
+        [1.68, 1.99],
+        [3.92, 0.44],
+        [4.61, 0.59],
+        [5.45, 0.64],
+        [6.34, 0.74],
+        [7.33, 0.79],
+        [8.37, 0.94],
+        [9.56, 1.59],
+        [11.4, 0.59],
+        [12.24, 0.59],
+        [13.08, 3.34],
+        [16.67, 3.2],
+        [20.12, 4.8],
+        [25.17, 4.4],
+        [29.82, 4.2],
+        [34.27, 4.2],
+        [38.72, 3],
+      ],
+    },
+  },
+};
