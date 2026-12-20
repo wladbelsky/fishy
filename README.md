@@ -93,7 +93,8 @@ In a browser only: in Wallpaper Engine the music is your own. It begins with you
 allow none before it, and it is switched off, or set quieter, at the top of the ⚙ drawer.
 
 - **The sea, the weather and the gulls** come from what is on the screen. The water runs along her side by her speed, and
-  you hear her bow when it strikes a wave. Thunder follows its lightning, the gulls cry from where they fly, and there is
+  you hear her bow when it strikes a wave. Her engine hums as hard as it works, and falls silent when you ring it to stop;
+  the winch runs while the net goes out or comes in. Thunder follows its lightning, the gulls cry from where they fly, and there is
   surf by the coasts.
 - **The shanties** go by what is happening: morning, day, evening, night, fog, a storm, a haul, a harbour. Between two of
   them there is only the sea. They stir the waves as any music does.
@@ -152,6 +153,11 @@ recordings:
   out, synthesized wind and hull added. `sea`, `storm`, `bow` and `hull` stay under CC BY 3.0.
 - The surf, the colony by the ice (South Marble Island, recorded by H. Lentfer), a thunder and a stream: the US National
   Park Service, public domain.
+- The engine: "H.C. Ørsted engine running" and "Seffle boat engine"; the winch: "Hoist" — all three by Work With Sounds /
+  Torsten Nilsson — and "Crane" by Work With Sounds / Technical Museum of Slovenia, Dušan Oblak
+  ([Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Audio_files_from_Work_With_Sounds)),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes made: cut, slowed down, filtered, driven, mixed, looped; the winch's
+  whine and its pawl are synthesized.
 - The rain and the other thunder: "Rain on a veranda and thunder" and "Rain thunder steps" by ezwa, public domain.
 - The gulls: XC707075 by Sonothèque ADVL (xeno-canto), CC0; "Gulls above the street at dawn" by earthcalling, public
   domain.

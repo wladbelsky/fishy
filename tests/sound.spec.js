@@ -30,7 +30,16 @@ test('what is listed is there, what is there is listed and credited', () => {
     expect(b.toString('latin1')).toContain(`AUDIODATA('${f.slice(0, -3)}', 'audio/mpeg', '`);
   }
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8').replace(/\s+/g, ' ');
-  for (const who of ['Luftrum', 'ezwa', 'earthcalling', 'National Park Service', 'ACE-Step', 'XC707075'])
+  for (const who of [
+    'Luftrum',
+    'ezwa',
+    'earthcalling',
+    'National Park Service',
+    'ACE-Step',
+    'XC707075',
+    'Torsten Nilsson',
+    'Dušan Oblak',
+  ])
     expect(readme, 'README.md credits ' + who).toContain(who);
   // every situation has its music, and the long ones enough not to be tired of
   const n = {};
@@ -175,6 +184,53 @@ test('thunder follows its own lightning, the later the further off', async ({ wp
   expect(a.low).toBeGreaterThan(c.low);
   expect(a.gain).toBeGreaterThan(c.gain);
   expect(a.pan, 'it comes from where it struck').toBeGreaterThan(0);
+});
+
+test('the engine is heard by its revolutions, the winch only while it winds', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.run(() => {
+    const at = thr => {
+      SHIP.thr = thr;
+      const g = SOUND.levels().engine;
+      return [g, SOUND.pace.engine];
+    };
+    const out = { slow: at(0.2), full: at(1), idle: at(0), seen: {} };
+    HELM.setEngine(0);
+    out.stop = at(0);
+    out.still = at(0.5)[0]; // (the order is given, she still turns)
+    HELM.setEngine(null);
+    PORT.phase = 'land';
+    out.berth = at(0)[0];
+    PORT.phase = null;
+    // a whole round of the trawl: what is heard of the winch, and whether anything was wound
+    TRAWL.begin(null);
+    let net = 0,
+      warp = 0,
+      silent = 0;
+    for (let i = 0; i < 12000 && !(TRAWL.phase === 'stowed'); i++) {
+      const ph = TRAWL.phase;
+      step(0.05);
+      const on = SOUND.levels().winch,
+        s = (out.seen[ph] = out.seen[ph] || [0, 0]);
+      s[on > 0 ? 1 : 0]++;
+      if (ph === TRAWL.phase && (TRAWL.net !== net || TRAWL.warp !== warp) && !on) silent++;
+      net = TRAWL.net;
+      warp = TRAWL.warp;
+    }
+    out.silent = silent;
+    return out;
+  });
+  expect(r.full[0]).toBeGreaterThan(r.slow[0]);
+  expect(r.slow[0]).toBeGreaterThan(r.idle[0]);
+  expect(r.idle[0], 'it ticks over').toBeGreaterThan(0);
+  expect(r.full[1]).toBeGreaterThan(r.idle[1]);
+  expect(r.stop[0], 'rung to stop').toBe(0);
+  expect(r.still).toBeGreaterThan(0);
+  expect(r.berth, 'at her berth').toBe(0);
+  expect(r.silent, 'wound in silence').toBe(0);
+  const share = ph => r.seen[ph][1] / (r.seen[ph][0] + r.seen[ph][1]);
+  for (const ph of ['shoot', 'haul', 'lift']) expect(share(ph), ph).toBeGreaterThan(0.75);
+  expect(share('tow')).toBeLessThan(0.02);
 });
 
 test('the music goes by the situation', async ({ wp }) => {

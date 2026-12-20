@@ -12,6 +12,8 @@
    **Every sound has its cause in the picture**, and none is a recording of a whole scene:
    - the beds (`levels`): the sea, which gives way to a storm's as the weather's sea rises; rain as it rains; the water
      along her side by her way; surf near a coast; a colony of seals and gulls, faint, near icebergs;
+   - her engine (`engine`): its revolutions and its load are those the red hand of the telegraph shows; stopped, it is
+     silent; the trawl's winch (`winch`): while it turns, hauling or paying out, and not a moment longer;
    - the bow (`bow`): called by js/ship.js at the very moment she comes down on a sea and throws it up, as hard as that;
    - thunder (`thunder`): after its own lightning, later and duller the further off it was;
    - gulls (`cries`): a bird that is there cries from where it is.
@@ -45,8 +47,15 @@ const SOUND = {
   heard: null,
   RATE: 32000, // Hz the loops and the single sounds are kept at once decoded (there is nothing above 16 kHz in a sea)
   /* each bed's loudest, as a gain (the files are all as loud) */
-  BED: { sea: 0.75, storm: 0.9, rain: 0.34, hull: 0.73, shore: 0.42, ice: 0.3 },
-  EASE: 1.6, // s
+  BED: { sea: 0.75, storm: 0.9, rain: 0.34, hull: 0.73, shore: 0.42, ice: 0.3, engine: 1.1, winch: 1.2 },
+  EASE: 1.6, // s a bed takes to rise and to go
+  QUICK: { winch: 0.3 }, // … one that is switched
+  /* how fast a bed is played (1: as it was made): [the engine ticking over, full ahead] */
+  REVS: [0.74, 1.06],
+  IDLE: 0.5, // of the engine's loudness is there when it ticks over
+  /* the winch by the trawl's phase: [how hard it works, how fast it turns] */
+  WINCH: { shoot: [0.75, 1.1], haul: [1, 0.94], lift: [0.9, 0.86], stow: [0.5, 1.04] },
+  pace: { engine: 1, winch: 1 },
   REST: 120, // s a bed nobody has heard for is let go (a minute of it is 18 MB)
   SHORE: [80, 750], // m off the coast: all of the surf, none of it
   ICE: [100, 800],
@@ -56,6 +65,7 @@ const SOUND = {
   lookT: 0,
   cryT: 3,
   lastHit: -1,
+  BOW: 0.735, // how loud her bow is on a sea (the user: a third less than it was)
   /* thunder is heard this many m off a second after its flash: three times as fast as it is, or nobody would put the two
      together (a real strike here would be heard ten seconds later, when the next one flashes) */
   BANG: 1100,
@@ -230,7 +240,26 @@ const SOUND = {
       (1 - smoothstep(...this.ICE, this.off.ice)) *
       (1 - 0.8 * SKYB.night) *
       (1 - smoothstep(0.1, 0.5, w.storm));
+    L.engine = B.engine * near * this.engine();
+    L.winch = B.winch * near * this.winch();
     return L;
+  },
+  /* how loud the engine is (0 … 1). It is shut down while she lies at her berth, and when the telegraph is at stop */
+  engine() {
+    const k = clamp(SHIP.thr, 0, 1),
+      still = PORT.phase === 'land' || PORT.phase === 'rest' || (HELM.eng && HELM.eng.k === 0);
+    this.pace.engine = lerp(...this.REVS, k);
+    return still && k < 0.02 ? 0 : lerp(this.IDLE, 1, k);
+  },
+  /* … and the winch: it turns only while something is wound */
+  winch() {
+    const R = TRAWL,
+      w = this.WINCH[R.phase],
+      // (the bag hangs, waiting to be opened; it is on the deck)
+      done = (R.phase === 'lift' || R.phase === 'stow') && R.t >= R.TIME[R.phase];
+    // (it runs down as it stops)
+    this.pace.winch = w && !done ? w[1] : 0.6;
+    return w && !done ? w[0] : 0;
   },
   _l: {},
   /* how far off the nearest coast and the nearest berg are */
@@ -268,12 +297,15 @@ const SOUND = {
         b.src.buffer = b.buf;
         b.src.loop = true;
         [b.src.loopStart, b.src.loopEnd] = d.loop;
+        if (this.pace[k]) b.src.playbackRate.value = this.pace[k];
         b.src.connect(b.g);
         b.src.start(0, d.loop[0] + Math.random() * (d.loop[1] - d.loop[0]));
       }
     } else b.idle += dt;
     if (b.src) {
-      b.v += (want - b.v) * (1 - Math.exp(-dt / this.EASE));
+      const ease = this.QUICK[k] || this.EASE;
+      b.v += (want - b.v) * (1 - Math.exp(-dt / ease));
+      if (this.pace[k]) b.src.playbackRate.setTargetAtTime(this.pace[k], this.ctx.currentTime, 0.35);
       b.g.gain.setTargetAtTime(b.v, this.ctx.currentTime, 0.04);
       if (b.idle > 15) {
         b.src.stop();
@@ -343,7 +375,7 @@ const SOUND = {
     this.lastHit = i;
     const loud = x => 0.05 + 0.075 * x;
     this.one('bow', i, {
-      gain: (1.05 * loud(k) * (CFG.cam === 'iso' ? 0.7 : 1)) / loud(d.k[j]),
+      gain: (this.BOW * loud(k) * (CFG.cam === 'iso' ? 0.7 : 1)) / loud(d.k[j]),
       rate: rand(0.93, 1.07),
       pan: rand(-0.15, 0.15),
     });

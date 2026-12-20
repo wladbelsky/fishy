@@ -451,6 +451,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   spray is thrown, with the same `k`; `thunder(far, az, k)` by `WEATHER.strike`, late by `far / BANG` (a third of the real
   delay) and duller; `cries` picks a bird that is there and pans it. The beds (`levels`): sea ↔ storm by the weather's
   `sea`, rain, hull by her way, surf near a coast, a faint colony of seals and gulls only near icebergs (the user).
+  **Her engine** (the user): `engine()` by `SHIP.thr`, how loud and how fast it is played (`REVS`, `pace`); silent at her
+  berth and with the telegraph at stop. **The trawl's winch** (the user): `winch()` by `TRAWL.phase`, only while something
+  is wound; heavier hauling than paying out. The bow's hits are 30 % down on what they were (`BOW`; the user).
   A new thing that sounds is a call from where it happens, or a row in `levels`.
 - **The music** (`situation`): storm, harbour / quay (by night), haul come at once, over the track that is playing; fog and
   the hours wait for it to end. A haul's music at most every `HAULS` s: there are two of them and she hauls all day.
@@ -459,8 +462,10 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **It feeds the analyzer** (`feed`), so the world answers what is heard; the synthetic beat is put off meanwhile (`demo`).
 - **Levels** are measured, against the mixes the user approved: at the default volumes the calm sea and a track are about
   as loud as each other, a storm some 5 dB over its track. `BED` are gains, the files are all as loud.
-- **How it was made** (the machine-local folder `D:\ace_step`): the sounds by `src/fishy_snd/build.py` out of open
-  recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
+  What is to be heard over the sea needs a tone or a beat between 300 and 2000 Hz: the sea is noise and covers noise, and a
+  small speaker gives no lows (the first engine and winch were not heard; the user).
+- **How it was made** (the machine-local folder `D:\ace_step`): the sounds by `src/fishy_snd/build.py` (the engine and
+  the winch: `engine.py`) out of open recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
   (Freesound, BigSoundBank, OpenGameArt) are not downloaded from by a script.
 
 ## A telephone (the user, 2026-12-19)
@@ -556,7 +561,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=122`.
+  WE's CEF caches aggressively. Current: `v=123`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -705,7 +710,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
     shader), the view to her side and back, the panel in three windows.
   - `tests/sound.spec.js`: the files listed, there and credited; nothing of it in Wallpaper Engine; nothing asked for before a
     click, then the sea and a shanty the analyzer hears, a storm's after it; the bow heard at the moment it strikes,
-    thunder after its flash; the situations; the order of the tracks; the settings kept, a copy without the files.
+    thunder after its flash; the engine by its revolutions, the winch only while it winds; the situations; the order of the tracks; the settings kept, a copy without the files.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
     and on its side.
   - `tests/webgpu.spec.js`: both cameras draw on WebGPU, **no render pipeline is made after the start** (the world

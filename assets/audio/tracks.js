@@ -46,6 +46,8 @@ const AUDIO_FILES = {
     rain: { f: 'rain.mp3', loop: [0.3, 45.3], by: 'ezwa, public domain' },
     hull: { f: 'hull.mp3', loop: [0.3, 32.3], by: 'US National Park Service, public domain; Luftrum, CC BY 3.0' },
     shore: { f: 'shore.mp3', loop: [0.3, 50.3], by: 'US National Park Service, public domain' },
+    engine: { f: 'engine.mp3', loop: [0.3, 25.073], by: 'Work With Sounds (Torsten Nilsson), CC BY 4.0' },
+    winch: { f: 'winch.mp3', loop: [0.3, 19.118], by: 'Work With Sounds (Torsten Nilsson, Dušan Oblak), CC BY 4.0; the whine and the pawl are ours' },
     ice: { f: 'ice.mp3', loop: [0.3, 45.3], by: 'H. Lentfer / US National Park Service, public domain' },
   },
   /* sheets of single sounds: [from, length] in s */
