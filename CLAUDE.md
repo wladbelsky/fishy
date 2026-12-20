@@ -87,9 +87,13 @@ Update the status here when a stage is finished.
 11. **Sound, in a browser only** — on the branch `sound`, to be listened to by the user; not in `main` (2026-12-20). See
    "Sound".
 
+12. **Things met at sea** (the user, 2026-12-20: before the release, right after the music) — by chance, and **no log of
+   them**: a whale, dolphins, a ghost ship, an oil rig, more kinds of ordinary ships than the three that pass now.
+13. **Installing as an app, and the save moved by a code** (the user, 2026-12-20: before the release; a code only, no QR).
+
 Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
-director), a log of sights (a whale, a ghost ship, an oil rig), seasons, time away worked out, the save
-moved by a code / QR, installing as an app, a pixel filter as a property.
+director), seasons (the waters already are the cold and the warm: only small things by the date on top of them, and after
+the release if at all), a pixel filter as a property.
 
 **The licence**: PolyForm Noncommercial 1.0.0 (`LICENSE.md`, `package.json`, README) since the sound was added — decided by
 the user, 2026-12-19; GPL-3.0 until then, and what was published before stays under it.
