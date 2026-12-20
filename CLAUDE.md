@@ -86,9 +86,27 @@ Update the status here when a stage is finished.
    (UHD 770) measured, a look in Wallpaper Engine itself, the Workshop.
 11. **Sound, in a browser only** — done (2026-12-20): every sound and track picked by the user by ear. With it: she sails on
    while nobody looks. See "Sound" and "Performance & memory invariants".
-12. **Things met at sea** (the user, 2026-12-20: before the release, right after the music) — by chance, and **no log of
-   them**: a whale, dolphins, a ghost ship, an oil rig, more kinds of ordinary ships than the three that pass now.
-13. **Installing as an app, and the save moved by a code** (the user, 2026-12-20: before the release; a code only, no QR).
+12. **Things met at sea, the first part** — planned, not begun (the user, 2026-12-20: before the release; by chance, and **no
+   log of them**). Each has its own water, hour and weather. A humpback (blow, back, flukes, now and then a breach), orcas in
+   cold water, dolphins at her bow in warm; a yacht, a container ship, a ferry with rows of lights, small fishing boats by
+   the islands, a tug with a barge, an icebreaker in the ice, a tall ship (rare), a lifeboat that puts out in a storm; an
+   oil rig with its flare, always in its place; a ghost ship in fog or by night, unlit, gone as she is come near (very rare).
+   **Awards** for some, the log keeping no more than that it was met, and only with the page in sight: dolphins — a
+   dolphin painted on her bow (the brass one, for landings, stays); the whale — its flukes on the funnel; orcas — a
+   black and white hull; the ghost — a pale green lantern at the mast; the rig — orange for the house.
+13. **Harbours in more detail** — planned, not begun (the user, 2026-12-20: "the houses just stand in the grass"; the
+   pier's arm ends in nothing). Streets first: the road up from the pier, a street along the shore, lanes to the doors, a
+   square before the church, and the houses in rows along them, facing them. Then the houses (two storeys, wings, porches,
+   dormers; in the south terraces, arches, awnings), what is round them (fences, sheds, gardens, washing, woodpiles, trees,
+   boats drawn up), what a place lives by (a tavern, a shop, a slip, a net loft, racks of drying fish in the north, a
+   market under awnings in the south), some life (smoke, people about, street lamps along the streets). Each harbour of its
+   own size and with one thing of its own by its seed (a windmill, a cannery's chimney, a wireless mast, a boatyard …).
+14. **Things met at sea, the second part** — after the first is seen, and if still wanted: seals and walrus on the floes,
+   shark fins astern while there is fish on the deck, glowing jellyfish by night; a helicopter to the rig, a balloon on a
+   fair day, shooting stars; a lost container; a submarine that comes up and goes down; the arms of a kraken far off in a
+   storm (a hidden award: one painted on her side). Struck out by the user as too small to be seen or not wanted: a turtle,
+   flying fish, a bottle, a log with gulls, a waterspout, a ship in a bottle; by the same measure the old mine.
+15. **Installing as an app, and the save moved by a code** (the user, 2026-12-20: before the release; a code only, no QR).
 
 Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
 director), a pixel filter as a property. Not to be done (the user, 2026-12-20): seasons — the waters already are the cold
