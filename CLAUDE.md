@@ -467,7 +467,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   A new thing that sounds is a call from where it happens, or a row in `levels`.
 - **The music** (`situation`): storm, harbour / quay (by night), haul come at once, over the track that is playing; fog and
   the hours wait for it to end. A haul's music at most every `HAULS` s: there are two of them and she hauls all day.
-  Morning and evening borrow every n-th track (`MIX`). `PAUSE`: only the sea between two. 31 tracks, every one picked by
+  Morning and evening borrow every n-th track (`MIX`). `PAUSE`: only the sea between two. 34 tracks, every one picked by
   the user by ear; all instrumental, the fog's hummed. A new one is a row with `on`.
 - **It feeds the analyzer** (`feed`), so the world answers what is heard; the synthetic beat is put off meanwhile (`demo`).
 - **Levels** are measured, against the mixes the user approved: at the default volumes the calm sea and a track are about
@@ -574,7 +574,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=129`.
+  WE's CEF caches aggressively. Current: `v=130`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

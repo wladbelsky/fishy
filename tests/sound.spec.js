@@ -340,9 +340,10 @@ test('every track of a situation is heard before any comes again', async ({ wp }
   await wp.page.addScriptTag({ url: '/assets/audio/tracks.js' });
   const r = await wp.run(() => {
     const row = (m, n) => Array.from({ length: n }, () => SOUND.pick(m).f);
-    return { day: row('day', 27), storm: row('storm', 8), morning: row('morning', 8), fog: row('fog', 10) };
+    return { day: row('day', 30), storm: row('storm', 8), morning: row('morning', 8), fog: row('fog', 10) };
   });
-  for (let i = 0; i < 27; i += 9) expect(new Set(r.day.slice(i, i + 9)).size).toBe(9);
+  for (let i = 0; i < 30; i += 10) expect(new Set(r.day.slice(i, i + 10)).size).toBe(10);
+  expect(new Set(r.storm.slice(0, 3)).size).toBe(3);
   expect(new Set(r.fog.slice(0, 5)).size).toBe(5);
   for (const k in r) for (let i = 1; i < r[k].length; i++) expect(r[k][i], k).not.toBe(r[k][i - 1]);
   // the morning's two are not all of a morning
