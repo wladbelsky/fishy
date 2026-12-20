@@ -104,6 +104,15 @@ test('in a browser: silent until a click, then the sea and a shanty that moves t
     { polling: 50, timeout: 30000 }
   );
   expect(await wp.run(() => SOUND.beds.rain.v)).toBeGreaterThan(0.05);
+  // it drowns the music, whatever is played
+  await wp.page.waitForFunction(
+    () =>
+      SOUND.now &&
+      SOUND.now.g &&
+      Math.abs(SOUND.now.g.gain.value / ((SOUND.set.musicVol / 100) * SOUND.GALE.music) - 1) < 0.15,
+    null,
+    { polling: 50 }
+  );
   // the user's own music silences ours, not the sea; a microphone hears nothing of us
   await wp.run(() => (SOUND.theirs = 'file'));
   await wp.page.waitForFunction(() => !SOUND.now && !SOUND.going.length, null, { polling: 50 });

@@ -47,7 +47,10 @@ const SOUND = {
   heard: null,
   RATE: 32000, // Hz the loops and the single sounds are kept at once decoded (there is nothing above 16 kHz in a sea)
   /* each bed's loudest, as a gain (the files are all as loud) */
-  BED: { sea: 0.75, storm: 0.9, rain: 0.34, hull: 0.73, shore: 0.42, ice: 0.3, engine: 1.1, winch: 1.2 },
+  BED: { sea: 0.75, storm: 1.9, rain: 0.34, hull: 0.73, shore: 0.42, ice: 0.3, engine: 1.1, winch: 1.2 },
+  /* in a full storm: how many times as loud the rain, a hit of the bow and a thunder are (they have the storm to be heard
+     over), and how much of itself the music is — the user: a storm is to drown the music, not the music a storm */
+  GALE: { rain: 1.7, bow: 1.4, thunder: 1.5, music: 0.6 },
   EASE: 1.6, // s a bed takes to rise and to go
   QUICK: { winch: 0.3 }, // … one that is switched
   /* how fast a bed is played (1: as it was made): [the engine ticking over, full ahead] */
@@ -232,7 +235,7 @@ const SOUND = {
       B = this.BED;
     L.sea = B.sea * Math.cos(rough) * (0.8 + 0.5 * WIND.k) * (1 - 0.3 * w.fog);
     L.storm = B.storm * Math.sin(rough);
-    L.rain = B.rain * Math.pow(w.rain, 0.6);
+    L.rain = B.rain * Math.pow(w.rain, 0.6) * this.gale('rain');
     L.hull = B.hull * near * Math.pow(way, 1.4) * (1 - 0.45 * Math.sin(rough));
     L.shore = B.shore * (1 - smoothstep(...this.SHORE, this.off.shore));
     L.ice =
@@ -243,6 +246,9 @@ const SOUND = {
     L.engine = B.engine * near * this.engine();
     L.winch = B.winch * near * this.winch();
     return L;
+  },
+  gale(k) {
+    return lerp(1, this.GALE[k], clamp(WEATHER.now.storm, 0, 1));
   },
   /* how loud the engine is (0 … 1). It is shut down while she lies at her berth, and when the telegraph is at stop */
   engine() {
@@ -375,7 +381,7 @@ const SOUND = {
     this.lastHit = i;
     const loud = x => 0.05 + 0.075 * x;
     this.one('bow', i, {
-      gain: (this.BOW * loud(k) * (CFG.cam === 'iso' ? 0.7 : 1)) / loud(d.k[j]),
+      gain: (this.BOW * this.gale('bow') * loud(k) * (CFG.cam === 'iso' ? 0.7 : 1)) / loud(d.k[j]),
       rate: rand(0.93, 1.07),
       pan: rand(-0.15, 0.15),
     });
@@ -388,7 +394,7 @@ const SOUND = {
       u = clamp((far - a) / (b - a), 0, 1);
     if (!d) return;
     this.one('thunder', randi(0, d.slots.length - 1), {
-      gain: lerp(1, 0.55, u) * lerp(0.6, 1, k),
+      gain: lerp(1, 0.55, u) * lerp(0.6, 1, k) * this.gale('thunder'),
       rate: rand(0.85, 1.05) * lerp(1.04, 0.92, u),
       pan: 0.6 * Math.sin(az - CAM.az * DEG),
       low: lerp(7000, 1500, u),
@@ -555,7 +561,7 @@ const SOUND = {
         if (f) this.start(f);
       }
     }
-    const v = this.set.musicVol / 100;
+    const v = (this.set.musicVol / 100) * this.gale('music');
     for (const c of [this.now, ...this.going]) {
       if (!c || !c.el) continue;
       if (c.to < c.vol) c.vol = Math.max(0, c.vol - dt * c.rate);
