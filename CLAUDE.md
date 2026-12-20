@@ -92,8 +92,8 @@ Update the status here when a stage is finished.
 13. **Installing as an app, and the save moved by a code** (the user, 2026-12-20: before the release; a code only, no QR).
 
 Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
-director), seasons (the waters already are the cold and the warm: only small things by the date on top of them, and after
-the release if at all), a pixel filter as a property.
+director), a pixel filter as a property. Not to be done (the user, 2026-12-20): seasons — the waters already are the cold
+and the warm.
 
 **The licence**: PolyForm Noncommercial 1.0.0 (`LICENSE.md`, `package.json`, README) since the sound was added — decided by
 the user, 2026-12-19; GPL-3.0 until then, and what was published before stays under it.
