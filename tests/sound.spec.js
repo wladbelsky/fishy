@@ -104,6 +104,15 @@ test('in a browser: silent until a click, then the sea and a shanty that moves t
     { polling: 50, timeout: 30000 }
   );
   expect(await wp.run(() => SOUND.beds.rain.v)).toBeGreaterThan(0.05);
+  // her machinery has a volume of its own: the sea silenced, the engine goes on, and the other way about
+  const gains = () => wp.run(() => [SOUND.bus.gain.value, SOUND.hers.gain.value, SOUND.beds.engine.v]);
+  const set = o => wp.run(o => Object.entries(o).forEach(([k, v]) => SOUND.change(k, v)), o);
+  await set({ sea: false, worksVol: 40 });
+  await wp.page.waitForFunction(() => SOUND.bus.gain.value < 0.01 && Math.abs(SOUND.hers.gain.value - 0.4) < 0.01);
+  expect((await gains())[2]).toBeGreaterThan(0.1);
+  await set({ sea: true, works: false });
+  await wp.page.waitForFunction(() => SOUND.bus.gain.value > 0.55 && SOUND.hers.gain.value < 0.01);
+  await set({ works: true });
   // the user's own music silences ours, not the sea; a microphone hears nothing of us
   await wp.run(() => (SOUND.theirs = 'file'));
   await wp.page.waitForFunction(() => !SOUND.now && !SOUND.going.length, null, { polling: 50 });

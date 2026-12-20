@@ -90,7 +90,8 @@ she puts to sea again. An order given meanwhile is carried out once she is out.
 ## Sound
 
 In a browser only: in Wallpaper Engine the music is your own. It begins with your first click on the page, since browsers
-allow none before it, and it is switched off, or set quieter, at the top of the ⚙ drawer.
+allow none before it. The shanties, the sea and her machinery (the engine and the winch) each have a switch and a volume at
+the top of the ⚙ drawer.
 
 - **The sea, the weather and the gulls** come from what is on the screen. The water runs along her side by her speed, and
   you hear her bow when it strikes a wave. Her engine hums as hard as it works, and falls silent when you ring it to stop;

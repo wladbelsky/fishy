@@ -35,7 +35,7 @@ function AUDIODATA(name, mime, b64) {
 const SOUND = {
   DIR: 'assets/audio/',
   KEY: 'fishy.sound', // what differs from `DEF`
-  DEF: { music: true, musicVol: 70, sea: true, seaVol: 60 },
+  DEF: { music: true, musicVol: 70, sea: true, seaVol: 60, works: true, worksVol: 70 },
   set: {},
   state: 'idle', // 'idle' → 'asking' → 'ready' | 'none' (nothing to play)
   theirs: '', // the user's own: 'file' (our music is silent), 'mic' (all of it: the microphone would hear us)
@@ -47,7 +47,8 @@ const SOUND = {
   heard: null,
   RATE: 32000, // Hz the loops and the single sounds are kept at once decoded (there is nothing above 16 kHz in a sea)
   /* each bed's loudest, as a gain (the files are all as loud) */
-  BED: { sea: 0.75, storm: 1.2, rain: 0.34, hull: 0.73, shore: 0.42, ice: 0.3, engine: 1.1, winch: 1.2 },
+  BED: { sea: 0.75, storm: 1.2, rain: 0.34, hull: 0.73, shore: 0.42, ice: 0.3, engine: 1.27, winch: 1.39 },
+  WORKS: ['engine', 'winch'], // … the beds that are her machinery: a switch and a volume of their own
   EASE: 1.6, // s a bed takes to rise and to go
   QUICK: { winch: 0.3 }, // … one that is switched
   /* how fast a bed is played (1: as it was made): [the engine ticking over, full ahead] */
@@ -94,7 +95,7 @@ const SOUND = {
   },
   /* something may be heard now */
   get live() {
-    return !!this.ctx && !this.locked && this.state === 'ready' && (this.set.music || this.set.sea);
+    return !!this.ctx && !this.locked && this.state === 'ready' && (this.set.music || this.set.sea || this.set.works);
   },
 
   init() {
@@ -105,7 +106,7 @@ const SOUND = {
     } catch (e) {
       /* no storage, or nonsense in it: as it comes */
     }
-    for (const k of ['musicVol', 'seaVol']) this.set[k] = clamp(+this.set[k] || 0, 0, 100);
+    for (const k of ['musicVol', 'seaVol', 'worksVol']) this.set[k] = clamp(+this.set[k] || 0, 0, 100);
     this.tell(); // (the drawer was made before)
     if (!this.allowed) return;
     // (a touch is a click to the browser only when the finger is lifted)
@@ -146,9 +147,12 @@ const SOUND = {
       lim.release.value = 0.25;
       lim.connect(c.destination);
       this.out = lim;
-      this.bus = c.createGain();
-      this.bus.gain.value = 0;
-      this.bus.connect(lim);
+      // (the sea and all that is in it; her machinery)
+      for (const b of ['bus', 'hers']) {
+        this[b] = c.createGain();
+        this[b].gain.value = 0;
+        this[b].connect(lim);
+      }
     }
     if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {});
   },
@@ -292,7 +296,7 @@ const SOUND = {
       if (!b.src) {
         b.g = this.ctx.createGain();
         b.g.gain.value = b.v = 0;
-        b.g.connect(this.bus);
+        b.g.connect(this.WORKS.includes(k) ? this.hers : this.bus);
         b.src = this.ctx.createBufferSource();
         b.src.buffer = b.buf;
         b.src.loop = true;
@@ -591,7 +595,7 @@ const SOUND = {
   tick(dt) {
     this.clock += dt;
     if (document.hidden || !this.ctx) return;
-    if (this.state === 'idle' && (this.set.music || this.set.sea)) this.ask();
+    if (this.state === 'idle' && (this.set.music || this.set.sea || this.set.works)) this.ask();
     if (this.state !== 'ready') return;
     // (put to sleep by the system: a call, another device)
     if (this.ctx.state !== 'running' && !this.locked && (this.wakeT = (this.wakeT || 0) - dt) < 0) {
@@ -599,8 +603,11 @@ const SOUND = {
       this.ctx.resume().catch(() => {});
     }
     this.music(dt);
-    const on = this.live && this.set.sea && this.theirs !== 'mic';
+    const may = this.live && this.theirs !== 'mic',
+      on = may && this.set.sea,
+      works = may && this.set.works;
     this.bus.gain.setTargetAtTime(on ? this.set.seaVol / 100 : 0, this.ctx.currentTime, 0.1);
+    this.hers.gain.setTargetAtTime(works ? this.set.worksVol / 100 : 0, this.ctx.currentTime, 0.1);
     if (on) {
       this.look(dt);
       this.sheet('bow');
@@ -608,6 +615,6 @@ const SOUND = {
       this.cries(dt);
     }
     const L = this.levels();
-    for (const k in this.BED) this.bed(k, on ? L[k] : 0, dt);
+    for (const k in this.BED) this.bed(k, (this.WORKS.includes(k) ? works : on) ? L[k] : 0, dt);
   },
 };

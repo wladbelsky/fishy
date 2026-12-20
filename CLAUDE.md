@@ -454,7 +454,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   `sea`, rain, hull by her way, surf near a coast, a faint colony of seals and gulls only near icebergs (the user).
   **Her engine** (the user): `engine()` by `SHIP.thr`, how loud and how fast it is played (`REVS`, `pace`); silent at her
   berth and with the telegraph at stop. **The trawl's winch** (the user): `winch()` by `TRAWL.phase`, only while something
-  is wound; heavier hauling than paying out. The bow's hits are 30 % down on what they were (`BOW`; the user).
+  is wound; heavier hauling than paying out. Both have a switch and a volume of their own in the drawer (`WORKS`, the gain
+  `hers`; the user), apart from the sea's. The bow's hits are 30 % down on what they were (`BOW`; the user).
   A new thing that sounds is a call from where it happens, or a row in `levels`.
 - **The music** (`situation`): storm, harbour / quay (by night), haul come at once, over the track that is playing; fog and
   the hours wait for it to end. A haul's music at most every `HAULS` s: there are two of them and she hauls all day.
@@ -464,6 +465,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **Levels** are measured, against the mixes the user approved: at the default volumes the calm sea and a track are about
   as loud as each other; **a storm stays under its
   music**, by some 2–3 dB as the ear has it (the user; louder than the music, the music was not heard at all). `BED` are gains, the files are all as loud.
+  Her engine at full ahead, and the winch, are about as loud as a track (the user, 2026-12-20: "a little louder" than the 2–3 dB
+  under it they were).
   What is to be heard over the sea needs a tone or a beat between 300 and 2000 Hz: the sea is noise and covers noise, and a
   small speaker gives no lows (the first engine and winch were not heard; the user).
 - **How it was made** (the machine-local folder `D:\ace_step`): the sounds by `src/fishy_snd/build.py` (the engine and
@@ -563,7 +566,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=126`.
+  WE's CEF caches aggressively. Current: `v=127`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
