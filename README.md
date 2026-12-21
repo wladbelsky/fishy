@@ -5,7 +5,8 @@ the whole day, and the music playing on your PC quietly animates the world aroun
 
 ![The trawler at dusk, her lights on](preview.gif)
 
-**[Watch it in a browser](https://wladbelsky.github.io/fishy/)** — nothing to install.
+**[Get it on the Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3860411189)** for Wallpaper
+Engine, or **[watch it in a browser](https://wladbelsky.github.io/fishy/)** — nothing to install.
 
 - **She fishes by herself**: finds a shoal, shoots her trawl, tows it, hauls it, and lands the catch in a harbour. After a
   few hauls the skipper goes looking for other waters.
@@ -30,6 +31,9 @@ the whole day, and the music playing on your PC quietly animates the world aroun
 (Until December 2026 Fishy was a pixel-art fisherman on a lake. He is in the repository's history.)
 
 ## Install
+
+From the Workshop: open [its page](https://steamcommunity.com/sharedfiles/filedetails/?id=3860411189) and press
+**Subscribe**; Wallpaper Engine downloads it and puts it among your wallpapers.
 
 From source: in Wallpaper Engine choose **Open Wallpaper → Open from File** and pick `project.json`, or copy the folder
 into `...\Steam\steamapps\common\wallpaper_engine\projects\myprojects\`.

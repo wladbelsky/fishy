@@ -4,10 +4,13 @@
 	"file": "index.html",
 	"preview": "preview.gif",
 	"type": "web",
-	"version": 2,
+	"version": 3,
 	"visibility": "public",
 	"ratingsex": "none",
 	"ratingviolence": "none",
+	"contentrating": "Everyone",
+	"workshopid": "3860411189",
+	"workshopurl": "steam://url/CommunityFilePage/3860411189",
 	"tags": [
 		"Landscape"
 	],
