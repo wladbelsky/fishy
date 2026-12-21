@@ -248,6 +248,11 @@ test('the aurora over a cold sea, the glow of a warm one: by night, under a clea
       };
     CAM.held = true;
     CAM.az = 20;
+    // (she steams away from the view: the skipper's legs go where they like, a rig is a reason too)
+    HELM.leg = { x: SHIP.x + Math.sin(0.35) * 5000, z: SHIP.z - Math.cos(0.35) * 5000, thr: 1, until: 1e9 };
+    // (a ship passing through the picture between two of them would be a difference too)
+    TRAFFIC.reset();
+    TRAFFIC.next = BEASTS.next = 1e9;
     const dark = await look({ aurora: 0, glow: 0 }),
       lights = await look({ aurora: 1, glow: 0 });
     o.sky = lights.top[1] - dark.top[1];

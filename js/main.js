@@ -236,6 +236,7 @@ function init() {
   RIG.init();
   WEATHER.init(scene);
   TRAFFIC.init(scene);
+  BEASTS.init(scene);
   HUD.init();
   BRIDGE.init();
   STUDIO.init();
@@ -364,6 +365,7 @@ function rebase() {
   LAND.rebase(dx, dz);
   WEATHER.rebase(dx, dz);
   TRAFFIC.rebase(dx, dz);
+  BEASTS.rebase(dx, dz);
   LIFE.rebase(dx, dz);
 }
 /* she is put somewhere else in the world (a test, a review sheet): the scene moved under her, what was near let go,
@@ -375,6 +377,7 @@ function jumpTo(x, z) {
   HELM.release();
   WAKE.reset();
   TRAFFIC.reset();
+  BEASTS.reset();
   SHIP.v = 0;
   SHIP.settle();
   PORT.reset();
@@ -605,6 +608,9 @@ const AWAY = {
     this.sail();
     if (this.far) {
       this.far = false;
+      // (whoever was with her was left behind long ago)
+      BEASTS.hide();
+      GHOST.reset();
       SHIP.settle();
       CAM.follow(0, true);
     }
@@ -681,6 +687,7 @@ function step(dt, away) {
   WATER.update(dt, PAL);
   if (!away) LAND.update(dt);
   TRAFFIC.update(dt);
+  BEASTS.update(dt);
   LIFE.update(dt);
   WEATHER.falling(dt);
   WAKE.update(dt, SHIP);

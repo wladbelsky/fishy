@@ -1,6 +1,7 @@
 'use strict';
 /* ===== The showroom (models.html): a model on its own, built by the same code as in the wallpaper =====
-   ?m=trawler | lighthouse0…2 | buoyN, buoyS, buoyE, buoyW, buoydanger, buoysafe | coaster | tanker, ?az= ?el= (degrees: where the camera stands, 0 = off her bow, 90 = off her starboard beam; how high),
+   ?m=trawler | lighthouse0…2 | buoyN, buoyS, buoyE, buoyW, buoydanger, buoysafe | coaster | tanker | box | ferry |
+   icebreaker | tug | tow | yacht | smack0…2 | lifeboat | tall | rig | whale | orca | dolphin, ?az= ?el= (degrees: where the camera stands, 0 = off her bow, 90 = off her starboard beam; how high),
    ?d= (metres), ?look=x,y,z, ?night=1 (lamps and windows lit), ?sea=0 (no waterline sheet), ?sun=az,el.
    Drag turns the view, the wheel zooms; the buttons are the usual views. Not part of the wallpaper: only looked at. */
 let renderer,
@@ -42,8 +43,27 @@ const SHOW = {
     },
     lighthouse: k => SHOW.kit(LAND.buildLighthouse(+k || 0), 'lighthouse', [3, 12, 0], 60),
     buoy: t => SHOW.kit(LAND.buildBuoy(t || 'N'), 'buoy ' + (t || 'N'), [0, 2.4, 0], 13),
-    coaster: () => SHOW.kit(TRAFFIC.coaster().group, 'coaster', [0, 6, 0], 150),
-    tanker: () => SHOW.kit(TRAFFIC.tanker().group, 'tanker', [0, 6, 0], 210),
+    coaster: () => SHOW.kit(SHIPS.coaster().group, 'coaster', [0, 6, 0], 150),
+    tanker: () => SHOW.kit(SHIPS.tanker().group, 'tanker', [0, 6, 0], 210),
+    box: () => SHOW.kit(SHIPS.box().group, 'container ship', [0, 12, 0], 300),
+    ferry: () => SHOW.kit(SHIPS.ferry().group, 'ferry', [0, 8, 0], 175),
+    icebreaker: () => SHOW.kit(SHIPS.icebreaker().group, 'icebreaker', [0, 9, 0], 160),
+    tug: () => SHOW.kit(SHIPS.tug().group, 'tug', [0, 3, 0], 46),
+    tow: () => SHOW.kit(SHIPS.tug().group, 'tug and barge', [-50, 3, 0], 190),
+    yacht: () => SHOW.kit(SHIPS.yacht().group, 'yacht', [0, 7, 0], 36),
+    smack: k => SHOW.kit(SHIPS.boat(+k || 0).group, 'small boat', [0, 1.6, 0], 15),
+    lifeboat: () => SHOW.kit(SHIPS.lifeboat().group, 'lifeboat', [0, 2.4, 0], 27),
+    tall: () => SHOW.kit(SHIPS.tall().group, 'tall ship', [0, 16, 0], 105),
+    carrier: () => SHOW.kit(SHIPS.group().group, 'a carrier group', [0, 30, 0], 900),
+    rig: () => SHOW.kit(SHIPS.rig().mesh, 'oil rig', [4, 30, 0], 165),
+    whale: () => SHOW.beast(() => BEASTS.humpback(), 'humpback', 19),
+    orca: () => SHOW.beast(() => BEASTS.orca(true), 'orca', 10),
+    dolphin: () => SHOW.beast(() => BEASTS.dolphin(), 'dolphin', 3.6),
+  },
+  beast(write, name, d) {
+    KIT.open();
+    write();
+    return this.kit(KIT.mesh(LAND.kitMat), name, [0, 0, 0], d);
   },
   kit(obj, name, look, d) {
     const group = obj.isGroup ? obj : new THREE.Group().add(obj);
@@ -54,7 +74,7 @@ const SHOW = {
     return { group, U: LAND.kitU, tris, name, look, d };
   },
   make(m) {
-    if (/^(lighthouse|buoy)/.test(m) || m === 'coaster' || m === 'tanker') {
+    if (!m.startsWith('trawler')) {
       LAND.kitU = KIT.uniforms();
       LAND.kitMat = KIT.material(LAND.kitU);
     }
@@ -83,7 +103,7 @@ function renderFrame() {
 }
 function step(dt) {
   T += dt;
-  if (SHOW.model) SHOW.model.tick(dt);
+  if (SHOW.model && SHOW.model.tick) SHOW.model.tick(dt);
 }
 function showInit() {
   const canvas = document.getElementById('c');

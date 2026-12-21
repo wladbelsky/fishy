@@ -421,7 +421,9 @@ test('her lamps: dark by day, lit from dusk — glows, windows, the deck and the
       };
     HELM.leg = { x: SHIP.x, z: SHIP.z, thr: 0, until: 1e9 };
     __t.sim(3);
-    o.day = [SHIP.lights, FX.glow.mesh.visible];
+    // (an oil rig's flare burns by day: the start has one in sight)
+    const rigs = [...LAND.items.values()].filter(it => it.kind === 'rig').length;
+    o.day = [SHIP.lights, FX.glow.k - 2 * rigs];
     CFG.fixedHour = 23;
     __t.sim(6);
     o.night = [SHIP.lights, FX.glow.mesh.visible, FX.glow.k];
@@ -434,7 +436,7 @@ test('her lamps: dark by day, lit from dusk — glows, windows, the deck and the
     return o;
   });
   expect(r.day[0]).toBeLessThan(0.01);
-  expect(r.day[1]).toBe(false);
+  expect(r.day[1]).toBe(0);
   expect(r.night[0]).toBeGreaterThan(0.98);
   expect(r.night[1]).toBe(true);
   expect(r.night[2]).toBeGreaterThanOrEqual(8);

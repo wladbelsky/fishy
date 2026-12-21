@@ -54,6 +54,10 @@ const WORLD = (() => {
       port: { bands: ['red'], top: 'can', rhythm: [1, 2], light: [1, 0.22, 0.14] },
       starboard: { bands: ['green'], top: 'cone', rhythm: [1, 2], light: [0.2, 1, 0.45] },
     },
+    /* oil rigs: of the cells with no island in them so many have one, where the water is neither shoal nor deep, and no
+       ice comes; she is kept so far off (and from what it stands on) */
+    RIG: { SHARE: 0.1, DEPTH: [50, 340], ICE: -0.5, OFF: 130 },
+    RIGS: ['Halfway', 'Long Tom', 'Bluewater', 'Old Nick', 'Merry Widow', 'Far Corner', 'Seven Wells', 'Lonely Jack'],
     /* the names of islands, by the water they lie in */
     NAMES: {
       cold: [
@@ -345,9 +349,12 @@ const WORLD = (() => {
         i0 = Math.floor(x / C),
         j0 = Math.floor(z / C);
       for (let di = -1; di <= 1; di++)
-        for (let dj = -1; dj <= 1; dj++)
-          for (const b of this.finish(this.cell(i0 + di, j0 + dj)).bergs)
+        for (let dj = -1; dj <= 1; dj++) {
+          const c = this.finish(this.cell(i0 + di, j0 + dj));
+          for (const b of c.bergs)
             if (Math.abs(x - b.x) < b.r + 40 && Math.hypot(x - b.x, z - b.z) < b.r * 1.15 + 25) return false;
+          for (const f of c.rigs) if (Math.hypot(x - f.x, z - f.z) < this.RIG.OFF) return false;
+        }
       return true;
     },
 
@@ -382,6 +389,7 @@ const WORLD = (() => {
         buoys = [],
         bergs = [],
         sights = [],
+        rigs = [],
         x0 = i * C,
         z0 = j * C,
         start = i === 0 && j === 0,
@@ -508,13 +516,21 @@ const WORLD = (() => {
           });
         }
       }
+      // (drawn from hashes, not from the cell's stream: what was there before stays where it was)
+      const G = this.RIG;
+      if (!start && !land.some(f => f.kind === 'island') && this.hash(i, j, 61) < G.SHARE && t > G.ICE) {
+        const x = x0 + C * (0.3 + 0.4 * this.hash(i, j, 62)),
+          z = z0 + C * (0.3 + 0.4 * this.hash(i, j, 63)),
+          name = this.RIGS[Math.floor(this.hash(i, j, 64) * this.RIGS.length)] + ' Rig';
+        rigs.push({ kind: 'rig', id: id(n++), x, z, name, rot: this.hash(i, j, 65) * Math.PI * 2 });
+      }
       for (const f of land)
         if (f.kind === 'island') {
           this.heads(f);
           // (whether there is a harbour on it; where it lies is worked out when it is asked for: `port`)
           f.harbour = start || (f.R > this.PORT.ISLE && this.hash(f.id, 51, 7) < this.PORT.SHARE);
         }
-      return { i, j, land, buoys, bergs, sights, done: false };
+      return { i, j, land, buoys, bergs, rigs, sights, done: false };
     },
     /* what the land took: a buoy or a berg on the rocks or in the shallows is not there; a light stands on its island.
        Worked out when first asked (the ground asks only the cells' land: a cell made never makes its neighbours') */
@@ -533,6 +549,11 @@ const WORLD = (() => {
       for (const b of c.buoys)
         Object.assign(b, { kind: 'buoy', mark: this.MARKS[b.type], phase: this.hash(b.id, 5, 9) * 20 });
       for (const f of c.land) if (f.light) this.lightOn(f);
+      c.rigs = c.rigs.filter(f => {
+        const d = this.depth(f.x, f.z);
+        return d > this.RIG.DEPTH[0] && d < this.RIG.DEPTH[1];
+      });
+      c.sights.push(...c.rigs);
       return c;
     },
     /* where an island's light stands: along its bearing `a` from the middle, at the last of the high ground before the

@@ -66,6 +66,8 @@ const LAND = {
     for (let k = 0; k < 3; k++) this.geo['light' + k] = this.buildLighthouse(k).geometry;
     for (const t in WORLD.MARKS) this.geo['buoy' + t] = this.buildBuoy(t).geometry;
     this.geo.floe = this.floeGeo();
+    this.geo.rig = SHIPS.rig();
+    this.geo.flame = SHIPS.flame().geometry;
     this.floes = new THREE.InstancedMesh(this.geo.floe, this.mat, this.FLOE_MAX);
     this.floes.count = 0;
     this.floes.frustumCulled = false;
@@ -79,6 +81,7 @@ const LAND = {
       new THREE.Mesh(this.whole(this.island({ kind: 'proto', id: -1, x: 0, z: 0, R: 1 }, true)), this.mat)
     );
     this.protos.add(this.kitMesh(this.geo.buoyN));
+    this.burn = new THREE.Color(1, 0.46, 0.14);
     scene.add(this.protos);
     this.map = { cx: NaN, cz: NaN, row: -1, buf: null };
     const N = this.MAP.N;
@@ -154,6 +157,16 @@ const LAND = {
       it.mesh = this.kitMesh(this.geo['buoy' + f.type]);
       it.mesh.position.set(f.x - ORIGIN.x, 0, f.z - ORIGIN.z);
       it.p = new V3();
+    } else if (f.kind === 'rig') {
+      const g = this.geo.rig,
+        m = (it.mesh = this.kitMesh(g.mesh.geometry)),
+        fl = this.kitMesh(this.geo.flame);
+      m.position.set(f.x - ORIGIN.x, 0, f.z - ORIGIN.z);
+      m.rotation.y = f.rot;
+      m.updateMatrixWorld();
+      fl.position.copy(m.localToWorld(new V3(...SHIPS.FLARE)));
+      it.extra.push(fl);
+      it.lamps = g.lamps.map(l => ({ ...l }));
     }
     this.items.set(f.id, it);
     if (!it.job) this.show(it);
@@ -959,6 +972,27 @@ const LAND = {
       s = CFG.cam === 'iso' ? base : Math.max(base, d * far);
     FX.glow.add(p, col, s, k);
   },
+  RIG_SEEN: 1900, // m
+  /* an oil rig: its lamps, its flare, which burns day and night and leans with the wind */
+  rig(it, on) {
+    const m = it.mesh,
+      f = it.extra[0],
+      q = 0.82 + 0.13 * Math.sin(T * 7.3) + 0.09 * Math.sin(T * 12.7 + 1) + 0.06 * Math.sin(T * 23.1);
+    TRAFFIC.lit(it.lamps, m, on * 1.3);
+    f.scale.set(1 + 0.25 * q, 0.75 + 0.45 * q, 1 + 0.25 * q);
+    f.rotation.set(0, -WIND.dir - 0.2 * Math.sin(T * 0.7), -0.25 - 0.6 * WIND.k, 'YZX');
+    for (const [h, s, k] of [
+      [5, 15, 0.75],
+      [12, 10, 0.4],
+    ]) {
+      this._p.set(0, h, 0).applyEuler(f.rotation).add(f.position);
+      this.glow(this._p, this.burn, s * (0.8 + 0.3 * q), k * q * lerp(0.7, 1.5, on), 0.02);
+    }
+    if (!it.met && !AWAY.on && Math.hypot(m.position.x - SHIP.x, m.position.z - SHIP.z) < this.RIG_SEEN) {
+      it.met = true;
+      TRAFFIC.met('rig');
+    }
+  },
   /* the buoys riding the sea, their lights; the lighthouses' flashes and beams */
   marks() {
     const cam = CAM.view.position,
@@ -985,7 +1019,8 @@ const LAND = {
             on * 1.3
           );
         }
-      } else if (it.light && it.mesh) {
+      } else if (it.kind === 'rig') this.rig(it, on);
+      else if (it.light && it.mesh) {
         const L = it.light,
           lp = this._p.set(L.x - ORIGIN.x, L.y + 21.15, L.z - ORIGIN.z),
           turn = L.phase + (T * TAU) / L.period,

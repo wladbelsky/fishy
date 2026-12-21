@@ -44,6 +44,7 @@ const LOG = {
     stormy: 0, // s in a storm, under an aurora, in a glowing sea
     aurora: 0,
     glow: 0,
+    met: {}, // what she has come by at sea (an id of MEET.KINDS) → how many times
     awards: {}, // id → when
     look: null,
   }),
@@ -84,6 +85,7 @@ const LOG = {
       if (o.waters && num(o.waters[z.name]) > 0) d.waters[z.name] = Math.floor(o.waters[z.name]);
     for (const id of Object.keys(o.ports || {}).slice(0, 500))
       if (num(o.ports[id]) > 0) d.ports[id.slice(0, 40)] = Math.floor(o.ports[id]);
+    for (const id of MEET.KINDS) if (o.met && num(o.met[id]) > 0) d.met[id] = Math.floor(o.met[id]);
     for (const q of AWARDS.LIST) if (o.awards && num(o.awards[q.id]) > 0) d.awards[q.id] = o.awards[q.id];
     d.look = AWARDS.look(o.look, d);
     const a = o.at,

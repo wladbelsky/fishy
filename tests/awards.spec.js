@@ -68,6 +68,7 @@ test('the awards: every row whole, every gift for an award there is, every award
   for (const k of F.KINDS) d.kinds[k.id] = { n: 1, kg: 1, best: k.kg[1] };
   Object.assign(d, { hauls: 500, landings: 99, landed: 25e4, big: F.MAX, deep: 520, nights: 99, dawns: 9, moons: 1 });
   Object.assign(d, { sailed: 1000 * A.MILE, still: 600, stormy: 180, aurora: 60, glow: 60 });
+  d.met = { dolphins: 1, whale: 1, orcas: 1, rig: 1, ghost: 1, carrier: 1 };
   for (const z of W.ZONES) d.waters[z.name] = 1;
   for (let i = 0; i < 10; i++) d.ports['p' + i] = 1;
   expect(A.due(d).map(a => a.id)).toEqual(ids);
@@ -306,7 +307,8 @@ test('every ornament is a thing on her, within a budget; putting them on makes n
     expect(x1, id).toBeLessThan(16);
     expect(y0, id).toBeGreaterThan(1);
     expect(y1, id).toBeLessThan(13.5);
-    expect(Math.max(-z0, z1), id).toBeLessThan(3.6);
+    // (what is painted lies on her plating, the broadest of her)
+    expect(Math.max(-z0, z1), id).toBeLessThan(id === 'orca' ? 3.95 : 3.6);
   }
   expect(r.glows).toBeGreaterThan(15);
   expect(r.made[0]).toBe(0);
@@ -373,6 +375,13 @@ for (const [name, size] of [
           })
           .map(e => e.className);
         o.in = y.top >= 0 && y.bottom <= innerHeight + 1 && y.right <= innerWidth + 1;
+        // (Wallpaper Engine's pages: no row goes under the foot and its arrows)
+        const foot = document.querySelector('#yard .foot').getBoundingClientRect().top;
+        o[t].push(
+          ...[...document.querySelectorAll('#yard .list > *')]
+            .filter(e => e.getBoundingClientRect().bottom > foot + 1)
+            .map(e => 'under the foot: ' + e.className)
+        );
       }
       // every award is on one of the pages
       const seen = new Set();
@@ -389,6 +398,36 @@ for (const [name, size] of [
     expect([...r.paint, ...r.extras, ...r.awards]).toEqual([]);
     expect(r.seen).toBe(r.all);
   });
+
+test('in a browser the yard’s lists scroll, and stay where they were scrolled to', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1280, height: 720 });
+  await wp.boot({ we: false, query: '?hour=12' });
+  const r = await wp.page.evaluate(() => {
+    const o = {},
+      list = () => document.querySelector('#yard .list');
+    YARD.toggle(true);
+    YARD.tab = 'awards';
+    YARD.draw();
+    o.awards = [document.querySelectorAll('#yard .aw').length, AWARDS.LIST.length];
+    o.arrows = document.querySelectorAll('#yard .foot .arrow').length;
+    o.scrolls = [getComputedStyle(list()).overflowY, list().scrollHeight > list().clientHeight];
+    YARD.tab = 'extras';
+    YARD.top = 0;
+    YARD.draw();
+    o.extras = [document.querySelectorAll('#yard .extra').length, AWARDS.EXTRAS.length];
+    list().scrollTop = 60;
+    list().dispatchEvent(new Event('scroll'));
+    const was = list().scrollTop;
+    document.querySelectorAll('#yard .extra')[0].click();
+    o.kept = [was > 0, list().scrollTop === was];
+    return o;
+  });
+  expect(r.awards[0]).toBe(r.awards[1]);
+  expect(r.extras[0]).toBe(r.extras[1]);
+  expect(r.arrows).toBe(0);
+  expect(r.scrolls).toEqual(['auto', true]);
+  expect(r.kept).toEqual([true, true]);
+});
 
 test('in a browser her name is typed in the yard: painted at once, the drawer’s too, there after a reload', async ({
   wp,

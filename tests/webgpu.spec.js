@@ -77,6 +77,25 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     }
     __t.sim(3);
     __t.render();
+    // what is met at sea: the rig near by, a whale, orcas, dolphins, the ghost
+    {
+      let g = null;
+      for (let r = 0; r < 12 && !g; r++) g = WORLD.near(0, 0, 8000 + r * 6000, 'sights').find(f => f.kind === 'rig');
+      jumpTo(g.x + 300, g.z);
+    }
+    __t.sim(1);
+    __t.render();
+    for (const k of ['whale', 'orcas', 'dolphins']) {
+      BEASTS.begin(k);
+      BEASTS.come = 1;
+      __t.sim(k === 'whale' ? 3 : 6);
+      for (const a of [BEASTS.whale, ...BEASTS.orcas, ...BEASTS.dolphins]) a.m.visible = a.m.visible || k === 'whale';
+      __t.render();
+    }
+    GHOST.appear();
+    GHOST.k = 1;
+    __t.sim(0.5);
+    __t.render();
     // a harbour: built with its island, the crane and the boxes, her lines, the boats, its lamps by night
     const P = WORLD.port(WORLD.near(0, 0, 6000, 'land').find(q => q.name === 'Gannet Rock'));
     jumpTo(P.berth.x, P.berth.z);

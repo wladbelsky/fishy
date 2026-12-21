@@ -21,7 +21,7 @@ const YARD = {
   CLOSE: 1.55, // how much nearer it comes
   UPRIGHT: 0.98, // … in a window held upright: the whole length of her is to be seen
   NEAREST: 230, // %: no nearer than this zoom (walking round her it would go through her gantry)
-  ROW: 58, // px an award takes
+  ROW: 53, // px an award is high (style.css, `#yard .aw`)
   open: false,
   tab: 'paint',
   page: 0,
@@ -52,6 +52,15 @@ const YARD = {
       '<path d="M-7,5 C-6,-1 -5,-5 -3.6,-7 M-3,6 C-2.4,0 -1,-4 0.4,-6.6 M1.2,5.4 C1.8,0 3,-3 4.4,-5.6 M5.2,6 C5.6,2.4 6.4,0 7.4,-2"/>',
     wave: '<path d="M-8,3 C-5,3 -5,-4 0,-4 C3.6,-4 4.6,-1 2.6,0.4 C1.4,1.2 0.2,0.2 0.8,-0.8 M0,-4 C6,-5 6,3 8,3 M-7,6.4 H7"/>',
     boat: '<path d="M-7.5,1 H7.5 L5,5.6 H-5 Z M-1,1 L5.4,-7.4 C6.6,-4 7,-2 6.8,0"/>',
+    dolphin:
+      '<path d="M-7.6,3.4 C-4,-4.6 4,-5.6 7.6,-1.4 C5,-1.6 3.2,-0.6 2,0.8 M-1.4,-3.6 L0.6,-6.4 L1.6,-3.4 M-7.6,3.4 L-7.8,6.2 M-7.6,3.4 L-5,4.6"/>',
+    whale:
+      '<path d="M0,6.8 V-1 C0,-3 -2,-5 -6.8,-5.6 C-5.2,-3 -3.2,-1.4 0,-1 C3.2,-1.4 5.2,-3 6.8,-5.6 C2,-5 0,-3 0,-1 M-6,6.8 H6"/>',
+    fin: '<path d="M-7.6,4.4 C-4,3.6 -2,1 -0.6,-7.6 C0.4,-3 2.6,1.6 7.6,4.4 M-7.6,6.8 H7.6"/>',
+    rig: '<path d="M-6,7 L-4.4,-1 M6,7 L4.4,-1 M-5.6,-1 H5.6 M-5.6,-2.6 H5.6 M-1.4,-2.6 L0,-8 L1.4,-2.6 M4.4,-1.8 L7.4,-6.4 M7,-6.8 C7.8,-7.8 6.8,-8.6 7.6,-9"/>',
+    ghost:
+      '<path d="M-6.4,4.4 H6.4 L4.6,7 H-4.6 Z M0,4.4 V-7.4 M-4.6,-5.6 C-2.6,-4.6 2.6,-4.6 4.6,-5.6 L4,-1.2 L1.8,-2.6 L-0.6,-0.8 L-2.6,-2 L-4.2,-0.6 Z"/>',
+    jet: '<path d="M0,-8 L1.3,-2.6 L7.4,2.4 V3.8 L1.3,2 L1,5 L3.4,6.8 V7.8 L0,7 L-3.4,7.8 V6.8 L-1,5 L-1.3,2 L-7.4,3.8 V2.4 L-1.3,-2.6 Z"/>',
   },
   METAL: { 1: ['#e7b184', '#8a4f26'], 2: ['#f3f5f6', '#7d8a92'], 3: ['#ffe9a0', '#b27a17'] },
 
@@ -186,6 +195,7 @@ const YARD = {
         () => {
           this.tab = id;
           this.page = 0;
+          this.top = 0;
           this.hint = '';
           this.draw();
         }
@@ -268,9 +278,35 @@ const YARD = {
         div('arrow', c, w, () => (this.turn += k)).title = 'Walk round her';
     }
   },
+  XROW: 46, // px an ornament is high (`#yard .extra`)
+  top: 0, // px the list is scrolled down (a browser's)
+  /* a list, and the foot under it with its `hint`; → the rows to draw, and `keep` once they are. In a browser it
+     scrolls (a wheel, a finger); Wallpaper Engine passes no wheel, so there it is in pages — of what fits once the
+     foot has its height (measured before it had, the last rows went under the arrows) */
+  list(B, div, rows, row, hint) {
+    const list = div('list', null, B),
+      foot = div('foot', null, B);
+    if (hint) div('hint', hint, foot);
+    if (!CFG.we) {
+      list.classList.add('scroll');
+      list.addEventListener('scroll', () => (this.top = list.scrollTop), { passive: true });
+      return { list, rows, keep: () => (list.scrollTop = this.top) };
+    }
+    const n = foot.children.length;
+    // (the arrows are there while it is measured: they take the hint's width)
+    this.pager(foot, div, 2);
+    const per = Math.max(2, Math.floor((list.clientHeight + this.GAP) / (row + this.GAP))),
+      pages = Math.ceil(rows.length / per);
+    while (foot.children.length > n) foot.lastChild.remove();
+    this.page = Math.min(this.page, pages - 1);
+    this.pager(foot, div, pages);
+    return { list, rows: rows.slice(this.page * per, (this.page + 1) * per), keep: () => {} };
+  },
+  GAP: 5, // px between two rows of a list (`#yard .list`)
   extras(B, div, d) {
-    const list = div('list', null, B);
-    for (const it of AWARDS.EXTRAS) {
+    const hint = this.hint || 'What she carries. Click to bring it aboard or put it ashore',
+      { list, rows, keep } = this.list(B, div, AWARDS.EXTRAS, this.XROW, hint);
+    for (const it of rows) {
       const open = AWARDS.open(it, d),
         on = d.look.extras.includes(it.id),
         a = AWARDS.row(it.by),
@@ -281,17 +317,25 @@ const YARD = {
       div('nm', open || !a.hidden ? it.name : '· · ·', r);
       div('by', open ? (on ? 'Aboard' : 'Ashore') : a.hidden ? 'a secret' : a.name, r);
     }
-    div('hint', this.hint || 'What she carries. Click to bring it aboard or put it ashore', div('foot', null, B));
+    keep();
+  },
+  /* ‹ 1 / 2 › under a list that does not fit */
+  pager(foot, div, pages) {
+    if (pages < 2) return;
+    const go = k => () => {
+      this.page = (this.page + k + pages) % pages;
+      this.draw();
+    };
+    div('arrow', '‹', foot, go(-1));
+    div('', `${this.page + 1} / ${pages}`, foot);
+    div('arrow', '›', foot, go(1));
   },
   awards(B, div, d) {
-    const list = div('list', null, B),
-      per = Math.max(2, Math.floor(list.clientHeight / this.ROW)),
-      // (what is new first, then the nearest to being earned, then what is had)
-      rank = a => (this.news.has(a.id) ? 2 : d.awards[a.id] ? -1 : a.hidden ? -0.5 : AWARDS.far(a, d) / a.of),
+    // (what is new first, then the nearest to being earned, then what is had)
+    const rank = a => (this.news.has(a.id) ? 2 : d.awards[a.id] ? -1 : a.hidden ? -0.5 : AWARDS.far(a, d) / a.of),
       all = AWARDS.LIST.slice().sort((a, b) => rank(b) - rank(a)),
-      pages = Math.ceil(all.length / per);
-    this.page = Math.min(this.page, pages - 1);
-    for (const a of all.slice(this.page * per, (this.page + 1) * per)) {
+      { list, rows, keep } = this.list(B, div, all, this.ROW);
+    for (const a of rows) {
       const got = d.awards[a.id],
         told = got || !a.hidden,
         r = div('aw' + (got ? ' got' : ''), null, list);
@@ -308,16 +352,7 @@ const YARD = {
       }
       if (this.news.has(a.id)) div('tag', 'NEW', r);
     }
-    const foot = div('foot', null, B);
-    if (pages > 1) {
-      const go = k => () => {
-        this.page = (this.page + k + pages) % pages;
-        this.draw();
-      };
-      div('arrow', '‹', foot, go(-1));
-      div('', `${this.page + 1} / ${pages}`, foot);
-      div('arrow', '›', foot, go(1));
-    }
+    keep();
   },
 
   /* ---- once a step: the button, the miles, the slips ---- */

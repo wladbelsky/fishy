@@ -86,14 +86,15 @@ Update the status here when a stage is finished.
    (UHD 770) measured, a look in Wallpaper Engine itself, the Workshop.
 11. **Sound, in a browser only** — done (2026-12-20): every sound and track picked by the user by ear. With it: she sails on
    while nobody looks. See "Sound" and "Performance & memory invariants".
-12. **Things met at sea, the first part** — planned, not begun (the user, 2026-12-20: before the release; by chance, and **no
-   log of them**). Each has its own water, hour and weather. A humpback (blow, back, flukes, now and then a breach), orcas in
+12. **Things met at sea, the first part** — done (2026-12-21; the user, 2026-12-20: before the release; by chance, and **no
+   log of them**). See "Things met at sea". Each has its own water, hour and weather. A humpback (blow, back, flukes, now and then a breach), orcas in
    cold water, dolphins at her bow in warm; a yacht, a container ship, a ferry with rows of lights, small fishing boats by
    the islands, a tug with a barge, an icebreaker in the ice, a tall ship (rare), a lifeboat that puts out in a storm; an
    oil rig with its flare, always in its place; a ghost ship in fog or by night, unlit, gone as she is come near (very rare).
    **Awards** for some, the log keeping no more than that it was met, and only with the page in sight: dolphins — a
    dolphin painted on her bow (the brass one, for landings, stays); the whale — its flukes on the funnel; orcas — a
-   black and white hull; the ghost — a pale green lantern at the mast; the rig — orange for the house.
+   black and white hull; the ghost — a pale green lantern at the mast; the rig — orange for the house; the carrier group
+   (a nod to the user's own wallpaper) — haze grey for the hull and the flags "Bravo Zulu" at the yardarm.
 13. **Harbours in more detail** — planned, not begun (the user, 2026-12-20: "the houses just stand in the grass"; the
    pier's arm ends in nothing). Streets first: the road up from the pier, a street along the shore, lanes to the doors, a
    square before the church, and the houses in rows along them, facing them. Then the houses (two storeys, wings, porches,
@@ -313,11 +314,47 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **The pilot** (js/helm.js, `pilot` / `plan`): whoever steers she keeps `SAFE` m of water under her and off the bergs —
   the heading wanted if it is clear for `LOOK` m, else the nearest that is, slower for a sharp one; stopped with none.
   A marker on land is moved out to the water (`seaward`).
-- **Ships on the horizon** (`TRAFFIC`): one coaster, one tanker, one trawler in another paint, built at the start
-  (hidden: warmed), let in every `GAP` s on a course through clear water passing `CPA` m off, let go when far.
+- **Ships passing** (`TRAFFIC`): see "Things met at sea".
 - `jumpTo(x, z)` (js/main.js) puts her anywhere in the world: the scene moved under her, what is near built at once.
   `?at=x,z` starts her there, `?wseed=N` is another world.
 - Tuning by eye (the world): `-g world`; one place: `SHOT='?hour=12&camera=iso' PRE='jumpTo(-9116, 15000);'` with `-g quick`.
+
+## Things met at sea (stage 12)
+- **js/meet.js is pure**: `MEET.SHIPS`, `BEASTS` — a row a kind: how common (`w`), its waters (`temp`), what is left of it
+  by night, in a storm, in a fog; a ship's speed, how far off she passes (`cpa`; `iso` under the isometric view, which sees a
+  hundred metres), how far off she is let in (`from`). `odds`, `choose` (a stream given), `haunted` (the ghost's hour).
+  `KINDS`: the ids the log keeps (`LOG.d.met`) — never changed. A new thing met is a row there and a model.
+- **The models** (js/ships.js, `SHIPS`): the kit's, in the land's kit material, each `{ group, lamps, len }` — the coaster,
+  tanker, a container ship, a ferry, an icebreaker, a tug with its barge on a line, a yacht (heeled), three small boats, a
+  lifeboat with a blue light (`blink`), a full-rigged ship (`rigged`: with `torn` her rags are the ghost's), the oil rig
+  (after the user's own Motherbase, js/platform.js there: the jacket, the derrick, the flare's boom — written with the
+  kit), its flame (`flame`, lamp-kind tongues). White water at a bow and astern is part of a hull (`foam`): the waves cover
+  it and give it back. Showroom: `?m=box|ferry|…`, sheet `-g fleet`.
+- **Ships** (`TRAFFIC`, js/traffic.js): one of each, hidden from the start; every `GAP` s `MEET.choose` says which may come
+  (at most `MOST` at once; a storm's not counted, the same not again for `REST` s). Big ones start on the horizon anywhere;
+  those let in nearer than `NEAR` are laid across the view, where she will be by then. They pass through clear water; one
+  whose way leads at her turns, what lies in her way moves off (`keep`). The small boats work the shallows off an island
+  near her (`fishers`).
+- **The beasts** (`BEASTS`, js/beasts.js): one sort at a time, every `GAP` s, where its row allows and the water is deep
+  enough (`DEEP`); one not met yet is likelier (`NEW`). **More of their time is spent out of the water than a real one
+  spends**: a wallpaper is looked at now and then. The whale comes up `NEAR` ahead of her, breathes (the blow is spray),
+  sounds with her flukes up, and the last time may breach; orcas pass along her side; dolphins ride before her stem
+  (never under it: `STEM`, `CLEAR`) as long as she makes way, a leap higher on a beat. Their bodies arch in the vertex
+  shader by a uniform of each mesh's own (`material`: bend, the tail's lift); dolphins are drawn `BIG`.
+- **The rig** is the world's (`WORLD.RIG`, `RIGS`): a cell with no island may have one, in water of `DEPTH`, never in the
+  ice; `clear` keeps her `OFF` it; it is a sight (the compass names it, the skipper's legs like it). js/land.js builds it as an
+  item, its flame leaning with `WIND`, its lamps and the flare's glow by `TRAFFIC.lit`.
+- **The ghost** (`GHOST`, js/traffic.js): `MEET.GHOST` a second of her hour; she comes out of nothing ahead of the view,
+  keeps pace, level on a sea that does not move her, and is gone once come near (`SHY`). A material of her own: pale, her edges
+  alone catching green, thinned by a drifting noise; **the green is round her, not on her** (the user, 2026-12-21: without
+  it she was a sailing ship in a fog; painted green she was no ghost): a haze of glows about her hull and up her masts
+  (`AURA`) and small fires at her mastheads, yards, bow and stern (`FIRES`).
+- **Met** (`TRAFFIC.met`): close enough to be seen (`SEEN`; a beast when it is out by her), **with the page in sight**
+  (not while `AWAY` works off a pause) → `LOG.d.met[id]`. The awards: dolphins, the whale, orcas, the rig, the ghost, the carrier group
+  ("Strike group", the user, 2026-12-21); what they open — a dolphin painted on her bows, a humpback's flukes on the
+  funnel, the orca hull (with its white: `RIG`'s `orca`, shown with that paint), rig orange for the house, the ghost's
+  lantern at the mast, haze grey for the hull and the flags B and Z ("well done") on her starboard yardarm (`RIG.BZ`).
+- Sheets: `-g fleet` (the models), `-g meets` (`MEETS=2` its second half: ships, the rig, the ghost).
 
 ## Fishing (stage 4)
 - **js/fish.js is pure** (the time is given to it): `near(x, z, R, t)` — the shoals round a place. A cell of `CELL` m
@@ -411,7 +448,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - By hand: `TRAWL.hold = 4500` and wait; `PORT.begin(PORT.near, true)`. Sheet: `-g harbour`.
 
 ## Awards and paint (stage 7)
-- **js/awards.js is pure** (the log is given to it): `LIST` — 31 awards, a row each: a number to reach (`of`) and where
+- **js/awards.js is pure** (the log is given to it): `LIST` — 37 awards, a row each: a number to reach (`of`) and where
   the log has it (`get`); `PAINT` — the colours of hull, house, trim and funnel band; `EXTRAS` — the ornaments; each
   from the start or `by` an award. **An id is in people's logs: never changed, never used again.** A new award or paint
   is a row; an ornament also wants its mesh in js/rig.js. No number is asked for that the world cannot give (tested).
@@ -532,7 +569,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → front → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → traffic → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → sound → main → properties → settings`.
+- Load order: `world → fish → front → meet → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → ships → traffic → beasts → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → sound → main → properties → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -542,6 +579,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/world.js` | **pure**: `WORLD` — the sea as a function of a seed: noise (`hash`, `stream`, `noise`, `fbm`), the zones (`temp`, `zone`, `ZONES`), the ground (`base`, `ground(x, z, out)`, `depth`, `rise`, `clear`), the cells (`cell`, `make`, `finish`, `near`; islands, skerries, banks, buoys with `MARKS`, bergs, lights: `lightOn`), the floes (`floes`), names (`NAMES`, `name`) |
 | `js/fish.js` | **pure**: `FISH` — the kinds (`KINDS`), what lives where (`living`), shoals by place and time (`cell`, `near`), a haul's make-up (`haul`) |
 | `js/front.js` | **pure**: `FRONT` — the weather by time (`b`, `fog`, `row`, `KEYS`, `at`, `HELD`, `name`) |
+| `js/meet.js` | **pure**: `MEET` — what is met at sea: the rows of ships and beasts (`SHIPS`, `BEASTS`), `odds`, `choose`, `haunted`, the ids the log keeps (`KINDS`) |
 | `js/awards.js` | **pure**: `AWARDS` — the awards (`LIST`, `far`, `due`), paints and ornaments (`PAINT`, `EXTRAS`, `open`, `gifts`, `look`), a name as it is painted (`called`) |
 | `js/core.js` | utils (`clamp`, `lerp`, `smoothstep`, `rand`, `seeded`…), `CFG`, `QS`, the quality presets (`gpuName`, `weakGPU`, `CFG.low` / `samples` / `dpr`, `CFG.perf`), the day cycle (`DAY_KEYS`, `dayPalette`, `skyBodies`, `sceneHour`), `moonPhase`, the generated textures `TEX` (`noise`, `ripple`: tileable, from `seeded` streams — `tileNoise`, `dataTex`) |
 | `js/audio.js` | `AudioAnalyzer` — **a verbatim copy** of music-engine's `js/core/audio.js` (not formatted, in `.prettierignore`); `DemoSource`, `WebAudioSource` |
@@ -553,7 +591,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint, still)` → `{ group, U, mat, parts: { body, radar, drum, roll, doors, warps, heap, cover }, lamps, floodA / floodB, tick }`, `between` (a wire's matrix) |
 | `js/land.js` | `LAND`: the world drawn round the camera — islands and skerries as meshes of the ground (`island`, a generator worked a few rows a step: `jobs`), the land's material (`material`: colour, grain, strata, the surf), bergs (`berg`), floes (`floeGeo`, `floeStep`: one instanced mesh, shoved aside by her), lighthouses and buoys of the kit (`buildLighthouse`, `buildBuoy`, `kitMat`), the beams (`beamMesh`), the lights' rhythms (`marks`, `rhythm`, `glow`), the sea's map of depths (`dtex`, `mapStep`), `scan` / `build` / `drop`, `refresh`, `rebase`, `sight` |
 | `js/harbour.js` | `HARBOUR`: a harbour as it is seen — the pier, the moles, the village (`build`, `house`, `church`), boats, the crane, boxes and lines (`stage`, `swing`, `moor`), lamps and the lee (`update`) |
-| `js/traffic.js` | `TRAFFIC`: ships on the horizon — a coaster and a tanker of the kit (`shell`, `house`, `coaster`, `tanker`) and a trawler in another paint, let in on a course through clear water (`launch`), riding the sea, their lights |
+| `js/ships.js` | `SHIPS`: the models of others — the hull (`hull`, `shell`, `foam`), `house`, `ports`, `lights`; the ships, the small craft, the full-rigged ship (`rigged`), the oil rig (`rig`, `lattice`, `FLARE`) and its flame |
+| `js/traffic.js` | `TRAFFIC`: the ships passing — let in by `MEET` (`admit`, `launch`, `fishers`), kept off her (`keep`), riding the sea, their lights (`lit`), `met`; `GHOST`: the ship that is not there |
+| `js/beasts.js` | `BEASTS`: the whale, orcas, dolphins — their bodies (`spindle`, `patch`, `flukes`, `fin`), the arching material, when they come (`begin`, `end`), how they move (`breathe`, `surface`, `school`) |
 | `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step) and `spray` (`Spray`: a pool of drops), each one instanced sprite |
 | `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
 | `js/log.js` | `LOG`: what is kept (`read`, `save`, `take`, `place`, `quest`) |
@@ -591,7 +631,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=130`.
+  WE's CEF caches aggressively. Current: `v=137`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -618,14 +658,15 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **`localStorage` keys are prefixed `fishy.`**: `file://` pages share one origin with the sibling wallpapers. Every
   access is wrapped — storage throws in private mode, is per monitor in WE and is wiped by its screensaver mode.
 - **No scrolling UI and no keyboard.** WE passes clicks and mouse movement to the wallpaper, not the wheel or keys.
-  Long content gets paged click targets.
+  Long content gets paged click targets. **In a browser the yard's lists scroll** (the user, 2026-12-21: a telephone and a
+  PC; `YARD.list`), in Wallpaper Engine they are pages of what fits once the foot under them has its arrows.
 - **The code is formatted by Prettier** (`.prettierrc.json`: 120 wide, single quotes; the version pinned in
   `package.json`): `npm run format` (or `tools/format.ps1` in Docker) after editing; a test fails on a file left
   unformatted. **A comment goes on a line of its own, or at a line's end with nothing after it** — a `// note` in the
   middle of a dense line hid the code after it some ten times in the sibling projects; a test looks for it. A block
   comment before code on the same line is tied to that code by Prettier: put a note on the code before as `// …` at
   that line's end. `const` scratch vectors at module level; short comments that say *why*.
-- **Pure files** (js/world.js, js/fish.js, js/front.js, js/awards.js) use no THREE, DOM, `Date` or
+- **Pure files** (js/world.js, js/fish.js, js/front.js, js/meet.js, js/awards.js) use no THREE, DOM, `Date` or
   `Math.random`: a seed is the same world everywhere and the rules can be tested without a screen. Generation draws
   from its own `seeded()` stream; a new thing drawn from a stream gets a stream of its own.
 - Sim time is `T` (advances only in `step(dt)`); real time is `RT()` (audio, beat gaps). `?simclock` makes `RT()` the
@@ -747,6 +788,10 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   - `tests/sound.spec.js`: the files listed, there and credited; nothing of it in Wallpaper Engine; nothing asked for before a
     click, then the sea and a shanty the analyzer hears, a storm's after it; the bow heard at the moment it strikes,
     thunder after its flash; the engine by its revolutions, the winch only while it winds, the bell at an order; the situations; the order of the tracks; the settings kept, a copy without the files.
+  - `tests/meet.spec.js`: js/meet.js run alone (odds by water, hour and weather; the ghost's hour), the rigs of
+    js/world.js (the depth, the same every time, kept off), every ship let in through clear water and none running her
+    down, the small boats by an island, the whale, orcas and dolphins (seen, gone, never through her), the ghost, the log's
+    marks only in sight, an award, nonsense in the log.
   - `tests/away.spec.js`: an hour out of sight (hauls, never aground, afloat and the land built when seen), what is counted
     and what is not.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright
@@ -758,7 +803,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|cover|quick"] --trace off` →
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|fleet|meets|cover|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
   bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
   its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in

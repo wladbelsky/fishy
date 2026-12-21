@@ -280,7 +280,7 @@ const SOUND = {
       z = ORIGIN.z + SHIP.z,
       near = (R, what, r) =>
         WORLD.near(x, z, R, what).reduce((m, f) => Math.min(m, Math.hypot(f.x - x, f.z - z) - r(f)), 1e9);
-    this.off.shore = near(4500, 'sights', f => f.R || 0);
+    this.off.shore = near(4500, 'sights', f => (f.kind === 'rig' ? -1e6 : f.R || 0));
     this.off.ice = near(this.ICE[1] + 200, 'bergs', f => f.r);
   },
   bed(k, want, dt) {
@@ -624,6 +624,8 @@ const SOUND = {
     if (on) {
       this.look(dt);
       this.sheet('bow');
+      // (her bell is wanted at once when it is: a click may be the first thing the page hears)
+      this.sheet('bell');
       if (WEATHER.now.storm > 0.02) this.sheet('thunder');
       this.cries(dt);
     }

@@ -27,6 +27,7 @@ const RIG = {
     this.want = { hull: new THREE.Color(), house: new THREE.Color(), trim: new THREE.Color(), band: new THREE.Color() };
     this.names();
     this.build();
+    this.build2();
     this.dress(true);
   },
   /* the look as the log has it, put on; `at once`: the start */
@@ -37,6 +38,8 @@ const RIG = {
       if (atOnce) this.slots[part].value.copy(this.want[part]);
     }
     for (const id in this.toys) this.toys[id].visible = l.extras.includes(id);
+    // (the orca's paint has its white with it)
+    this.toys.orca.visible = l.hull === 'orca';
     this.write();
   },
   name() {
@@ -108,6 +111,9 @@ const RIG = {
     });
     this.plate = { cv, tex, mat, ink, meshes };
   },
+  LEAP: 1.4, // how much larger the painted dolphin is than it was drawn
+  LEAPS: [0.855, 2.72], // where she has it: the station, the height (m), below the forecastle's belting, by the anchor
+  BZ: { W: 1.0, H: 0.68, GAP: 0.1 }, // the signal flags: m long, high, between the two
   BOW: [0.665, 0.85, 2.32, 2.86], // stations from, to; heights from, to (m over her waterline)
   STERN: [1.42, 1.9, 1.5], // heights from, to; half its breadth
   write() {
@@ -373,6 +379,301 @@ const RIG = {
     this.toys.boat.add(boat);
   },
 
+  /* ---- what was given for what is met at sea ---- */
+  /* a flat picture on her plating: `pts` [along, up] in metres round (u0, y0) of the hull, so far off it.
+     `onPlate`: along is measured on the plating itself — by stations alone a picture near the stem, where she narrows,
+     comes out drawn long (the dolphin did; the orca's white was drawn so, and is kept); and any outline is cut into
+     triangles, not only one seen whole from its middle */
+  decal(c, s, u0, y0, pts, off, onPlate = false) {
+    const T = TRAWLER,
+      at = ([a, b]) => {
+        const y = y0 + b,
+          u = onPlate ? this.walk(u0, y, s, a) : u0 + a / T.LEN,
+          p = T.pt(u, y, s),
+          n = T.nrm(u, y, s);
+        return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
+      },
+      mid = pts.reduce((m, p) => [m[0] + p[0] / pts.length, m[1] + p[1] / pts.length], [0, 0]);
+    if (!onPlate) {
+      KIT.ink(c, KIND.paint).fan([at(mid), ...pts.map(at), at(pts[0])]);
+      return;
+    }
+    // (each triangle turned to face out of her)
+    const P = pts.map(at),
+      out = T.nrm(u0, y0, s);
+    KIT.ink(c, KIND.paint);
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(
+      pts.map(q => new THREE.Vector2(q[0], q[1])),
+      []
+    )) {
+      const [a, b, d] = [P[i], P[j], P[k]],
+        nx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]),
+        nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]),
+        ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]);
+      if (nx * out[0] + ny * out[1] + nz * out[2] < 0) KIT.tri(a, d, b);
+      else KIT.tri(a, b, d);
+    }
+  },
+  /* the station `a` m along her plating from u0, at the height y */
+  walk(u0, y, s, a) {
+    const du = Math.sign(a) * 0.0005;
+    let u = u0,
+      p = TRAWLER.pt(u, y, s),
+      left = Math.abs(a);
+    while (left > 1e-6) {
+      const q = TRAWLER.pt(u + du, y, s),
+        d = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+      if (d >= left) return u + (du * left) / d;
+      left -= d;
+      u += du;
+      p = q;
+    }
+    return u;
+  },
+  build2() {
+    const K = KIT,
+      M = SHIP.model,
+      { wxa, ry, bd } = M.spots,
+      toy = (id, fn) => {
+        K.open();
+        fn();
+        const m = K.mesh(M.mat);
+        m.visible = false;
+        M.group.add(m);
+        return (this.toys[id] = m);
+      },
+      // (a curve through a few points, closed, as a ring of many)
+      ring = (q, n = 6) => {
+        const out = [];
+        for (let i = 0; i < q.length; i++)
+          for (let k = 0; k < n; k++) {
+            const t = k / n,
+              a = q[(i - 1 + q.length) % q.length],
+              b = q[i],
+              c = q[(i + 1) % q.length],
+              d = q[(i + 2) % q.length],
+              f = j =>
+                0.5 *
+                (2 * b[j] +
+                  (c[j] - a[j]) * t +
+                  (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t +
+                  (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
+            out.push([f(0), f(1)]);
+          }
+        return out;
+      };
+    /* ---- a dolphin painted on either bow, leaping: the back arched, the tail down by the anchor, the head aft over
+       the name (m; the head +x, turned aft on the hull). The user's word, 2026-12-21: a leaping dolphin, as on a sign */
+    const leaper = {
+      body: [
+        [-0.6, -0.267],
+        [-0.613, -0.083],
+        [-0.583, 0.117],
+        [-0.508, 0.292],
+        [-0.408, 0.417],
+        [-0.313, 0.508],
+        [-0.367, 0.547],
+        [-0.42, 0.58],
+        [-0.413, 0.617],
+        [-0.342, 0.637],
+        [-0.2, 0.63],
+        [0.0, 0.592],
+        [0.2, 0.525],
+        [0.367, 0.433],
+        [0.458, 0.35],
+        [0.483, 0.292],
+        [0.558, 0.253],
+        [0.597, 0.2],
+        [0.567, 0.142],
+        [0.467, 0.137],
+        [0.333, 0.167],
+        [0.167, 0.147],
+        [0.033, 0.13],
+        [-0.017, 0.033],
+        [-0.117, -0.05],
+        [-0.208, -0.097],
+        [-0.242, -0.067],
+        [-0.217, 0.008],
+        [-0.203, 0.117],
+        [-0.3, 0.067],
+        [-0.383, -0.05],
+        [-0.43, -0.167],
+        [-0.437, -0.283],
+        [-0.367, -0.292],
+        [-0.258, -0.333],
+        [-0.22, -0.383],
+        [-0.3, -0.425],
+        [-0.392, -0.453],
+        [-0.433, -0.483],
+        [-0.467, -0.567],
+        [-0.542, -0.642],
+        [-0.583, -0.653],
+        [-0.608, -0.617],
+        [-0.592, -0.5],
+        [-0.583, -0.383],
+      ],
+      belly: [
+        [0.55, 0.172],
+        [0.35, 0.185],
+        [0.15, 0.168],
+        [0.05, 0.152],
+        [0.07, 0.235],
+        [0.2, 0.275],
+        [0.37, 0.262],
+        [0.5, 0.215],
+      ],
+      eye: [[0.367, 0.325]][0],
+    };
+    toy('leaper', () => {
+      for (const s of [1, -1]) {
+        const the = (c, pts, off) =>
+          this.decal(
+            c,
+            s,
+            ...this.LEAPS,
+            pts.map(p => [-p[0] * this.LEAP, p[1] * this.LEAP]),
+            off,
+            true
+          );
+        the(0x9cc7e0, ring(leaper.body, 4), 0.02);
+        the(0xf4f7f8, ring(leaper.belly, 4), 0.026);
+        const [ex, ey] = leaper.eye;
+        the(
+          0x0d1418,
+          Array.from({ length: 8 }, (_, k) => [
+            ex + 0.024 * Math.cos((k / 8) * TAU),
+            ey + 0.024 * Math.sin((k / 8) * TAU),
+          ]),
+          0.032
+        );
+      }
+    });
+    // ---- a humpback's flukes, dark blue, on both sides of the funnel
+    toy('flukes', () => {
+      for (const s of [1, -1]) {
+        const z = y => s * (0.6 - (0.1 * y) / 2.5 + 0.012),
+          p = (x, y) => [1.0 + x, bd + y, z(y)],
+          tail = ring(
+            [
+              [0, -0.05],
+              [-0.08, 0.42],
+              [-0.5, 0.82],
+              [-0.36, 0.86],
+              [0, 0.62],
+              [0.36, 0.86],
+              [0.5, 0.82],
+              [0.08, 0.42],
+            ],
+            4
+          );
+        K.ink(0x22384f, KIND.paint).fan([
+          p(0, 0.6),
+          ...tail.map(q => p(q[0], q[1] + 0.35)),
+          p(tail[0][0], tail[0][1] + 0.35),
+        ]);
+      }
+    });
+    // ---- the ghost's lantern on the mast: a cage of brass, a pale green light in it
+    const lamp = [wxa + 1.18, ry + 3.15, 0];
+    toy('lantern', () => {
+      K.ink(0x8a7a3a, KIND.paint).box(lamp[0], lamp[1] + 0.22, 0, 0.22, 0.05, 0.22);
+      K.box(lamp[0], lamp[1] - 0.2, 0, 0.24, 0.05, 0.24);
+      for (const x of [-1, 1]) for (const z of [-1, 1]) K.box(lamp[0] + x * 0.1, lamp[1], z * 0.1, 0.025, 0.42, 0.025);
+      K.ink(0x6dffb4, KIND.lamp).box(lamp[0], lamp[1], 0, 0.15, 0.32, 0.15);
+      K.ink(0x23262a, KIND.dark).cyl([lamp[0], lamp[1] + 0.24, 0], [lamp[0] - 0.12, lamp[1] + 0.5, 0], 0.012, 0.012, 4);
+    });
+    this.lantern = { p: lamp, w: new V3(), c: new THREE.Color(0x5dffa8) };
+    /* ---- Bravo Zulu, "well done" in the navies' flags, on the starboard yardarm: B (red, swallow-tailed) over Z
+       (yellow, blue, red, black); each flies aft, a little out from the halyard */
+    toy('bz', () => {
+      const x0 = wxa + 1.06,
+        z0 = 1.18,
+        { W, H, GAP } = this.BZ,
+        flag = (top, parts) => {
+          const at = (u, v) => [x0 - 0.04 - u * W, top - v * H, z0 + 0.06 * u * Math.sin(u * 3.2)];
+          for (const [c, pts] of parts) K.ink(c, KIND.paint).fan(pts.map(q => at(q[0], q[1])));
+        },
+        mid = [0.5, 0.5];
+      K.ink(0xe8e2d0, KIND.rope);
+      K.tube(
+        [
+          [x0, ry + 3.2, z0],
+          [x0, ry + 0.02, z0],
+        ],
+        0.012,
+        4
+      );
+      const top = ry + 3.08;
+      flag(top, [
+        [
+          0xc8282a,
+          [
+            [0, 0.5],
+            [0, 0],
+            [1, 0],
+            [0.72, 0.5],
+            [1, 1],
+            [0, 1],
+          ],
+        ],
+      ]);
+      flag(top - H - GAP, [
+        [0xf2c318, [[0, 0], [1, 0], mid]],
+        [0x1d4f9c, [[1, 0], [1, 1], mid]],
+        [0xc8282a, [[1, 1], [0, 1], mid]],
+        [0x141414, [[0, 1], [0, 0], mid]],
+      ]);
+    });
+    // ---- the orca's white: a patch behind the eye, her belly, a grey saddle
+    toy('orca', () => {
+      for (const s of [1, -1]) {
+        const f = p => [p[0] * s, p[1]];
+        this.decal(
+          0xf2f3ef,
+          s,
+          0.88,
+          3.15,
+          ring([
+            [-0.9, -0.1],
+            [-0.1, 0.12],
+            [0.7, 0.12],
+            [0.2, -0.16],
+            [-0.5, -0.22],
+          ]).map(f),
+          0.016
+        );
+        this.decal(
+          0xf2f3ef,
+          s,
+          0.5,
+          1.55,
+          ring([
+            [-5, -0.1],
+            [-2, 0.28],
+            [2.5, 0.35],
+            [5.5, 0.1],
+            [3, -0.2],
+            [-2.5, -0.22],
+          ]).map(f),
+          0.016
+        );
+        this.decal(
+          0x777f84,
+          s,
+          0.2,
+          2.7,
+          ring([
+            [-1.4, -0.1],
+            [0, 0.22],
+            [1.4, -0.06],
+            [0, -0.26],
+          ]).map(f),
+          0.016
+        );
+      }
+    });
+  },
+
   /* ---- every step: paint that dries, the cat's tail, the lights ---- */
   update(dt) {
     this.t += dt;
@@ -383,6 +684,15 @@ const RIG = {
       // (now and then it has a thought)
       const a = Math.sin(this.t * 0.31) > 0.4 ? 1 : 0.15;
       this.tail.rotation.y = 0.35 + a * 0.5 * Math.sin(this.t * 1.9);
+    }
+    if (this.toys.lantern.visible) {
+      const L = this.lantern;
+      FX.glow.add(
+        SHIP.local(_rp.set(...L.p), L.w),
+        L.c,
+        1.1,
+        0.25 + 0.85 * SHIP.lights + 0.08 * Math.sin(this.t * 1.7)
+      );
     }
     if (this.toys.lights.visible && SHIP.lights > 0.02)
       for (let i = 0; i < this.bulbs.length; i++) {

@@ -102,6 +102,110 @@ test('model', async ({ wp }) => {
   );
 });
 
+/* what is met at sea (stage 12), on its own: ships, the oil rig, beasts, in the showroom */
+test('fleet', async ({ wp }) => {
+  await wp.boot({ url: '/models.html', query: '?m=box' });
+  const show = (m, az = 125, el = 12, d = 0, night = false, sea = true) =>
+    `scene.remove(SHOW.model.group); SHOW.model = SHOW.make('${m}'); scene.add(SHOW.model.group); SHOW.look = SHOW.model.look;` +
+    ` SHOW.az = ${az}; SHOW.el = ${el}; SHOW.d = (${d} || SHOW.model.d); SHOW.night = ${night}; SHOW.sea.visible = ${sea}; SHOW.light(); SHOW.place();`;
+  await sheet(
+    wp,
+    'fleet.jpg',
+    4,
+    [
+      ['container ship', show('box')],
+      ['ferry', show('ferry', 60)],
+      ['ferry · night', show('ferry', 60, 12, 0, true)],
+      ['icebreaker', show('icebreaker', 50)],
+      ['tug', show('tug', 60, 16)],
+      ['tug and barge', show('tow', 70, 14)],
+      ['yacht', show('yacht', 120, 8)],
+      ['small boats', show('smack1', 60, 18)],
+      ['lifeboat', show('lifeboat', 55, 12)],
+      ['tall ship', show('tall', 60, 8)],
+      ['tall ship · astern', show('tall', 150, 10)],
+      ['a carrier group', show('carrier', 60, 16)],
+      ['the carrier', show('carrier', 35, 14, 380)],
+      ['the rig', show('rig', 60, 8)],
+      ['the rig · night', show('rig', 150, 14, 0, true)],
+      ['humpback', show('whale', 60, 18, 0, false, false)],
+      ['orca', show('orca', 60, 12, 0, false, false)],
+      ['dolphin', show('dolphin', 60, 12, 0, false, false)],
+    ],
+    720,
+    450
+  );
+});
+
+/* … and at sea: beasts about her, ships passing, the rig, the ghost; `MEETS=2` the second half */
+test('meets', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const at = (hour, cam, code, zoom = 100, weather = 'fair') =>
+      `CFG.fixedHour = ${hour}; CFG.weather = '${weather}'; __t.props({ camera: '${cam}', zoom: ${zoom} }); BEASTS.reset(); TRAFFIC.reset();` +
+      ` CAM.held = false; TRAWL.rest = 1e9; HELM.release(); TRAFFIC.next = BEASTS.next = 1e9; ${code}`,
+    till = (c, n = 4000) => `for (let i = 0; i < ${n} && !(${c}); i++) step(0.05);`,
+    // (under way on a course over deep water)
+    go =
+      'jumpTo(0, 0); SHIP.hdg = HELM.course = 2.6; SHIP.v = 5; HELM.setCourse(2.6); CAM.follow(0, true); __t.sim(3);',
+    // a ship brought to so far off, so many degrees to the right of the middle of the view, heading across it
+    ship = (key, d, off, way = 78) =>
+      `{ const s = TRAFFIC.ships.find(q => q.key === '${key}'), b = (CAM.az + ${off}) * DEG; s.on = s.group.visible = true; s.v = 5; s.hdg = b + ${way} * DEG;` +
+      ` s.x = SHIP.x + Math.sin(b) * ${d}; s.z = SHIP.z - Math.cos(b) * ${d}; } __t.sim(0.5);`,
+    rig = (d, cam = '') =>
+      `{ let g = null; for (let r = 0; r < 12 && !g; r++) g = WORLD.near(0, 0, 8000 + r * 6000, 'sights').find(f => f.kind === 'rig');` +
+      ` jumpTo(g.x + ${d}, g.z + 60); SHIP.hdg = HELM.course = -1.75; HELM.setCourse(-1.75); ${cam} CAM.follow(0, true); __t.sim(1); }`,
+    ghost = d =>
+      `GHOST.appear(); GHOST.k = 1; GHOST.t = 20; { const b = (CAM.az - 8) * DEG; GHOST.x = SHIP.x + Math.sin(b) * ${d}; GHOST.z = SHIP.z - Math.cos(b) * ${d}; GHOST.hdg = b + 1.3; } __t.sim(0.5);`,
+    A = [
+      ['whale · a breath', at(13, 'horizon', go + "BEASTS.begin('whale'); __t.sim(3.2);")],
+      [
+        'whale · going down',
+        at(13, 'horizon', go + "BEASTS.begin('whale');" + till("BEASTS.act === 'sound' && BEASTS.whale.t > 5")),
+      ],
+      [
+        'whale · out of the water',
+        at(
+          13,
+          'horizon',
+          go +
+            "const R = Math.random; Math.random = () => 0.4; BEASTS.begin('whale'); BEASTS.left = 1; BEASTS.surface(); Math.random = R;" +
+            till('BEASTS.whale.t > 2.3')
+        ),
+      ],
+      ['orcas', at(11, 'horizon', go + "BEASTS.begin('orcas'); __t.sim(62);")],
+      ['dolphins', at(15, 'horizon', go + "BEASTS.begin('dolphins'); __t.sim(26);")],
+      ['dolphins · iso', at(13, 'iso', go + "BEASTS.begin('dolphins'); __t.sim(26);")],
+      ['orcas · iso', at(13, 'iso', go + "BEASTS.begin('orcas'); __t.sim(48);")],
+      ['whale · iso', at(13, 'iso', go + "BEASTS.begin('whale'); __t.sim(3.4);")],
+      ['a yacht', at(12, 'horizon', go + ship('yacht', 130, 6))],
+    ],
+    B = [
+      ['a ferry at dusk', at(19.4, 'horizon', go + ship('ferry', 620, -6))],
+      ['a tall ship', at(17, 'horizon', go + ship('tall', 260, 8))],
+      ['a tug with a barge', at(10, 'horizon', go + ship('tug', 330, 4, -80))],
+      ['a container ship', at(14, 'horizon', go + ship('box', 1100, 2))],
+      ['a lifeboat', at(13, 'horizon', go + '__t.sim(40);' + ship('lifeboat', 120, 5), 100, 'storm')],
+      [
+        'small boats',
+        at(
+          9,
+          'horizon',
+          'jumpTo(-900, 1900); TRAFFIC.launch(TRAFFIC.ships.at(-1)); ' +
+            '{ const s = TRAFFIC.ships.find(q => q.on); CAM.held = true; jumpTo(ORIGIN.x + s.x + 130, ORIGIN.z + s.z - 90); CAM.held = true; CAM.az = 235;' +
+            ' for (const q of TRAFFIC.ships) if (q.key === "boats") { q.on = q.group.visible = true; } } __t.sim(0.5);'
+        ),
+      ],
+      ['the rig', at(13, 'horizon', rig(700))],
+      ['the rig · night', at(22.5, 'horizon', rig(520))],
+      ['the rig · iso', at(13, 'iso', rig(160), 60)],
+      ['the ghost', at(1, 'horizon', go + '__t.sim(4);' + ghost(330))],
+      ['the ghost · fog', at(14, 'horizon', go + '__t.sim(60);' + ghost(140), 100, 'fog')],
+      ['a carrier group', at(15, 'horizon', go + '__t.sim(60);' + ship('carrier', 1800, 3), 100, 'clear')],
+      ['an icebreaker', at(11, 'horizon', 'jumpTo(-14684, -12334); __t.sim(2);' + ship('icebreaker', 420, 4))],
+    ];
+  await sheet(wp, 'meets.jpg', 3, process.env.MEETS === '2' ? B : A, 960, 540);
+});
+
 /* the trawler at sea: under way with her wake, close and far, by day, at dusk and at night, in both views */
 test('ship', async ({ wp }) => {
   await wp.boot({ query: '?hour=13' });

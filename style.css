@@ -1034,6 +1034,22 @@ canvas#c {
   flex-direction: column;
   gap: 5px;
 }
+/* in a browser the list scrolls; in Wallpaper Engine (no wheel) it is in pages */
+#yard .list.scroll {
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  margin-right: -10px;
+  padding-right: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(217, 181, 102, 0.55) transparent;
+}
+#yard .list.scroll > * {
+  flex-shrink: 0;
+}
+#yard .foot:empty {
+  display: none;
+}
 #yard .extra {
   position: relative;
   flex: 0 1 46px;
@@ -1577,8 +1593,13 @@ canvas#c {
     gap: 4px;
     padding-top: 6px;
   }
+  /* (nine to a row: a part's paints in two rows at most) */
+  #yard .swatches {
+    grid-template-columns: repeat(9, 1fr);
+    gap: 4px;
+  }
   #yard .sw {
-    height: 28px;
+    height: 26px;
   }
   #yard .what {
     margin-bottom: 2px;

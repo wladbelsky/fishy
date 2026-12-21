@@ -1,17 +1,23 @@
 'use strict';
-/* ===== Ships on the horizon =====
-   Others at sea: a small container ship, a tanker, a trawler like her in another company's paint. One of each, built
-   at the start (hidden — the warm-up compiles them), let in now and then on a straight course that passes her some
-   kilometres off (`CPA`: the trawler nearer) through clear water all the way (`WORLD.clear`), let go when they are
-   far and going away. They ride the sea a little, and at night show their lights: a white masthead light (two on the
-   big ones, the after one higher), red to port, green to starboard, a white one astern, their windows lit.
-   The coaster and the tanker are the kit's (js/kit.js) in the land's kit material (js/land.js); the trawler is
-   TRAWLER.build in her own paint. Model frame as hers: +X the bow, +Y up, +Z starboard, y = 0 the waterline. */
+/* ===== Others at sea =====
+   Ships (js/ships.js has the models; a trawler like her in another company's paint is TRAWLER.build's), one of each and
+   three small boats, built at the start (hidden — the warm-up compiles them), let in now and then: which, js/meet.js
+   says by the water, the hour and the weather. Each sails a straight course through clear water all the way
+   (`WORLD.clear`) that passes her at the distance its row has (`cpa`). The big ones begin on the horizon, anywhere; the
+   small ones (`NEAR`) nearer, and their course is laid to cross ahead of the view, where she will be by then — or they
+   would never be seen. They are let go when they are far and going away. One that would run her down turns, one that she
+   would run down makes way (`keep`).
+   They ride the sea, the small ones more, those under sail heeled; at night they show their lights.
+   `met`: what has been close enough to be seen, with somebody to see it, is noted in the log (the awards ask).
+   **The ghost ship** (`GHOST`) is none of them: no row, no lights but a lantern, no wake, and the sea does not move her. */
 const TRAFFIC = {
-  CPA: { coaster: [900, 2800], tanker: [1400, 3600], trawler: [500, 1600] }, // m she passes clear of them
-  SPEED: { coaster: [6, 7.5], tanker: [5.5, 7], trawler: [3.5, 5] }, // m/s
-  START: 7500, // m before the closest approach she is let in
   GAP: [45, 150], // s between one let in and the next
+  MOST: 4, // so many at once (those of a storm not counted)
+  NEAR: 4000, // m: one let in nearer than this is laid across the view
+  REST: 1500, // s before the same one comes again
+  GONE: 1500, // m further off than it was let in, it is let go
+  BOATS: { SEE: 4200, DEPTH: [9, 38], OFF: [230, 2400], GONE: 5000 }, // the small boats: by an island this near
+  SEEN: [650, 9], // met: within so many m, or lengths of the ship
   ships: [],
   next: 25,
   _p: new V3(),
@@ -22,244 +28,380 @@ const TRAFFIC = {
     const add = (key, made) => {
       made.group.visible = false;
       scene.add(made.group);
-      this.ships.push({ key, ...made, on: false, x: 0, z: 0, hdg: 0, v: 0 });
+      const row = MEET.SHIPS.find(r => r.id === key);
+      this.ships.push({ key, row, ...made, on: false, x: 0, z: 0, hdg: 0, v: 0, rest: 0, seen: false });
     };
-    add('coaster', this.coaster());
-    add('tanker', this.tanker());
+    add('coaster', SHIPS.coaster());
+    add('tanker', SHIPS.tanker());
     const t = TRAWLER.build({ hull: 0x2b5876, house: 0xe6e2d6, trim: 0xd7cfb5, band: 0x8b2b22, anti: 0x3c2a26 }, true);
     t.U.lampA.value.set(0, -1e4, 0);
     t.U.lampB.value.set(0, -1e4, 0);
     for (const m of t.group.children) m.castShadow = m.receiveShadow = true;
     add('trawler', { group: t.group, lamps: t.lamps.map(l => ({ p: l.p, c: l.c })), U: t.U, len: TRAWLER.LEN });
+    for (const k of ['box', 'ferry', 'tug', 'icebreaker', 'yacht', 'tall', 'lifeboat']) add(k, SHIPS[k]());
+    add('carrier', SHIPS.group());
+    for (let i = 0; i < 3; i++) add('boats', SHIPS.boat(i));
+    GHOST.init(scene);
   },
   reset() {
-    for (const s of this.ships) s.on = s.group.visible = false;
+    for (const s of this.ships) {
+      s.on = s.group.visible = false;
+      s.rest = 0;
+    }
     this.next = rand(5, 20);
+    GHOST.reset();
   },
   rebase(dx, dz) {
     for (const s of this.ships) {
       s.x -= dx;
       s.z -= dz;
     }
+    GHOST.rebase(dx, dz);
   },
-  /* a ship let in: a course through clear water passing the camera's target `cpa` m off */
+  /* what js/meet.js asks of the moment */
+  moment() {
+    const w = WEATHER.now;
+    return {
+      temp: WORLD.temp(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z),
+      night: SKYB.night,
+      storm: w.storm,
+      fog: w.fog,
+    };
+  },
+  /* one was seen: noted, and the awards asked */
+  met(id) {
+    const m = LOG.d.met;
+    m[id] = (m[id] || 0) + 1;
+    if (m[id] === 1) YARD.check();
+  },
+  /* a ship let in: a course through clear water passing her — or where she will be — so far off */
   launch(s) {
-    const tx = ORIGIN.x + CAM.tgt.x,
-      tz = ORIGIN.z + CAM.tgt.z;
-    for (let tries = 0; tries < 8; tries++) {
-      const a = rand(0, TAU),
+    if (s.key === 'boats') return this.fishers(s);
+    const r = s.row,
+      iso = CFG.cam === 'iso',
+      near = r.from < this.NEAR,
+      v = rand(...r.v),
+      // (on the way she is on she is not for long: most of it is reckoned with)
+      lead = near ? SHIP.v * (r.from / v) * 0.8 : 0,
+      tx = ORIGIN.x + CAM.tgt.x + SHIP.fwd.x * lead,
+      tz = ORIGIN.z + CAM.tgt.z + SHIP.fwd.z * lead,
+      need = s.len < 30 ? 9 : 25;
+    for (let tries = 0; tries < 12; tries++) {
+      // the bearing she is passed on, and the course square to it
+      const b = near && !iso ? CAM.az * DEG + rand(-0.5, 0.5) : rand(TAU),
+        c = rand(...((iso && r.iso) || r.cpa)),
+        a = b + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2),
         dx = Math.sin(a),
         dz = -Math.cos(a),
-        side = Math.random() < 0.5 ? -1 : 1,
-        c = rand(...this.CPA[s.key]) * side,
-        // the closest point, and her start that far back along the course
-        cx = tx - dz * c,
-        cz = tz + dx * c,
-        x0 = cx - dx * this.START,
-        z0 = cz - dz * this.START;
+        x0 = tx + Math.sin(b) * c - dx * r.from,
+        z0 = tz - Math.cos(b) * c - dz * r.from,
+        d1 = near ? 60 : 150;
       let ok = true;
-      for (let d = 0; d <= this.START * 2 && ok; d += 150) ok = WORLD.clear(x0 + dx * d, z0 + dz * d, 25);
+      for (let d = 0; d <= r.from * 2 && ok; d += d1) ok = WORLD.clear(x0 + dx * d, z0 + dz * d, need);
       if (!ok) continue;
-      Object.assign(s, { on: true, x: x0 - ORIGIN.x, z: z0 - ORIGIN.z, hdg: a, v: rand(...this.SPEED[s.key]) });
+      Object.assign(s, { on: true, x: x0 - ORIGIN.x, z: z0 - ORIGIN.z, hdg: a, v, seen: false });
       s.group.visible = true;
       return true;
     }
     return false;
   },
+  /* the small boats: all of them together, at work in the shallows off an island that is near */
+  fishers(s) {
+    const B = this.BOATS,
+      x = ORIGIN.x + SHIP.x,
+      z = ORIGIN.z + SHIP.z,
+      isles = WORLD.near(x, z, B.SEE, 'land').filter(f => f.kind === 'island' && f.R > 150);
+    for (let tries = 0; tries < 14 && isles.length; tries++) {
+      const f = pick(isles),
+        a = Math.atan2(x - f.x, -(z - f.z)) + rand(-1.1, 1.1);
+      let d = f.R * 0.8;
+      while (d < f.R * 4 && WORLD.depth(f.x + Math.sin(a) * d, f.z - Math.cos(a) * d) < B.DEPTH[0]) d += 15;
+      d += rand(20, 90);
+      const px = f.x + Math.sin(a) * d,
+        pz = f.z - Math.cos(a) * d,
+        off = Math.hypot(px - x, pz - z);
+      if (WORLD.depth(px, pz) > B.DEPTH[1] || off < B.OFF[0] || off > B.OFF[1]) continue;
+      let n = 0;
+      for (const q of this.ships) {
+        if (q.key !== s.key) continue;
+        const e = n * 2.2 + rand(1),
+          w = n ? rand(38, 95) : 0,
+          qx = px + Math.sin(e) * w,
+          qz = pz - Math.cos(e) * w;
+        n++;
+        if (!WORLD.clear(qx, qz, 6)) continue;
+        Object.assign(q, {
+          on: true,
+          x: qx - ORIGIN.x,
+          z: qz - ORIGIN.z,
+          hdg: rand(TAU),
+          v: rand(...s.row.v),
+          seen: false,
+        });
+        q.group.visible = true;
+      }
+      return s.on;
+    }
+    return false;
+  },
+  go(s) {
+    s.on = s.group.visible = false;
+    s.rest = T + this.REST;
+  },
+  /* who comes next */
+  admit() {
+    const on = new Set(this.ships.filter(s => s.on && !s.row.storm).map(s => s.key)),
+      full = on.size >= this.MOST,
+      busy = r => this.ships.some(s => s.key === r.id && (s.on || T < s.rest)),
+      r = MEET.choose(MEET.SHIPS, this.moment(), Math.random, q => busy(q) || (full && !q.storm));
+    return !!r && this.launch(this.ships.find(s => s.key === r.id));
+  },
+  /* nobody is run down: a ship whose way leads too near her turns; what lies in her way moves out of it */
+  keep(s, dt) {
+    const rx = s.x - SHIP.x,
+      rz = s.z - SHIP.z,
+      d = Math.hypot(rx, rz) || 1,
+      safe = s.len / 2 + 30;
+    if (d > 900) return;
+    if (d < safe) {
+      s.x += (rx / d) * 2.6 * dt;
+      s.z += (rz / d) * 2.6 * dt;
+    }
+    const vx = Math.sin(s.hdg) * s.v - SHIP.fwd.x * SHIP.v,
+      vz = -Math.cos(s.hdg) * s.v - SHIP.fwd.z * SHIP.v,
+      vv = vx * vx + vz * vz,
+      t = vv > 0.01 ? -(rx * vx + rz * vz) / vv : -1;
+    if (t < 0 || t > 120) return;
+    // (where she would be off at the nearest, and to which side of her own way that is)
+    const cx = rx + vx * t,
+      cz = rz + vz * t;
+    if (Math.hypot(cx, cz) > safe) return;
+    const side = Math.sign(cx * Math.cos(s.hdg) + cz * Math.sin(s.hdg)) || 1;
+    s.hdg = angleWrap(s.hdg + side * Math.min(0.03, (0.35 * s.v) / s.len) * dt);
+  },
   update(dt) {
     const tx = CAM.tgt.x,
       tz = CAM.tgt.z,
       lights = LAND.lights;
-    if ((this.next -= dt) <= 0) {
-      const idle = this.ships.filter(s => !s.on);
-      if (idle.length) this.launch(pick(idle));
+    // (nobody is let in while nobody looks: one would pass unseen, and not come again for `REST` s)
+    if (!AWAY.on && (this.next -= dt) <= 0) {
+      this.admit();
       this.next = rand(...this.GAP);
     }
     for (const s of this.ships) {
       if (!s.on) continue;
+      this.keep(s, dt);
       const dx = Math.sin(s.hdg),
         dz = -Math.cos(s.hdg);
       s.x += dx * s.v * dt;
       s.z += dz * s.v * dt;
       const rx = s.x - tx,
-        rz = s.z - tz;
-      if (Math.hypot(rx, rz) > this.START + 1500 && rx * dx + rz * dz > 0) {
-        s.on = s.group.visible = false;
+        rz = s.z - tz,
+        d = Math.hypot(rx, rz);
+      if (s.key === 'boats' ? d > this.BOATS.GONE : d > s.row.from + this.GONE && rx * dx + rz * dz > 0) {
+        this.go(s);
         continue;
+      }
+      if (!s.seen && !AWAY.on && d < Math.max(this.SEEN[0], s.len * this.SEEN[1])) {
+        s.seen = true;
+        this.met(s.key);
       }
       // she rides the sea, a long hull less than a short one
       const w = waveAt(s.x, s.z, this._w),
         k = clamp(40 / s.len, 0.15, 1),
-        g = s.group;
+        g = s.group,
+        heel = s.heel ? s.heel * (0.85 + 0.5 * WIND.k + 0.14 * Math.sin(T * 0.8)) : 0;
       g.position.set(s.x, w.y * k - 0.1, s.z);
       // (her trim from the sea's slope along her, her heel from its slope across)
-      g.rotation.set((w.nz * dx - w.nx * dz) * k * 0.6, Math.PI / 2 - s.hdg, -(w.nx * dx + w.nz * dz) * k * 0.6, 'YZX');
+      g.rotation.set(
+        (w.nz * dx - w.nx * dz) * k * 0.6 + heel,
+        Math.PI / 2 - s.hdg,
+        -(w.nx * dx + w.nz * dz) * k * 0.6,
+        'YZX'
+      );
       g.updateMatrixWorld(true);
       if (s.U) s.U.lights.value = lights;
-      if (lights > 0.02)
-        for (const l of s.lamps) {
-          const c = l.col || (l.col = new THREE.Color(l.c));
-          LAND.glow(g.localToWorld(this._p.set(l.p[0], l.p[1], l.p[2])), c, 1.2, lights * 1.4);
-        }
+      this.lit(s.lamps, g, lights * 1.4);
     }
+    GHOST.update(dt);
   },
-
-  /* ---- the models ---- */
-  /* a hull's half-breadth at u (0 the transom … 1 the stem) and y: a full body, a raked bow, a flat transom */
-  hull(L, B, D, F, u, y) {
-    const b =
-        u < 0.12
-          ? lerp(0.82, 1, Math.sqrt(u / 0.12))
-          : u > 0.7
-            ? Math.sqrt(Math.max(0, 1 - Math.pow((u - 0.7) / 0.3, 2.2)))
-            : 1,
-      flare = y > 0 ? 1 + 0.05 * (y / F) * smoothstep(0.6, 1, u) : 1,
-      under = y < 0 ? Math.pow(1 - Math.pow(-y / D, 2.5), 0.4) : 1;
-    return Math.max(0.05, B * b * flare * under);
-  },
-  /* the kit's hull: both sides and the deck, `L` long, `B` half-broad, `D` under water, `F` freeboard; topsides,
-     a boot-topping and the bottom in their paints */
-  shell(L, B, D, F, top, bottom) {
-    const K = KIT,
-      NI = 28,
-      ys = [-D, -D * 0.6, -0.4, 0.5, F * 0.5, F],
-      X = u => lerp(-L / 2, L / 2, u) + (u > 0.85 ? (u - 0.85) * 6 * (1 - 0) : 0);
-    for (const side of [-1, 1]) {
-      const g = [];
-      for (let i = 0; i <= NI; i++) {
-        const u = i / NI,
-          row = [];
-        for (const y of ys) row.push([X(u) + (u > 0.9 && y > 0 ? y * 0.35 : 0), y, side * this.hull(L, B, D, F, u, y)]);
-        g.push(row);
-      }
-      K.ink(top, KIND.paint);
-      K.skin(
-        g.map(r => r.slice(2)),
-        null,
-        [0, 0, side]
-      );
-      K.ink(bottom, KIND.paint);
-      K.skin(
-        g.map(r => r.slice(0, 3)),
-        null,
-        [0, 0, side]
-      );
+  /* somebody's lamps, so bright (js/land.js' rig asks it too) */
+  lit(lamps, g, k) {
+    if (k <= 0.03) return;
+    for (const l of lamps) {
+      if (l.blink && (T / l.blink) % 1 > 0.3) continue;
+      const c = l.col || (l.col = new THREE.Color(l.c));
+      LAND.glow(g.localToWorld(this._p.set(l.p[0], l.p[1], l.p[2])), c, l.s || 1.2, k);
     }
-    // the deck
-    K.ink(0x5a5d58, KIND.deck);
-    for (let i = 0; i < NI; i++) {
-      const u0 = i / NI,
-        u1 = (i + 1) / NI,
-        x0 = X(u0) + (u0 > 0.9 ? F * 0.35 : 0),
-        x1 = X(u1) + (u1 > 0.9 ? F * 0.35 : 0),
-        b0 = this.hull(L, B, D, F, u0, F),
-        b1 = this.hull(L, B, D, F, u1, F);
-      K.quad([x0, F, -b0], [x0, F, b0], [x1, F, b1], [x1, F, -b1]);
-    }
-    // the transom
-    K.ink(top, KIND.paint).quad(
-      [-L / 2, -0.4, -B * 0.82],
-      [-L / 2, F, -B * 0.82],
-      [-L / 2, F, B * 0.82],
-      [-L / 2, -0.4, B * 0.82]
-    );
-  },
-  /* a house: decks stacked aft, windows round its top deck and the bridge's wings */
-  house(x, F, w, d, tiers, col) {
-    const K = KIT;
-    let y = F;
-    for (let t = 0; t < tiers; t++) {
-      const h = 2.8,
-        ww = w * (1 - t * 0.06);
-      K.ink(col, KIND.paint).box(x, y + h / 2, 0, d, h, ww);
-      for (let q = -2; q <= 2; q++)
-        for (const s of [-1, 1])
-          K.ink(0x1a2430, KIND.glass, 0, ((t * 7 + q * 3 + s + 9) % 10) / 10).box(
-            x + q * (d / 5.5),
-            y + h * 0.55,
-            (s * ww) / 2,
-            0.9,
-            0.9,
-            0.1
-          );
-      y += h;
-    }
-    // the bridge, its wings, windows all round
-    K.ink(col, KIND.paint).box(x, y + 1.4, 0, d * 0.8, 2.8, w * 1.25);
-    K.ink(0x1a2430, KIND.glass, 0, 0.2).box(x + d * 0.4, y + 1.6, 0, 0.12, 1.2, w * 1.15);
-    K.ink(0x3a3d40, KIND.dark).box(x, y + 2.9, 0, d * 0.85, 0.2, w * 1.3);
-    return y + 3;
-  },
-  coaster() {
-    const K = KIT,
-      L = 92,
-      B = 7.2,
-      F = 5.4,
-      r = seeded(77),
-      lamps = [];
-    K.open();
-    this.shell(L, B, 4.5, F, 0x23415f, 0x7a2a22);
-    const top = this.house(-36, F, 12, 9, 3, 0xe9e6dc);
-    // the funnel: the company's band
-    K.ink(0xe9e6dc, KIND.paint).box(-40, top + 2, 0, 4, 4, 3);
-    K.ink(0xd38a1e, KIND.paint).box(-40, top + 3.2, 0, 4.05, 1, 3.05);
-    K.ink(0x1e1f21, KIND.dark).box(-40, top + 4.2, 0, 4.1, 0.4, 3.1);
-    // containers: bays along her, rows across, tiers up, each box its colour
-    const COLS = [0xb03a2e, 0x2e6fa8, 0x3b8a4a, 0xd1a227, 0x8a8f94, 0xe0e0da, 0x7a3e86, 0xc45a1c];
-    for (let bay = 0; bay < 6; bay++)
-      for (let row = -2; row <= 2; row++) {
-        const n = 1 + Math.floor(r() * 3);
-        for (let t = 0; t < n; t++)
-          K.ink(COLS[Math.floor(r() * COLS.length)], KIND.paint).box(
-            -22 + bay * 12.4,
-            F + 1.3 + t * 2.6,
-            row * 2.5,
-            12,
-            2.5,
-            2.4
-          );
-      }
-    // the mast forward, the bulwark at the bow
-    K.ink(0xe9e6dc, KIND.paint).cyl([38, F, 0], [38, F + 10, 0], 0.25, 0.18, 6);
-    K.ink(0x23415f, KIND.paint).box(41, F + 0.7, 0, 6, 1.4, 9);
-    lamps.push({ p: [38, F + 10.3, 0], c: 0xfff4dc }, { p: [-36, top + 6, 0], c: 0xfff4dc });
-    lamps.push({ p: [-36, top - 1.4, -7.6], c: 0xff2a1a }, { p: [-36, top - 1.4, 7.6], c: 0x2aff5a });
-    lamps.push({ p: [-46, F + 1.6, 0], c: 0xfff4dc });
-    const m = K.mesh(LAND.kitMat);
-    m.castShadow = m.receiveShadow = false;
-    const group = new THREE.Group();
-    group.add(m);
-    return { group, lamps, len: L };
-  },
-  tanker() {
-    const K = KIT,
-      L = 136,
-      B = 10.5,
-      F = 4.2,
-      lamps = [];
-    K.open();
-    this.shell(L, B, 6, F, 0x24302b, 0x8e2a24);
-    const top = this.house(-54, F, 18, 12, 4, 0xece9df);
-    K.ink(0xece9df, KIND.paint).box(-60, top + 3, 0, 5, 6, 4);
-    K.ink(0x2c6a8a, KIND.paint).box(-60, top + 4.8, 0, 5.05, 1.4, 4.05);
-    K.ink(0x1e1f21, KIND.dark).box(-60, top + 6.1, 0, 5.1, 0.4, 4.1);
-    // the pipes along her middle, the manifold, the catwalk, hatches
-    K.ink(0x8f938c, KIND.dark);
-    for (const z of [-1.2, -0.4, 0.4, 1.2]) K.cyl([-46, F + 0.6, z], [58, F + 0.6, z], 0.22, 0.22, 6);
-    K.ink(0xc9c3a8, KIND.paint).box(6, F + 1.6, 0, 3, 3.2, 14);
-    K.ink(0x9a9d97, KIND.dark).box(6, F + 2.2, 0, 104, 0.15, 1.2);
-    for (let i = 0; i < 8; i++)
-      K.ink(0x6b8a5a, KIND.paint)
-        .box(-40 + i * 12.5, F + 0.5, 5, 2.4, 1, 2.4)
-        .box(-40 + i * 12.5, F + 0.5, -5, 2.4, 1, 2.4);
-    K.ink(0xece9df, KIND.paint).cyl([58, F, 0], [58, F + 12, 0], 0.3, 0.2, 6);
-    lamps.push({ p: [58, F + 12.3, 0], c: 0xfff4dc }, { p: [-54, top + 7, 0], c: 0xfff4dc });
-    lamps.push({ p: [-54, top - 1.4, -11.2], c: 0xff2a1a }, { p: [-54, top - 1.4, 11.2], c: 0x2aff5a });
-    lamps.push({ p: [-68, F + 1.6, 0], c: 0xfff4dc });
-    const m = K.mesh(LAND.kitMat);
-    m.castShadow = m.receiveShadow = false;
-    const group = new THREE.Group();
-    group.add(m);
-    return { group, lamps, len: L };
   },
 };
+
+/* ===== The ship that is not there =====
+   A full-rigged ship in rags (SHIPS.rigged), seen now and then deep in the night or in a thick fog: she comes out of
+   nothing some way off, keeps pace with whoever looks at her, level on a sea that does not move her, and is gone — at once
+   if she is come near. A material of its own: pale, lit a little from within, thinning by a noise as she goes. */
+const GHOST = {
+  OFF: { night: [300, 460], fog: [120, 175], iso: [52, 68] }, // m off she shows herself
+  SHY: { horizon: 95, iso: 38 }, // … and nearer than which she does not stay
+  IN: 14, // s she takes to come, to go
+  OUT: 7,
+  STAY: [130, 220], // s
+  REST: 3600, // s at least between two
+  on: false,
+  k: 0, // how much of her there is, 0 … 1
+  t: 0,
+  rest: 0,
+  seen: 0,
+  x: 0,
+  z: 0,
+  hdg: 0,
+  lamp: new THREE.Color(0x62ffb0),
+  /* the green light she stands in: a haze of it about her hull and up her masts, in her frame (x, y, z, its size in m,
+     how strong) — glows, so it is round her, not on her */
+  AURA: [
+    [-28, 6, 0, 30, 0.2],
+    [-12, 5, 0, 34, 0.22],
+    [4, 5, 0, 34, 0.22],
+    [20, 6, 0, 30, 0.2],
+    [36, 8, 0, 22, 0.16],
+    [17, 22, 0, 26, 0.14],
+    [0, 24, 0, 28, 0.14],
+    [-17, 20, 0, 24, 0.14],
+  ],
+  /* where her corpse-lights burn, in her frame: the mastheads, the yards' ends, her bow and her stern */
+  FIRES: [
+    [17, 38.5, 0, 3.4],
+    [0, 42.5, 0, 3.8],
+    [-17, 34.5, 0, 3.2],
+    [16.5, 30, 9, 2.2],
+    [16.5, 30, -9, 2.2],
+    [-0.5, 33, 9.5, 2.2],
+    [-0.5, 33, -9.5, 2.2],
+    [44, 13, 0, 2.6],
+    [-31.5, 12.4, 0, 3],
+  ],
+
+  init(scene) {
+    KIT.open();
+    SHIPS.rigged(seeded(1847));
+    this.mat = this.material();
+    this.mesh = KIT.mesh(this.mat);
+    this.mesh.castShadow = this.mesh.receiveShadow = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 4;
+    scene.add(this.mesh);
+  },
+  material() {
+    const { uniform, attribute, varying, positionLocal, normalWorld, positionWorld, cameraPosition, texture } =
+        THREE.TSL,
+      { vec2, float, mix, max, abs, dot, normalize, smoothstep: ss } = THREE.TSL,
+      U = (this.U = {
+        k: uniform(0),
+        t: uniform(0),
+        pale: uniform(new THREE.Color(0x9fd8c0)),
+        glow: uniform(new THREE.Color(0x6dffb0)),
+        dim: uniform(0.3),
+        edge: uniform(0.4), // how much her edges shine green
+      }),
+      m = new THREE.MeshBasicNodeMaterial({ transparent: true, side: THREE.DoubleSide, alphaTest: 0.02 }),
+      L = varying(positionLocal, 'vGhost'),
+      c = varying(attribute('color', 'vec3'), 'vGhostC'),
+      // (two drifts of one noise: holes that wander over her)
+      a = texture(TEX.noise, vec2(L.x.mul(0.013).add(U.t.mul(0.006)), L.y.mul(0.02).sub(U.t.mul(0.009)))).r,
+      b = texture(TEX.noise, vec2(L.x.mul(0.05).sub(U.t.mul(0.011)), L.y.mul(0.045).add(L.z.mul(0.03)))).g,
+      n = a.mul(0.62).add(b.mul(0.38)),
+      V = normalize(cameraPosition.sub(positionWorld)),
+      rim = float(1)
+        .sub(abs(dot(normalWorld, V)))
+        .pow(2),
+      lit = max(normalWorld.y, 0).mul(0.35).add(0.5).add(rim.mul(0.6));
+    // (pale wood and rags; only her edges catch the green light she stands in, and it breathes)
+    const breath = THREE.TSL.sin(U.t.mul(0.9).add(L.y.mul(0.08)))
+      .mul(0.2)
+      .add(0.8);
+    m.colorNode = mix(c, U.pale, 0.55).mul(lit).mul(U.dim).add(U.glow.mul(rim).mul(U.edge).mul(breath));
+    // (she never has a foot in the water: the last metres over it are mist)
+    m.opacityNode = ss(float(1).sub(U.k), float(1.35).sub(U.k), n.add(0.3))
+      .mul(ss(0.2, 3.4, L.y))
+      .mul(0.86);
+    return m;
+  },
+  reset() {
+    this.on = this.mesh.visible = false;
+    this.k = 0;
+  },
+  rebase(dx, dz) {
+    this.x -= dx;
+    this.z -= dz;
+  },
+  /* here, now: where the view looks, if there is water enough */
+  appear() {
+    const iso = CFG.cam === 'iso',
+      off = this.OFF[iso ? 'iso' : WEATHER.now.fog > 0.5 ? 'fog' : 'night'];
+    for (let i = 0; i < 10; i++) {
+      const b = iso ? SHIP.hdg + (Math.random() < 0.5 ? 1 : -1) * rand(0.9, 1.5) : CAM.az * DEG + rand(-0.28, 0.28),
+        d = rand(...off),
+        x = SHIP.x + Math.sin(b) * d,
+        z = SHIP.z - Math.cos(b) * d;
+      if (!WORLD.clear(ORIGIN.x + x, ORIGIN.z + z, 12)) continue;
+      Object.assign(this, { on: true, x, z, t: 0, seen: 0, stay: rand(...this.STAY), hdg: SHIP.hdg + rand(-0.5, 0.5) });
+      // (broadside on rather than end on)
+      this.hdg = angleWrap(b + (angleWrap(this.hdg - b) < 0 ? -1 : 1) * rand(1.0, 1.4));
+      return true;
+    }
+    return false;
+  },
+  update(dt) {
+    if (!this.on) {
+      if (AWAY.on || T < this.rest || PORT.phase) return;
+      if (Math.random() < dt * MEET.GHOST * MEET.haunted(TRAFFIC.moment())) this.appear();
+      return;
+    }
+    this.t += dt;
+    const d = Math.hypot(this.x - SHIP.x, this.z - SHIP.z);
+    if (d < this.SHY[CFG.cam === 'iso' ? 'iso' : 'horizon']) this.stay = Math.min(this.stay, this.t);
+    const here = this.t < this.stay;
+    this.k = clamp(this.k + (here ? dt / this.IN : -dt / this.OUT), 0, 1);
+    if (!here && this.k <= 0) {
+      this.reset();
+      this.rest = T + this.REST;
+      return;
+    }
+    // (she keeps pace, a little less than all of it, and goes ahead of herself besides)
+    this.x += (SHIP.fwd.x * SHIP.v * 0.82 + Math.sin(this.hdg) * 1.1) * dt;
+    this.z += (SHIP.fwd.z * SHIP.v * 0.82 - Math.cos(this.hdg) * 1.1) * dt;
+    if (this.k > 0.6 && !AWAY.on && (this.seen += dt) > 5 && this.seen - dt <= 5) TRAFFIC.met('ghost');
+    const m = this.mesh,
+      U = this.U,
+      night = SKYB.night;
+    m.visible = this.k > 0.01;
+    m.position.set(this.x, 0.4 + 0.35 * Math.sin(T * 0.3), this.z);
+    m.rotation.set(0.05 * Math.sin(T * 0.23), Math.PI / 2 - this.hdg, 0.02 * Math.sin(T * 0.31), 'YZX');
+    m.updateMatrixWorld(true);
+    U.k.value = smoothstep(0, 1, this.k);
+    U.t.value = T;
+    U.dim.value = lerp(0.8, 0.34, night);
+    U.edge.value = lerp(0.3, 0.55, night);
+    // the haze about her, slowly swelling and ebbing, part by part
+    for (let i = 0; i < this.AURA.length; i++) {
+      const [x, y, z, s, k] = this.AURA[i];
+      LAND.glow(
+        m.localToWorld(_gh.set(x, y, z)),
+        this.lamp,
+        s * (0.9 + 0.12 * Math.sin(T * 0.5 + i)),
+        this.k * k * lerp(0.6, 1.2, night) * (0.8 + 0.2 * Math.sin(T * 0.7 + i * 1.7))
+      );
+    }
+    // the green fires on her spars, each flickering in its own time; by day they are pale
+    for (let i = 0; i < this.FIRES.length; i++) {
+      const [x, y, z, s] = this.FIRES[i];
+      LAND.glow(
+        m.localToWorld(_gh.set(x, y, z)),
+        this.lamp,
+        s * 0.6,
+        this.k * lerp(0.55, 1.1, night) * (0.65 + 0.25 * Math.sin(T * (1.1 + i * 0.37) + i * 2.1))
+      );
+    }
+  },
+};
+const _gh = new V3();

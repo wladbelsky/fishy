@@ -9,6 +9,8 @@
      (`called`: how it is painted).
    A new award, paint or ornament is a row (an ornament also wants its mesh: js/rig.js). An id is in people's logs: it is
    never changed, nor given to something else. */
+/* what of a kind the log has met (an older log has no such field) */
+const met = (d, id) => (d.met && d.met[id]) || 0;
 const AWARDS = {
   LIST: [
     { id: 'haul1', name: 'First haul', how: 'Bring up a haul', of: 1, get: d => d.hauls, pic: 'net', tier: 1 },
@@ -241,8 +243,56 @@ const AWARDS = {
       pic: 'wave',
       tier: 2,
     },
-    /* (as the man in a rowing boat did, on the lake this wallpaper was before. The engine's order lasts ten minutes
-       — `HELM.COURSE_HOLD` — so a little less is asked) */
+    // what is met at sea (js/meet.js; the log notes it only with somebody to see it)
+    {
+      id: 'dolphins',
+      name: 'Good company',
+      how: 'Have dolphins at her bow',
+      of: 1,
+      get: d => met(d, 'dolphins'),
+      pic: 'dolphin',
+      tier: 1,
+    },
+    {
+      id: 'whale',
+      name: 'There she blows',
+      how: 'Meet a whale',
+      of: 1,
+      get: d => met(d, 'whale'),
+      pic: 'whale',
+      tier: 2,
+    },
+    {
+      id: 'orcas',
+      name: 'Black and white',
+      how: 'Meet a pod of orcas',
+      of: 1,
+      get: d => met(d, 'orcas'),
+      pic: 'fin',
+      tier: 2,
+    },
+    { id: 'rig', name: 'Black gold', how: 'Sail past an oil rig', of: 1, get: d => met(d, 'rig'), pic: 'rig', tier: 1 },
+    {
+      id: 'ghost',
+      name: 'Not of this world',
+      how: 'Meet the ship that is not there',
+      of: 1,
+      get: d => met(d, 'ghost'),
+      pic: 'ghost',
+      tier: 3,
+    },
+    // (a nod to the user's own Carrier Strike Group wallpaper)
+    {
+      id: 'carrier',
+      name: 'Strike group',
+      how: 'Meet a carrier and her escorts',
+      of: 1,
+      get: d => met(d, 'carrier'),
+      pic: 'jet',
+      tier: 2,
+    },
+    /* (as the man in a rowing boat did, on the lake this wallpaper was before; the engine's order is held far longer than
+       that — `HELM.COURSE_HOLD` — and a little less is asked) */
     {
       id: 'lake',
       name: 'The old lake',
@@ -279,6 +329,9 @@ const AWARDS = {
       { id: 'storm', name: 'Storm', c: 0x3a4550, by: 'storm' },
       { id: 'aurora', name: 'Aurora', c: 0x2fa877, by: 'aurora' },
       { id: 'glow', name: 'Sea fire', c: 0x2b8fd6, by: 'glow' },
+      // (with its white patches: js/rig.js)
+      { id: 'orca', name: 'Orca', c: 0x131519, by: 'orcas' },
+      { id: 'haze', name: 'Haze grey', c: 0x666c6f, by: 'carrier' },
     ],
     house: [
       { id: 'white', name: 'White', c: 0xe9e5d8 },
@@ -289,6 +342,7 @@ const AWARDS = {
       { id: 'shrimp', name: 'Shrimp', c: 0xe6a48c, by: 'rare' },
       { id: 'slate', name: 'Slate', c: 0x5a6873, by: 'night' },
       { id: 'teak', name: 'Teak', c: 0x9a643a, by: 'haul100' },
+      { id: 'rig', name: 'Rig orange', c: 0xe06a24, by: 'rig' },
     ],
     trim: [
       { id: 'yellow', name: 'Yellow', c: 0xe0a526 },
@@ -320,6 +374,10 @@ const AWARDS = {
     { id: 'dolphin', name: 'Brass dolphin', by: 'land250' },
     { id: 'wheel', name: 'Captain’s wheel', by: 'mile1000' },
     { id: 'boat', name: 'The old rowing boat', by: 'lake' },
+    { id: 'leaper', name: 'Painted dolphin', by: 'dolphins' },
+    { id: 'flukes', name: 'Whale’s tail', by: 'whale' },
+    { id: 'lantern', name: 'Ghost’s lantern', by: 'ghost' },
+    { id: 'bz', name: 'Bravo Zulu', by: 'carrier' },
   ],
   NAME: 'FISHY', // what she is called until the user names her (the property `shipname`)
   NAME_MAX: 18, // letters

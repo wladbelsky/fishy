@@ -239,6 +239,25 @@ test('no shader is made after the start, whatever the world shows: ice, floes, a
     }
     __t.sim(2);
     __t.render();
+    // what is met at sea: the rig near by, a whale, orcas, dolphins, the ghost
+    {
+      let g = null;
+      for (let r = 0; r < 12 && !g; r++) g = WORLD.near(0, 0, 8000 + r * 6000, 'sights').find(f => f.kind === 'rig');
+      jumpTo(g.x + 300, g.z);
+    }
+    __t.sim(1);
+    __t.render();
+    for (const k of ['whale', 'orcas', 'dolphins']) {
+      BEASTS.begin(k);
+      BEASTS.come = 1;
+      __t.sim(k === 'whale' ? 3 : 6);
+      for (const a of [BEASTS.whale, ...BEASTS.orcas, ...BEASTS.dolphins]) a.m.visible = a.m.visible || k === 'whale';
+      __t.render();
+    }
+    GHOST.appear();
+    GHOST.k = 1;
+    __t.sim(0.5);
+    __t.render();
     return { before, after: renderer.info.memory.programs, beams: LAND.beams.count, floes: 0 };
   });
   expect(r.beams).toBeGreaterThan(0);
@@ -326,7 +345,7 @@ test('ships pass on the horizon through clear water, and are let go when they ar
     expect(s.ok).toBe(true);
     expect(s.moved).toBeGreaterThan(50);
   }
-  expect(r[3]).toBe(0);
+  expect(r.at(-1)).toBe(0);
 });
 
 test('an island sailed past is forgotten: the same voyage over and over leaves nothing behind', async ({ wp }) => {
@@ -363,7 +382,9 @@ test('the skipper goes to other waters after a few hauls, stops seldom on the wa
   await wp.boot({ query: '?hour=13' });
   const r = await wp.page.evaluate(() => {
     const o = {};
-    for (const k of FISH.KINDS) if (k.t[1] > -0.5) LOG.d.kinds[k.id] = { n: 1, kg: 1, best: 1, first: 1, water: '' };
+    // (all but the ice's own: polar cod, capelin and the like are missing — the world's coldest end at -0.3)
+    for (const k of FISH.KINDS) if (k.t[1] > -0.3) LOG.d.kinds[k.id] = { n: 1, kg: 1, best: 1, first: 1, water: '' };
+    o.quest = LOG.quest(WORLD.temp(0, 0));
     HELM.trip = 2;
     HELM.hauled();
     o.one = HELM.bound;
@@ -398,6 +419,7 @@ test('the skipper goes to other waters after a few hauls, stops seldom on the wa
     return o;
   });
   expect(r.one).toBe(null);
+  expect(r.quest, 'something is missing in the cold').toBeLessThan(-0.3);
   expect(r.temp[1]).toBeLessThan(r.temp[0] - 0.15);
   expect(r.far).toBeGreaterThan(4900);
   expect(r.words).toContain('BOUND FOR');
