@@ -286,6 +286,7 @@ function init() {
         if (CFG.phone) renderer.setPixelRatio(RES.base * RES.k);
         shadersReady = true;
         renderer.setAnimationLoop(frame);
+        PERF.show();
       },
       e => {
         console.error('renderer could not start', e);
@@ -925,6 +926,54 @@ const AUTOQ = {
 const PERF = {
   recs: [],
   flags: CFG.perf,
+  // ?perf=N (the address only): measured for N s where there is no console — a telephone — after `WAIT` s of the sea
+  // settling, and the report put on the screen to be copied
+  SHOW: { WAIT: 12, SEC: 60 },
+  show() {
+    if (!QS.has('perf')) return;
+    const S = this.SHOW,
+      sec = parseFloat(QS.get('perf')) || S.SEC,
+      el = document.createElement('div');
+    el.style.cssText =
+      'position:fixed;left:8px;right:8px;top:8px;z-index:99;padding:10px;border-radius:8px;background:rgba(0,0,0,0.8);' +
+      'color:#e8f0f2;font:12px/1.4 monospace;white-space:pre-wrap;word-break:break-all;user-select:text;' +
+      '-webkit-user-select:text';
+    document.body.appendChild(el);
+    let left = S.WAIT + sec;
+    const say = () => (el.textContent = `perf: measuring, ${Math.max(0, left--)} s left (keep the page in front)`),
+      tick = setInterval(say, 1000);
+    say();
+    setTimeout(
+      () =>
+        perfReport(sec).then(out => {
+          clearInterval(tick);
+          const text = JSON.stringify({
+            ...out,
+            phone: CFG.phone,
+            dpr: devicePixelRatio,
+            screen: `${screen.width}x${screen.height}`,
+            ua: navigator.userAgent,
+          });
+          el.textContent = text;
+          const b = document.createElement('button');
+          b.textContent = 'Copy';
+          b.style.cssText = 'display:block;margin-top:8px;padding:6px 14px;font:13px monospace';
+          b.onclick = () => {
+            // (the clipboard, else the text selected for the telephone's own copy)
+            const pick = () => {
+              const r = document.createRange();
+              r.selectNodeContents(el.firstChild);
+              getSelection().removeAllRanges();
+              getSelection().addRange(r);
+            };
+            if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => (b.textContent = 'Copied'), pick);
+            else pick();
+          };
+          el.appendChild(b);
+        }),
+      S.WAIT * 1000
+    );
+  },
   sample(ms, sim, draw) {
     const I = renderer.info.render;
     for (const r of this.recs) {

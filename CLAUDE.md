@@ -712,7 +712,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=163`.
+  WE's CEF caches aggressively. Current: `v=164`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -818,7 +818,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - URL parameters: every property by its key; `?hour=22`, `?cam=iso`, `?az=120` (the horizon view's bearing, held),
   `?camerafollow=0` (the view on the south; only where the page takes Wallpaper Engine's part, as the tests), `?zoom=`,
   `?q=low|high|auto`, `?aa=0`, `?res=0.7`, `?fps=0`, `?ts=N` (time scale), `?tm=aces|agx|neutral`, `?exp=1.2`,
-  `?gl=webgl2`, `?gputime=1`, `?demo` (the synthetic track under automation), `?simclock`, `?wecache`, `?autoq`,
+  `?gl=webgl2`, `?gputime=1`, `?perf=60` (measured so many seconds and the report put on the screen, to be copied: a
+  telephone has no console; `PERF.show`), `?demo` (the synthetic track under automation), `?simclock`, `?wecache`, `?autoq`,
   `?at=x,z` (where in the world she starts, metres east and south), `?wseed=N` (another world).
 - **Tests** (`tests/`, Playwright Test, two projects): `webgl2` — everything, headless Chromium + SwiftShader, on
   WebGPURenderer's WebGL 2 backend; `webgpu` — `tests/webgpu.spec.js` on real WebGPU (SwiftShader through Vulkan), **what
