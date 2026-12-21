@@ -286,6 +286,13 @@ const WATER = {
       scroll: uniform(new THREE.Vector2()), // the small ripples' drift
       shipAt: uniform(new V3(0, 6, 0)), // the ship's floodlights, as one lamp over her deck
       shipLight: col(), // … and its light (none by day)
+      // her searchlight's pool on the sea (js/rig.js): where its beam meets the water, which way it runs, the lamp, its
+      // light (none while it is off), the pool's half-length and half-breadth
+      spotAt: uniform(new V3()),
+      spotDir: uniform(new V3(1, 0, 0)),
+      spotFrom: uniform(new V3(0, 6, 0)),
+      spotLight: col(),
+      spotSize: uniform(new THREE.Vector2(20, 4)),
       // the water by the world's map (js/land.js): deep water's tint in cold and in warm seas, shallow water's colour
       cold: uniform(new V3(0.84, 1.0, 0.82)),
       warm: uniform(new V3(0.62, 1.08, 1.12)),
@@ -712,6 +719,14 @@ const WATER = {
             .add(spark)
         )
       );
+      // her searchlight's pool: an oval along its beam, and the glitter in it of the lamp it comes from
+      const sd = positionWorld.xz.sub(U.spotAt.xz),
+        sa = dot(sd, U.spotDir.xz).div(U.spotSize.x),
+        sc = sd.x.mul(U.spotDir.z).sub(sd.y.mul(U.spotDir.x)).div(U.spotSize.y),
+        spot = exp(sa.mul(sa).add(sc.mul(sc)).mul(-2)),
+        sL = normalize(U.spotFrom.sub(positionWorld)),
+        sglint = pow(max(dot(R0, sL), 0), 90).mul(2.5);
+      c.addAssign(U.spotLight.mul(mix(vec3(0.2, 0.3, 0.32), vec3(0.85), white).add(sglint)).mul(spot));
 
       // (the isometric view has no distance)
       if (iso) return c;

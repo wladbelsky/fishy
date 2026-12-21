@@ -227,6 +227,16 @@ const AWARDS = {
       pic: 'bolt',
       tier: 2,
     },
+    // (the user, 2026-12-21: what opens the searchlight)
+    {
+      id: 'nightstorm',
+      name: 'Dark and stormy',
+      how: 'Ride out a storm at night',
+      of: 180,
+      get: d => d.nightstorm,
+      pic: 'beam',
+      tier: 3,
+    },
     {
       id: 'aurora',
       name: 'Under the lights',
@@ -340,7 +350,7 @@ const AWARDS = {
     {
       id: 'lake',
       name: 'The old lake',
-      how: 'Stop the engine and just enjoy the view for a while',
+      how: 'Stop the engine and just enjoy the view',
       of: 580,
       get: d => d.still,
       pic: 'boat',
@@ -428,6 +438,7 @@ const AWARDS = {
     { id: 'pumpkin', name: 'Jack-o’-lanterns', by: 'halloween' },
     { id: 'heart', name: 'Heart balloon', by: 'valentine' },
     { id: 'kraken', name: 'Painted kraken', by: 'kraken' },
+    { id: 'searchlight', name: 'Searchlight', by: 'nightstorm' },
   ],
   /* the feasts' days, by the calendar of the PC she runs on: [month, day] from, to (over a new year too) */
   FESTS: [

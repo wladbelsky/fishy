@@ -304,12 +304,15 @@ const WONDERS = {
     [0x2f7a5a, 0xe8b830, 0xd06a2a, 0xf2efe6],
     [0x6a3a8a, 0xe85a9a, 0xf2efe6, 0x2a9ab0],
   ],
-  BOX: { AHEAD: [80, 170], ISO: [45, 80], SIDE: [16, 40], LIFE: 720 }, // m ahead, under the isometric view, aside; s
+  // m ahead, under the isometric view, aside; s; nearer than `OFF` m she shoves it off, at `PUSH` m/s at least
+  BOX: { AHEAD: [80, 170], ISO: [45, 80], SIDE: [16, 40], LIFE: 720, OFF: 14, PUSH: 2 },
   SUB: { ABEAM: [320, 620], ISO: [70, 95], V: 4, UP: 14, RUN: 70, DOWN: 16, AXIS: -2.6 }, // m; m/s; s; m: her axis
   BALLOON: { FAR: [800, 1500], HIGH: [70, 160], DRIFT: 2.6, LIFE: 360, SEEN: 2600 }, // m; m/s at a full wind; s; m
   KRAKEN: { L: 46, R: 3.6, FAR: [480, 820], ISO: [60, 85], UP: 12, WRITHE: 36, DOWN: 12, SEEN: 1400 }, // m; s
   SEALS: { N: 24, SHARE: 0.22, BIG: 6, SEEN: 160 }, // at most; of the floes that are big enough (m); m
-  SHARK: { SMELL: 0.55, CHANCE: 0.5, ASTERN: 24, WARM: -0.35 }, // the catch's smell they come to; m behind her stern
+  // (the catch's smell they come to; the share of hauls they come to — one in four, half what it was: the user,
+  // 2026-12-21; m behind her stern)
+  SHARK: { SMELL: 0.55, CHANCE: 0.25, ASTERN: 24, WARM: -0.35 },
   JELLY: {
     N: 30,
     SHARE: 0.5, // of warm nights that have them
@@ -465,6 +468,15 @@ const WONDERS = {
       w = waveAt(o.x, o.z, this._w);
     o.x += Math.cos(WIND.dir) * WIND.k * 0.25 * dt;
     o.z += Math.sin(WIND.dir) * WIND.k * 0.25 * dt;
+    // (she shoves it aside as she does a floe: a test once had her turn onto it, and it went under her)
+    const ox = o.x - SHIP.x,
+      oz = o.z - SHIP.z,
+      od = Math.hypot(ox, oz) || 1;
+    if (od < this.BOX.OFF) {
+      const push = Math.max(this.BOX.PUSH, Math.abs(SHIP.v) + 1) * dt;
+      o.x += (ox / od) * push;
+      o.z += (oz / od) * push;
+    }
     m.position.set(o.x, w.y - 0.7, o.z);
     m.rotation.set(w.nz * 0.6 + o.list, o.rot, -w.nx * 0.6, 'YXZ');
     m.visible = true;

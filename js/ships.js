@@ -1007,11 +1007,13 @@ const SHIPS = {
         K.ink(0x1d1f22, KIND.dark).box(x - 0.12, 3.1, 0, 0.6, 0.06, 0.75);
       }
       this.taper(1.4, 0.9, 1.6, HULL, -3.6, 2.5, 0, 0.9, 0.85);
-      this.taper(1.8, 1.05, 1.9, HULL, -5.1, 1.63, 0, 0.95, 0.9);
+      // (the hangar up to the deckhouse: shorter, the block over them stood half on nothing, and a gap showed under it)
+      this.taper(2.8, 1.05, 1.9, HULL, -4.8, 1.63, 0, 0.95, 0.9);
       const top = [0.8, 5.1, 0];
+      // (the mast's after legs stand on the bridge's lower tier: they began a metre over it, in the air)
       for (const p of [
-        [0.4, 3.2, -0.45],
-        [0.4, 3.2, 0.45],
+        [0.45, 2.13, -0.45],
+        [0.45, 2.13, 0.45],
         [1.3, 3.2, 0],
       ])
         this.pole(p, top, 0.045, 0x50565d);

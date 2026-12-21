@@ -13,6 +13,7 @@ const LOG = {
   EVERY: 30, // s between two notes of her place
   FULL: 0.06, // of a month to either side of a full moon that is still one
   DAWN: 1.25, // h to either side of sunrise
+  NIGHT: 0.6, // how dark (`SKYB.night`) a storm is to be one by night
   d: null,
   t: 0,
   lull: 0, // s she has lain so now
@@ -41,7 +42,8 @@ const LOG = {
     ports: {},
     sailed: 0,
     still: 0, // s: the longest she lay with her engine stopped by the user's order
-    stormy: 0, // s in a storm, under an aurora, in a glowing sea
+    stormy: 0, // s in a storm, under an aurora, in a glowing sea; in a storm by night
+    nightstorm: 0,
     aurora: 0,
     glow: 0,
     met: {}, // what she has come by at sea (an id of MEET.KINDS) → how many times
@@ -80,7 +82,7 @@ const LOG = {
         water: String(q.water || '').slice(0, 40),
       };
     }
-    for (const k of ['big', 'deep', 'sailed', 'still', 'stormy', 'aurora', 'glow']) d[k] = num(o[k]);
+    for (const k of ['big', 'deep', 'sailed', 'still', 'stormy', 'aurora', 'glow', 'nightstorm']) d[k] = num(o[k]);
     for (const k of ['nights', 'dawns', 'moons']) d[k] = Math.floor(num(o[k]));
     for (const z of WORLD.ZONES)
       if (o.waters && num(o.waters[z.name]) > 0) d.waters[z.name] = Math.floor(o.waters[z.name]);
@@ -127,7 +129,10 @@ const LOG = {
     this.d.sailed += Math.max(0, SHIP.v) * dt;
     this.lull = HELM.eng && HELM.eng.k === 0 && !PORT.holds() ? this.lull + dt : 0;
     this.d.still = Math.max(this.d.still, this.lull);
-    if (WEATHER.now.storm > 0.6) this.d.stormy += dt;
+    if (WEATHER.now.storm > 0.6) {
+      this.d.stormy += dt;
+      if (SKYB.night > this.NIGHT) this.d.nightstorm += dt;
+    }
     if (WEATHER.aurora > 0.45) this.d.aurora += dt;
     if (WEATHER.glow > 0.45) this.d.glow += dt;
     // (a feast is kept with somebody to see it, as what is met at sea)

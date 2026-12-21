@@ -36,6 +36,7 @@ const blank = () => ({
   stormy: 0,
   aurora: 0,
   glow: 0,
+  nightstorm: 0,
   awards: {},
 });
 
@@ -67,7 +68,7 @@ test('the awards: every row whole, every gift for an award there is, every award
   const d = blank();
   for (const k of F.KINDS) d.kinds[k.id] = { n: 1, kg: 1, best: k.kg[1] };
   Object.assign(d, { hauls: 500, landings: 99, landed: 25e4, big: F.MAX, deep: 520, nights: 99, dawns: 9, moons: 1 });
-  Object.assign(d, { sailed: 1000 * A.MILE, still: 600, stormy: 180, aurora: 60, glow: 60 });
+  Object.assign(d, { sailed: 1000 * A.MILE, still: 600, stormy: 180, aurora: 60, glow: 60, nightstorm: 180 });
   d.met = { dolphins: 1, whale: 1, orcas: 1, rig: 1, ghost: 1, carrier: 1, kraken: 1 };
   d.fest = Object.fromEntries(A.FESTS.map(f => [f.id, 600]));
   for (const z of W.ZONES) d.waters[z.name] = 1;

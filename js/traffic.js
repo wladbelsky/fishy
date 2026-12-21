@@ -14,15 +14,20 @@ const TRAFFIC = {
   GAP: [45, 150], // s between one let in and the next
   MOST: 4, // so many at once (those of a storm not counted)
   NEAR: 4000, // m: one let in nearer than this is laid across the view
+  // rad to either side of where the horizon view looks that one let in passes: one let in near, one from the horizon
+  // (anywhere round her, a carrier group passed astern of the view and was noted unseen: the user, 2026-12-21)
+  ACROSS: [0.5, 1.1],
   REST: 1500, // s before the same one comes again
   GONE: 1500, // m further off than it was let in, it is let go
   // the small boats: by an island this near; they look `AHEAD` m and turn off the land at `TURN` rad/s
   BOATS: { SEE: 4200, DEPTH: [9, 38], OFF: [230, 2400], GONE: 5000, AHEAD: 25, TURN: 0.6 },
   PUSH: 2.6, // m/s at least one too near her is moved off
-  SEEN: [650, 9], // met: within so many m, or lengths of the ship
+  SEEN: [650, 9], // met: within so many m, or lengths of the ship — and in the horizon view's frame (`sight`)
+  FRAME: 0.85, // of the frame's half-width and half-height it is in
   ships: [],
   next: 25,
   _p: new V3(),
+  _f: new V3(),
   _w: { y: 0, nx: 0, ny: 1, nz: 0 },
   _c: new THREE.Color(),
 
@@ -76,6 +81,17 @@ const TRAFFIC = {
     m[id] = (m[id] || 0) + 1;
     if (m[id] === 1) YARD.check();
   },
+  /* is it in the picture: in the horizon view in its frame; the isometric one, a hundred metres of sea, holds none of
+     the big ones, and there it is enough to be near */
+  sight(x, z) {
+    if (CFG.cam === 'iso') return true;
+    const c = CAM.view,
+      f = c.getWorldDirection(this._f);
+    // (behind the eye a projection comes out in the frame again, turned over)
+    if ((x - c.position.x) * f.x + (z - c.position.z) * f.z <= 0) return false;
+    const p = this._p.set(x, 4, z).project(c);
+    return Math.abs(p.x) < this.FRAME && Math.abs(p.y) < this.FRAME;
+  },
   /* a ship let in: a course through clear water passing her — or where she will be — so far off */
   launch(s) {
     if (s.key === 'boats') return this.fishers(s);
@@ -90,7 +106,8 @@ const TRAFFIC = {
       need = s.len < 30 ? 9 : 25;
     for (let tries = 0; tries < 12; tries++) {
       // the bearing she is passed on, and the course square to it
-      const b = near && !iso ? CAM.az * DEG + rand(-0.5, 0.5) : rand(TAU),
+      const w = this.ACROSS[near ? 0 : 1],
+        b = iso ? rand(TAU) : CAM.az * DEG + rand(-w, w),
         c = rand(...((iso && r.iso) || r.cpa)),
         a = b + (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 2),
         dx = Math.sin(a),
@@ -213,7 +230,7 @@ const TRAFFIC = {
         this.go(s);
         continue;
       }
-      if (!s.seen && !AWAY.on && d < Math.max(this.SEEN[0], s.len * this.SEEN[1])) {
+      if (!s.seen && !AWAY.on && d < Math.max(this.SEEN[0], s.len * this.SEEN[1]) && this.sight(s.x, s.z)) {
         s.seen = true;
         this.met(s.key);
       }

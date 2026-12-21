@@ -332,8 +332,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   kit), its flame (`flame`, lamp-kind tongues). White water at a bow and astern is part of a hull (`foam`): the waves cover
   it and give it back. Showroom: `?m=box|ferry|…`, sheet `-g fleet`.
 - **Ships** (`TRAFFIC`, js/traffic.js): one of each, hidden from the start; every `GAP` s `MEET.choose` says which may come
-  (at most `MOST` at once; a storm's not counted, the same not again for `REST` s). Big ones start on the horizon anywhere;
-  those let in nearer than `NEAR` are laid across the view, where she will be by then. They pass through clear water; one
+  (at most `MOST` at once; a storm's not counted, the same not again for `REST` s). Big ones start on the horizon and
+  pass before the horizon view (`ACROSS`: anywhere round her, a carrier group went by astern of it, unseen — the user,
+  2026-12-21); those let in nearer than `NEAR` are laid across the view, where she will be by then. They pass through clear water; one
   whose way leads at her turns, what lies in her way moves off (`keep`). The small boats work the shallows off an island
   near her (`fishers`).
 - **The beasts** (`BEASTS`, js/beasts.js): one sort at a time, every `GAP` s, where its row allows and the water is deep
@@ -350,7 +351,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   alone catching green, thinned by a drifting noise; **the green is round her, not on her** (the user, 2026-12-21: without
   it she was a sailing ship in a fog; painted green she was no ghost): a haze of glows about her hull and up her masts
   (`AURA`) and small fires at her mastheads, yards, bow and stern (`FIRES`).
-- **Met** (`TRAFFIC.met`): close enough to be seen (`SEEN`; a beast when it is out by her), **with the page in sight**
+- **Met** (`TRAFFIC.met`): close enough to be seen (`SEEN`; a beast when it is out by her), a ship in the horizon
+  view's frame (`sight`, `FRAME`; the isometric one holds no big ship), **with the page in sight**
   (not while `AWAY` works off a pause) → `LOG.d.met[id]`. The awards: dolphins, the whale, orcas, the rig, the ghost, the carrier group
   ("Strike group", the user, 2026-12-21); what they open — a dolphin painted on her bows, a humpback's flukes on the
   funnel, the orca hull (with its white: `RIG`'s `orca`, shown with that paint), rig orange for the house, the ghost's
@@ -491,7 +493,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   triangles, its pieces a few milliseconds each.
 
 ## Awards and paint (stage 7)
-- **js/awards.js is pure** (the log is given to it): `LIST` — 41 awards, a row each: a number to reach (`of`) and where
+- **js/awards.js is pure** (the log is given to it): `LIST` — 42 awards, a row each: a number to reach (`of`) and where
   the log has it (`get`); `PAINT` — the colours of hull, house, trim and funnel band; `EXTRAS` — the ornaments; each
   from the start or `by` an award. **An id is in people's logs: never changed, never used again.** A new award or paint
   is a row; an ornament also wants its mesh in js/rig.js. No number is asked for that the world cannot give (tested).
@@ -502,7 +504,10 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   through `AWARDS.look` (what is not open gives way to what she had).
 - **On her** (`RIG`, js/rig.js): paint is the kit's uniforms, run over in `DRY` s; the name is a canvas on a skin of the
   hull's own shape (`BOW`, `STERN`), dark on a light hull; the ornaments are hidden meshes of her material, there from
-  the start; the string of lights adds its glows with her lamps.
+  the start; the string of lights adds its glows with her lamps. **The searchlight** (for a storm ridden out by night,
+  `nightstorm`; the user, 2026-12-21): its head on the wheelhouse roof always on the sweep (`SEARCH`), by night a cone
+  of light as a lighthouse's (a material of its own, additive) and a pool where its axis meets the sea — the water's
+  `spotAt` / `spotDir` / `spotFrom` / `spotLight` / `spotSize`, set by `RIG.sweep`, nothing while it is off.
 - **The yard** (`YARD`, js/yard.js; property `awards`): the medal over the atlas' button; tabs Paint, Extras, Awards.
   While it is open the view goes to her side and nearer, and her into the middle of what the panel leaves (`view`,
   `close`, `shift`; `CAM.make` eases to it: `setViewOffset` / the isometric frame moved). Awards are asked for after a
@@ -706,7 +711,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=161`.
+  WE's CEF caches aggressively. Current: `v=162`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

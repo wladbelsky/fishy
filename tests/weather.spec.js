@@ -135,7 +135,9 @@ test('a storm is darker, higher and wetter than a fair day, and not a night; her
   expect(lum(storm.mean)).toBeGreaterThan(lum(night.mean) * 1.6);
   expect(storm.amp).toBeGreaterThan(fair.amp + 0.4);
   expect(storm.amp).toBeLessThanOrEqual(2.16);
-  expect(storm.k).toBeGreaterThan(fair.k * 1.6);
+  // (the weather's wind: the moment's, `WIND.k`, has its lulls and gusts by chance, and a fair day's gust once outblew a
+  // storm's lull)
+  expect(storm.wind).toBeGreaterThan(fair.wind * 1.6);
   expect(fair.sun).toBeGreaterThan(0.9);
   expect(storm.sun).toBeLessThan(0.05);
   expect([fair.drops, storm.drops > 1000]).toEqual([0, true]);

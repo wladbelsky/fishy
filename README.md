@@ -14,7 +14,7 @@ the whole day, and the music playing on your PC quietly animates the world aroun
   passing on the horizon.
 - **The weather comes and goes**, with storms, fog and snow, an aurora on some nights in the north and a glowing sea on
   some in the south.
-- **A collection, not a game to manage**: an atlas of sixty species, 41 awards that open paints and ornaments for her.
+- **A collection, not a game to manage**: an atlas of sixty species, 42 awards that open paints and ornaments for her.
 - **Music moves the world, it does not draw it.** Everything already moves in silence; music decides how lively it is.
 - **In a browser she has a sound of her own**: the sea, the weather, gulls, and shanties without words.
 
@@ -151,8 +151,8 @@ monitor each) and goes on after a restart.
 
 ## Awards and paint
 
-There are 41 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
-moon, for storms, for miles sailed, for what she has met at sea, and for being at sea on a feast — Christmas and the
+There are 42 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
+moon, for storms (and one by night: a searchlight that sweeps the sea), for miles sailed, for what she has met at sea, and for being at sea on a feast — Christmas and the
 new year (25 December to 10 January: a tree on her gantry and a garland round the wheelhouse), Hallowe'en (25 October
 to 2 November: jack-o'-lanterns) and St Valentine's (10 to 16 February: a heart balloon), by the calendar of your PC. They open paints for her hull, house, trim and funnel, and things to carry: a ship's cat, a
 string of lights, eyes on her bows. The medal, over the atlas' button, opens the yard, where you dress her; in a browser you can

@@ -160,6 +160,21 @@ const RIG = {
   GARLAND: { SWAG: 0.9, SAG: 0.13, ON: 4 },
   PUMPKIN: { R: 0.3, H: 0.78, AT: -0.12, OUT: 1.72 },
   HEART: { SIZE: 0.45, LINE: 2.2, DEEP: 0.16 },
+  /* the searchlight: where on the wheelhouse roof (m from its front, to starboard), its head over it; its beam's length,
+     its far radius, how far down it looks (rad); how far to either side it sweeps (rad) and how fast; how bright the
+     beam and the pool it makes are; the pool's half-length and half-breadth (m) */
+  SEARCH: {
+    AT: [-1.2, -0.5],
+    UP: 0.55,
+    LEN: 140,
+    R: 5,
+    TILT: 0.12,
+    SWEEP: 1.2,
+    RATE: 0.21,
+    BEAM: 0.35,
+    POOL: 2.4,
+    SIZE: [22, 4.5],
+  },
   BOW: [0.665, 0.85, 2.32, 2.86], // stations from, to; heights from, to (m over her waterline)
   STERN: [1.42, 1.9, 1.5], // heights from, to; half its breadth
   write() {
@@ -983,6 +998,51 @@ const RIG = {
       this.balloon.position.set(wxa - 0.05, wy1 + 0.22, wwa + 0.05);
       this.toys.heart.add(this.balloon);
     }
+    /* ---- a searchlight on the wheelhouse roof (the user, 2026-12-21; for riding out a storm by night): its head
+       sweeps the sea ahead and to either side, and by night its beam is drawn — a cone of light as a lighthouse's —
+       and lights the water where it falls (`WATER.U.spot…`) */
+    const SL = this.SEARCH,
+      sx = M.spots.wxf + SL.AT[0],
+      sz = SL.AT[1];
+    toy('searchlight', () => {
+      K.ink(0x2a2f34, KIND.dark).cyl([sx, ry, sz], [sx, ry + 0.05, sz], 0.2, 0.2, 12);
+      K.cyl([sx, ry + 0.05, sz], [sx, ry + SL.UP, sz], 0.07, 0.06, 8);
+    });
+    {
+      K.open();
+      // (about its own pivot: a yoke, the drum along +x, its glass forward)
+      K.ink(0x2a2f34, KIND.dark).box(0, 0.03, 0, 0.14, 0.06, 0.56);
+      for (const z of [-0.26, 0.26]) K.box(0, 0.15, z, 0.07, 0.26, 0.04);
+      K.ink(0x3c4349, KIND.paint).cyl([-0.26, 0.22, 0], [0.18, 0.22, 0], 0.19, 0.22, 14);
+      K.ink(0x23282c, KIND.dark).cyl([-0.26, 0.22, 0], [-0.3, 0.22, 0], 0.16, 0.16, 12);
+      K.ink(0xfff2d6, KIND.lamp).cyl([0.18, 0.22, 0], [0.2, 0.22, 0], 0.2, 0.2, 14);
+      this.head = K.mesh(M.mat);
+      this.head.position.set(sx, ry + SL.UP, sz);
+      this.toys.searchlight.add(this.head);
+      const g = new THREE.CylinderGeometry(SL.R, 0.18, SL.LEN, 16, 1, true);
+      g.translate(0, SL.LEN / 2, 0);
+      g.rotateZ(-Math.PI / 2);
+      const { Fn, uv, float, abs, dot, normalize, normalView, positionView, vec4, uniform } = THREE.TSL,
+        m = new THREE.MeshBasicNodeMaterial({
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          fog: false,
+        });
+      this.beamK = uniform(0);
+      m.colorNode = Fn(() => {
+        const v = uv().y,
+          along = float(1).sub(v).pow(1.5).mul(v.mul(30).min(1)),
+          k = along.mul(abs(dot(normalize(normalView), normalize(positionView))).pow(2)).mul(this.beamK);
+        return vec4(k, k.mul(0.94), k.mul(0.82), 1);
+      })();
+      this.beam = new THREE.Mesh(g, m);
+      this.beam.position.set(0.2, 0.22, 0);
+      this.beam.renderOrder = 5;
+      this.beam.frustumCulled = false;
+      this.head.add(this.beam);
+    }
     // ---- the orca's white: a patch behind the eye, her belly, a grey saddle
     toy('orca', () => {
       for (const s of [1, -1]) {
@@ -1113,6 +1173,35 @@ const RIG = {
     });
   },
 
+  /* the searchlight: its head always on the sweep; by night its beam, the glow of its glass and its pool on the sea */
+  sweep() {
+    const S = this.SEARCH,
+      U = WATER.U,
+      on = this.toys.searchlight.visible ? SHIP.lights : 0;
+    this.head.rotation.set(0, S.SWEEP * Math.sin(this.t * S.RATE) + 0.2 * Math.sin(this.t * S.RATE * 2.7), -S.TILT);
+    this.beam.visible = on > 0.02;
+    this.beamK.value = on * S.BEAM;
+    if (!this.beam.visible) {
+      U.spotLight.value.setRGB(0, 0, 0);
+      return;
+    }
+    // (where its axis meets the sea)
+    this.head.updateMatrixWorld();
+    const p = _sp.set(0.2, 0.22, 0).applyMatrix4(this.head.matrixWorld),
+      d = _sd.set(1, 0, 0).transformDirection(this.head.matrixWorld);
+    FX.glow.add(_sg.copy(p).addScaledVector(d, 0.1), this.lampC, 1.3, on);
+    if (d.y > -0.01) {
+      U.spotLight.value.setRGB(0, 0, 0);
+      return;
+    }
+    const t = p.y / -d.y;
+    U.spotAt.value.set(p.x + d.x * t, 0, p.z + d.z * t);
+    U.spotDir.value.set(d.x, 0, d.z).normalize();
+    U.spotFrom.value.copy(p);
+    U.spotSize.value.set(...S.SIZE);
+    U.spotLight.value.copy(this.lampC).multiplyScalar(on * S.POOL);
+  },
+  lampC: new THREE.Color(0xfff0d4),
   /* the orca's white is drawn while it is worn, or still fading into the hull's colour; the hull number with the haze
      grey */
   orcaOn() {
@@ -1167,6 +1256,7 @@ const RIG = {
       this.bzFlags.rotation.y = this.BZ.SWING * Math.sin(this.t * 0.7 + 2) + 0.07 * Math.sin(this.t * 1.9);
       this.bzFlags.rotation.x = 0.05 * Math.sin(this.t * 1.3);
     }
+    this.sweep();
     if (this.toys.lights.visible && SHIP.lights > 0.02)
       for (let i = 0; i < this.bulbs.length; i++) {
         const b = this.bulbs[i];
@@ -1180,4 +1270,7 @@ const RIG = {
       }
   },
 };
-const _rp = new V3();
+const _rp = new V3(),
+  _sp = new V3(),
+  _sd = new V3(),
+  _sg = new V3();
