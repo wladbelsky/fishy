@@ -703,7 +703,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=158`.
+  WE's CEF caches aggressively. Current: `v=159`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -793,7 +793,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   hitch, the machine asleep) is capped at 0.25 s.
 - **She sails on while nobody looks** (`AWAY`, js/main.js; the user, 2026-12-20): the time a page is hidden, paused by
   Wallpaper Engine or asked for no frame is worked off, a little every second or, if the page was frozen, as it is seen
-  again (an hour is half a second of work; `MOST` 4 h a pause). With the wallpaper closed nothing is counted: no time away.
+  again (an hour is half a second of work; `MOST` half an hour a pause — 4 h until the user, 2026-12-21). With the wallpaper closed nothing is counted: no time away.
   `AWAY.sail` steps only what decides where she is and what she has caught, 0.2 s at a time; **something new that has a
   say in that gets its line there** (without the crew, who clear the deck, she fished once and never again). `step(dt, true)`
   is the sea with no land and no dials, for the last `TAIL` s.

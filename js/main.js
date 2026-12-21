@@ -543,7 +543,9 @@ let splash = document.getElementById('splash');
 const AWAY = {
   STEP: 0.2, // s
   TAIL: 20, // s
-  MOST: 4 * 3600, // s of one pause: more is let go (an hour is half a second of work, and she stands still for it)
+  // s of one pause: more is let go (the user, 2026-12-21: half an hour; an hour is half a second of work, and she
+  // stands still for it)
+  MOST: 30 * 60,
   FAR: 250, // m: come further than this, and the land about her is built before she is seen
   SLEPT: 90, // s between two of the timer's beats (a hidden page's are up to 60 apart)
   LATE: 1.5, // s without a frame, and the page is out of sight
