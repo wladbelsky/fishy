@@ -77,21 +77,61 @@ test('every harbour can be come to from the open sea by a ship that keeps off th
   expect(n).toBeGreaterThan(30);
 });
 
-test('villages stand on dry ground, off the road from the pier, a church in most', () => {
+test('villages: streets, houses on dry ground facing them, off the road, a church in most, one thing of its own', () => {
   const W = pure(),
-    all = ports(W);
-  let churches = 0;
+    all = ports(W),
+    // (how far a point is from a street's middle line)
+    off = (s, u, v) => {
+      let best = Infinity;
+      for (let i = 0; i < s.pts.length - 1; i++) {
+        const [a, b] = [s.pts[i], s.pts[i + 1]],
+          du = b[0] - a[0],
+          dv = b[1] - a[1],
+          t = Math.max(0, Math.min(1, ((u - a[0]) * du + (v - a[1]) * dv) / (du * du + dv * dv || 1)));
+        best = Math.min(best, Math.hypot(a[0] + du * t - u, a[1] + dv * t - v));
+      }
+      return best;
+    };
+  let churches = 0,
+    marks = 0;
+  const sizes = [];
   for (const p of all) {
     expect(p.houses.length, p.name).toBeGreaterThan(5);
     expect(p.houses.length).toBeLessThanOrEqual(W.PORT.HOUSES);
+    sizes.push(p.houses.length);
+    const kinds = p.streets.map(s => s.kind);
+    expect(kinds, p.name).toContain('front');
+    expect(kinds, p.name).toContain('road');
+    // the road begins where the pier's arm meets the land
+    const road = p.streets.find(s => s.kind === 'road');
+    expect(Math.abs(road.pts[0][1] - p.foot), p.name).toBeLessThan(3);
+    for (const s of p.streets)
+      for (const [u, v] of s.pts) expect(W.ground(...W.inPort(p, u, v)), p.name).toBeGreaterThan(0);
     for (const h of p.houses) {
       expect(W.ground(...W.inPort(p, h.u, h.v)), p.name).toBeGreaterThan(1.8);
-      expect(Math.abs(h.u)).toBeGreaterThan(8);
+      if (h.kind === 'church') continue;
+      // its door is towards a street, a few metres off
+      const du = -Math.sin(h.turn),
+        dv = -Math.cos(h.turn),
+        u = h.u + du * (h.d / 2 + W.VILLAGE.SET + 1),
+        v = h.v + dv * (h.d / 2 + W.VILLAGE.SET + 1),
+        near = Math.min(...p.streets.map(s => off(s, u, v) - s.w / 2));
+      expect(near, p.name + ' ' + h.kind).toBeLessThan(2.5);
+      // and no house stands on a street
+      for (const s of p.streets)
+        expect(off(s, h.u, h.v), p.name).toBeGreaterThan(s.w / 2 + Math.min(h.w, h.d) / 2 - 0.5);
     }
+    for (const t of p.things) expect(W.ground(...W.inPort(p, t.u, t.v)), p.name + ' ' + t.kind).toBeGreaterThan(0.4);
     churches += p.houses.filter(h => h.kind === 'church').length;
+    if (p.mark) marks++;
+    expect(p.houses.filter(h => h.kind === 'tavern').length, p.name).toBe(1);
   }
   expect(churches).toBeGreaterThan(all.length * 0.6);
   expect(churches).toBeLessThanOrEqual(all.length);
+  expect(marks).toBeGreaterThan(all.length * 0.85);
+  // a hamlet here, a little town there
+  expect(Math.min(...sizes)).toBeLessThan(14);
+  expect(Math.max(...sizes)).toBeGreaterThan(28);
 });
 
 /* in the page: Gannet Rock's harbour, she a little way off its sea buoy with `kg` in her hold */
@@ -314,8 +354,8 @@ test('a harbour is lit at night; coming and going leaves nothing behind and make
       build = HARBOUR.build;
     // (each harbour's own geometry, from its making to its end: the renderer's count alone also goes up by what is
     // everybody's and only now came into the view)
-    HARBOUR.build = p => {
-      const r = build.call(HARBOUR, p);
+    HARBOUR.build = function* (p, grid) {
+      const r = yield* build.call(HARBOUR, p, grid);
       o.built++;
       r.mesh.geometry.addEventListener('dispose', () => o.let++);
       return r;

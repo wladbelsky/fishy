@@ -174,13 +174,31 @@ const LAND = {
   /* its ground, and the harbour on it if it has one */
   *raise(it) {
     const g = yield* this.island(it.f);
-    if (it.f.harbour) yield* HARBOUR.raise(it);
+    if (it.f.harbour) yield* HARBOUR.raise(it, g.userData.grid);
     return g;
   },
   show(it) {
     it.mesh.castShadow = it.mesh.receiveShadow = false;
     this.scene.add(it.mesh);
     for (const m of it.extra) this.scene.add(m);
+  },
+  /* the height of the ground as an island's mesh draws it (its triangles, not the ground's formula: they part by some
+     decimetres on a slope), at a place in the world; the formula's where the grid has none */
+  height(grid, x, z) {
+    if (!grid) return WORLD.ground(x, z);
+    const { x0, z0, step, n, E } = grid,
+      fx = (x - x0) / step,
+      fz = (z - z0) / step;
+    if (fx < 0 || fz < 0 || fx >= n - 1 || fz >= n - 1) return WORLD.ground(x, z);
+    const i = Math.floor(fx),
+      j = Math.floor(fz),
+      u = fx - i,
+      v = fz - j,
+      k = j * n + i;
+    // (the squares are cut from (i + 1, j) to (i, j + 1), as `island` writes them)
+    return u + v <= 1
+      ? E[k] + u * (E[k + 1] - E[k]) + v * (E[k + n] - E[k])
+      : E[k + n + 1] + (1 - u) * (E[k + n] - E[k + n + 1]) + (1 - v) * (E[k + 1] - E[k + n + 1]);
   },
   /* the islands' grids still being worked out: on with them for `budget` ms; Infinity: all of them now */
   jobs(budget) {
@@ -390,6 +408,8 @@ const LAND = {
     g.setAttribute('land', new THREE.Float32BufferAttribute(A, 2));
     g.setIndex(I);
     g.userData.ground = ground; // the vertices that are the ground's own; the rest stand on it
+    // (the grid's heights as they are drawn: what is laid on the ground — a harbour's streets — asks `height`)
+    if (f.port) g.userData.grid = { x0: f.x - ext, z0: f.z - ext, step, n, E };
     g.computeBoundingSphere();
     return g;
   },
@@ -412,7 +432,9 @@ const LAND = {
           dz = f.z + z - port.z,
           u = dx * port.X[0] + dz * port.X[1],
           v = dx * port.Z[0] + dz * port.Z[1];
-        return Math.abs(u) < 138 && v > -20 && v < port.D + 145;
+        return (
+          Math.abs(u) < (port.reach ? port.reach.u : 138) && v > -20 && v < (port.reach ? port.reach.v : port.D + 145)
+        );
       };
     // a ring of points round (x, z) and a point over it: a cone, its light soft — as foliage, not as a tent
     const cone = (x, y, z, rad, h, n, c, k0, k1, a0) => {
@@ -964,7 +986,7 @@ const LAND = {
     this.kitU.skyLow.value.copy(PAL.skyHor);
     this.floeStep(dt, x, z);
     this.marks(dt);
-    HARBOUR.update();
+    HARBOUR.update(dt);
   },
   /* a light seen from the camera: a glow that keeps its size on the screen as it goes off, never under a few metres */
   glow(p, col, base, k, far = 0.006) {

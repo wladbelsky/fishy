@@ -95,8 +95,8 @@ Update the status here when a stage is finished.
    dolphin painted on her bow (the brass one, for landings, stays); the whale — its flukes on the funnel; orcas — a
    black and white hull; the ghost — a pale green lantern at the mast; the rig — orange for the house; the carrier group
    (a nod to the user's own wallpaper) — haze grey for the hull and the flags "Bravo Zulu" at the yardarm.
-13. **Harbours in more detail** — planned, not begun (the user, 2026-12-20: "the houses just stand in the grass"; the
-   pier's arm ends in nothing). Streets first: the road up from the pier, a street along the shore, lanes to the doors, a
+13. **Harbours in more detail** — done (2026-12-21; the user, 2026-12-20: "the houses just stand in the grass"; the
+   pier's arm ends in nothing). See "Harbours in detail". Streets first: the road up from the pier, a street along the shore, lanes to the doors, a
    square before the church, and the houses in rows along them, facing them. Then the houses (two storeys, wings, porches,
    dormers; in the south terraces, arches, awnings), what is round them (fences, sheds, gardens, washing, woodpiles, trees,
    boats drawn up), what a place lives by (a tavern, a shop, a slip, a net loft, racks of drying fish in the north, a
@@ -447,6 +447,32 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - `BOARD`: the slate with the tally; with the catch card's property.
 - By hand: `TRAWL.hold = 4500` and wait; `PORT.begin(PORT.near, true)`. Sheet: `-g harbour`.
 
+## Harbours in detail (stage 13)
+- **A village is laid out by streets first** (`WORLD.village`, pure, `WORLD.VILLAGE`): the shore street behind the beach's
+  top, the road from where the pier's arm meets the land (`p.foot`), a street or two above it (`GAP`), lanes up between
+  them, a square where the road meets the first street above, its church at the head of it facing it. Then houses in rows
+  along the streets, each facing its street (its door, the house's −z, towards it: `turn`), with gaps; beside the road and
+  the lanes too. Nothing is put where something is (`taken`/`free`) or where the ground will not carry it (`fits`).
+  `p.streets`, `p.square`, `p.houses`, `p.things`, `p.mark`, `p.reach` (no tree of the island's grows within it), `p.size`.
+- **Each its own**: a size by its seed (a hamlet of a street … a little town of three, `HALF`, `HOUSES`), and one thing
+  of its own — a windmill, a cannery and its chimney, a wireless mast (its light blinks), a boatyard with a boat on its
+  slip; the next of them that has room, if that one has none.
+- **The houses** (`HARBOUR.house`): one or two storeys, a wing behind, a porch and dormers in the north; in the south flat
+  roofs behind a parapet, arches, shutters, awnings. A tavern (its sign, barrels) and a shop (a broad window, an awning) on
+  the shore street nearest the road. On plinths as high as the ground falls away under them (`SUNK`).
+- **What is round them** (`HARBOUR.thing`): gardens in fences, sheds, firewood (the north), washing, trees (firs, round
+  ones, palms), a net loft and boats drawn up on the beach (some keel up), racks of fish drying in the north, a market's
+  stalls on the square in the south, street lamps along the streets.
+- **Laid on the ground as it is drawn**: the island's grid of heights is kept with its geometry (`userData.grid`) and
+  `LAND.height` reads its triangles — the ground's formula parts from them by decimetres on a slope, and a street laid on
+  the formula sank into the grass. Streets lie `LIFT` over it.
+- **Some life**, about the harbour she is near only (`HARBOUR.life`): people walking its streets (two instanced meshes,
+  a coat in a colour and the rest; fewer by night, now and then one stops), smoke from the chimneys lit today — more the
+  colder and at night — and a cannery's stack (`FX.smoke`: the spray's pool, rising, drifting with `WIND`), a windmill's
+  sails turning (`geo.sails`, a mesh of its own).
+- **Written a piece at a time** (`build` is a generator, as the ground is): a large harbour is some 25–30 thousand
+  triangles, its pieces a few milliseconds each.
+
 ## Awards and paint (stage 7)
 - **js/awards.js is pure** (the log is given to it): `LIST` — 40 awards, a row each: a number to reach (`of`) and where
   the log has it (`get`); `PAINT` — the colours of hull, house, trim and funnel band; `EXTRAS` — the ornaments; each
@@ -597,11 +623,11 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/fishgen.js` | `FISHGEN`: a fish from its row — the families' shapes (`FAM`), the writer (`body`, `fins`, `head`, `ray`, `squid`; `build`, `low`), the one material and its patterns (`PATS`, `dress`) |
 | `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint, still)` → `{ group, U, mat, parts: { body, radar, drum, roll, doors, warps, heap, cover }, lamps, floodA / floodB, tick }`, `between` (a wire's matrix) |
 | `js/land.js` | `LAND`: the world drawn round the camera — islands and skerries as meshes of the ground (`island`, a generator worked a few rows a step: `jobs`), the land's material (`material`: colour, grain, strata, the surf), bergs (`berg`), floes (`floeGeo`, `floeStep`: one instanced mesh, shoved aside by her), lighthouses and buoys of the kit (`buildLighthouse`, `buildBuoy`, `kitMat`), the beams (`beamMesh`), the lights' rhythms (`marks`, `rhythm`, `glow`), the sea's map of depths (`dtex`, `mapStep`), `scan` / `build` / `drop`, `refresh`, `rebase`, `sight` |
-| `js/harbour.js` | `HARBOUR`: a harbour as it is seen — the pier, the moles, the village (`build`, `house`, `church`), boats, the crane, boxes and lines (`stage`, `swing`, `moor`), lamps and the lee (`update`) |
+| `js/harbour.js` | `HARBOUR`: a harbour as it is seen — the pier, the moles, the village (`build`: streets, the square, `house`, `church`, `thing`, `mark`), boats, the crane, boxes and lines (`stage`, `swing`, `moor`), lamps and the lee (`update`), people and smoke (`life`) |
 | `js/ships.js` | `SHIPS`: the models of others — the hull (`hull`, `shell`, `foam`), `house`, `ports`, `lights`; the ships, the small craft, the full-rigged ship (`rigged`), the oil rig (`rig`, `lattice`, `FLARE`) and its flame |
 | `js/traffic.js` | `TRAFFIC`: the ships passing — let in by `MEET` (`admit`, `launch`, `fishers`), kept off her (`keep`), riding the sea, their lights (`lit`), `met`; `GHOST`: the ship that is not there |
 | `js/beasts.js` | `BEASTS`: the whale, orcas, dolphins — their bodies (`spindle`, `patch`, `flukes`, `fin`), the arching material, when they come (`begin`, `end`), how they move (`breathe`, `surface`, `school`) |
-| `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step) and `spray` (`Spray`: a pool of drops), each one instanced sprite |
+| `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step), `spray` (`Spray`: a pool of drops) and `smoke` (the same, rising), each one instanced sprite |
 | `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
 | `js/log.js` | `LOG`: what is kept (`read`, `save`, `take`, `place`, `quest`) |
 | `js/trawl.js` | `TRAWL`: the round of work (`phase`, `net`, `warp`, `begin`, `ordered`, `cap`, `astern`, `hold`); `GEAR`: the net, doors, warps and bag as they are seen; `CATCH`: the fish on the deck |
@@ -638,7 +664,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=138`.
+  WE's CEF caches aggressively. Current: `v=139`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
@@ -783,7 +809,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   - `tests/atlas.spec.js`: every species' row and shape, the low ones, the log (marks, a reload, nonsense in the
     storage, another world), the quest, the portraits (drawn, whole, unlike each other, no shader), the book clicked
     through in a wide and a narrow window, a legend on the deck.
-  - `tests/harbour.spec.js`: js/world.js run alone (a seed's harbours, deep water, clear ways, villages on dry ground),
+  - `tests/harbour.spec.js`: js/world.js run alone (a seed's harbours, deep water, clear ways, villages: their streets,
+    houses on dry ground facing a street and on none, a church in most, a tavern in each, one thing of its own, a hamlet
+    and a little town),
     the skipper's whole call, the compass' anchor, orders before and during it, the full hold, the lee and a rebase, the
     lights, nothing piled up and no shader made.
   - `tests/weather.spec.js`: js/front.js run alone (no jump, each weather's share, snow, the nights), a storm's light and

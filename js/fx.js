@@ -2,18 +2,23 @@
 /* ===== Small things that glow or fly =====
    `FX.glow`: the halo round each lamp — one instanced sprite for all of them, additive, bright enough to bloom; the
    lamps' own bodies are in their models (KIND.lamp). Whoever owns lamps writes them every step: `begin`, `add`, `end`.
+   `FX.smoke`: what the harbours' chimneys give off — the same pool as the spray, rising and drifting with the wind.
    `FX.spray`: water thrown up — a bow coming down into a sea, later a haul breaking the surface. A pool, a ring: the
    oldest is written over; spawned by whoever makes it, by time accumulators, never by the frame.
    Both are one draw each, exist from the start (the warm-up compiles them), and are hidden while they have nothing. */
 const FX = {
   glow: null,
   spray: null,
+  smoke: null,
   init(scene) {
     this.glow = new Glows(scene, 360);
     this.spray = new Spray(scene, CFG.low ? 140 : 260);
+    // (smoke rises a little faster as it goes, and keeps the wind's speed)
+    this.smoke = new Spray(scene, CFG.low ? 90 : 170, -0.06, 0);
   },
   rebase(dx, dz) {
     this.spray.rebase(dx, dz);
+    this.smoke.rebase(dx, dz);
   },
 };
 class Glows {
@@ -67,9 +72,12 @@ class Glows {
   }
 }
 class Spray {
-  constructor(scene, n) {
+  /* `fall`: m/s² down; `drag`: how quickly the sideways speed is lost (1/s) */
+  constructor(scene, n, fall = 7.5, drag = 1.4) {
     const { instancedBufferAttribute, uv, vec4, float, length } = THREE.TSL;
     this.n = n;
+    this.fall = fall;
+    this.drag = drag;
     this.next = 0;
     this.items = [];
     for (let i = 0; i < n; i++)
@@ -110,10 +118,10 @@ class Spray {
         continue;
       }
       // drops fall; the fine stuff hangs: drag takes the sideways speed
-      const drag = Math.exp(-dt * 1.4);
+      const drag = Math.exp(-dt * this.drag);
       it.vx *= drag;
       it.vz *= drag;
-      it.vy -= 7.5 * dt;
+      it.vy -= this.fall * dt;
       it.x += it.vx * dt;
       it.y += it.vy * dt;
       it.z += it.vz * dt;

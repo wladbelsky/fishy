@@ -652,6 +652,7 @@ function frame(ms) {
   GPU.read(ms);
 }
 const _spray = new THREE.Color(),
+  _smoke = new THREE.Color(),
   GLOW_COL = new THREE.Color(0.06, 0.75, 1.1);
 /* `away`: nobody sees it (AWAY) */
 function step(dt, away) {
@@ -692,6 +693,7 @@ function step(dt, away) {
   WEATHER.falling(dt);
   WAKE.update(dt, SHIP);
   FX.spray.update(dt, _spray.copy(WATER.U.foam.value).lerp(GLOW_COL, 0.7 * WEATHER.glow));
+  FX.smoke.update(dt, _smoke.setRGB(0.6, 0.6, 0.59).multiplyScalar(lerp(1, 0.22, SKYB.night)));
   FX.glow.end();
   LOG.tick(dt);
   // (what is told on a slip waits until there is somebody to read it)
