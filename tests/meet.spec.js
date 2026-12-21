@@ -325,7 +325,9 @@ test('the wonders on the screen: each comes, is seen, is noted once in sight, ne
   for (const id of ['container', 'submarine', 'balloon', 'kraken']) {
     expect(r.seen[id][0], id).toBe(true);
     expect(r.seen[id][1], id).toBe(1);
-    expect(r.seen[id][2], id).toBeGreaterThan(20);
+    // (never under her: the container is put `BOX.SIDE` 16–40 m off her course, so it may pass under 20 m — and did, once
+    // other meshes took their uuids from the seeded stream first)
+    expect(r.seen[id][2], id).toBeGreaterThan(10);
   }
   expect(r.heli).toEqual(['in', 'down', 'out']);
   expect(r.made).toBe(0);

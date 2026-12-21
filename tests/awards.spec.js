@@ -356,13 +356,14 @@ test('every ornament is a thing on her, within a budget; putting them on makes n
     return o;
   });
   expect(r.all).toBe(true);
-  expect(r.tris).toBeLessThan(16000);
+  // (all of them at once; the kraken's five arms down to her bilge are a quarter of it — the user, 2026-12-21)
+  expect(r.tris).toBeLessThan(17500);
   for (const id in r.box) {
     const [x0, x1, y0, y1, z0, z1] = r.box[id];
     expect(x0, id).toBeGreaterThan(-13.5);
     expect(x1, id).toBeLessThan(16);
-    // (what is painted on her plating may come down near the water)
-    expect(y0, id).toBeGreaterThan(id === 'orca' || id === 'kraken' ? 0.2 : 1);
+    // (what is painted on her plating may come down near the water; the kraken's arms rise from under it)
+    expect(y0, id).toBeGreaterThan(id === 'kraken' ? -2.6 : id === 'orca' ? 0.2 : 1);
     expect(y1, id).toBeLessThan(13.5);
     // (what is painted lies on her plating, the broadest of her)
     expect(Math.max(-z0, z1), id).toBeLessThan(id === 'orca' || id === 'kraken' ? 3.95 : 3.6);

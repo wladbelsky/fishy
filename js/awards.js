@@ -276,8 +276,8 @@ const AWARDS = {
     { id: 'rig', name: 'Black gold', how: 'Sail past an oil rig', of: 1, get: d => met(d, 'rig'), pic: 'rig', tier: 1 },
     {
       id: 'ghost',
-      name: 'Not of this world',
-      how: 'Meet the ship that is not there',
+      name: 'The Flying Dutchman',
+      how: 'Meet a ship with no one aboard',
       of: 1,
       get: d => met(d, 'ghost'),
       pic: 'ghost',
@@ -340,7 +340,7 @@ const AWARDS = {
     {
       id: 'lake',
       name: 'The old lake',
-      how: 'Stop the engine and just sit for ten minutes',
+      how: 'Stop the engine and just enjoy the view for a while',
       of: 580,
       get: d => d.still,
       pic: 'boat',
@@ -385,7 +385,8 @@ const AWARDS = {
       { id: 'lemon', name: 'Lemon', c: 0xeccd62, by: 'land50' },
       { id: 'shrimp', name: 'Shrimp', c: 0xe6a48c, by: 'rare' },
       { id: 'slate', name: 'Slate', c: 0x5a6873, by: 'night' },
-      { id: 'teak', name: 'Teak', c: 0x9a643a, by: 'haul100' },
+      // (it was `teak`, a brown the user did not like, 2026-12-21: that id is not used again; who wore it is in white)
+      { id: 'lavender', name: 'Lavender', c: 0xc7bce0, by: 'haul100' },
       { id: 'rig', name: 'Rig orange', c: 0xe06a24, by: 'rig' },
     ],
     trim: [

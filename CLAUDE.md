@@ -354,7 +354,10 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   (not while `AWAY` works off a pause) → `LOG.d.met[id]`. The awards: dolphins, the whale, orcas, the rig, the ghost, the carrier group
   ("Strike group", the user, 2026-12-21); what they open — a dolphin painted on her bows, a humpback's flukes on the
   funnel, the orca hull (with its white: `RIG`'s `orca`, shown with that paint), rig orange for the house, the ghost's
-  lantern at the mast, haze grey for the hull and the flags B and Z ("well done") on her starboard yardarm (`RIG.BZ`).
+  lantern at the mast, haze grey for the hull (and with it her number, 07, on her bows by her name: `RIG.HULLNO`, edged
+  black, over the painted dolphin) and the flags B and Z ("well done") on her starboard yardarm, swinging round their
+  halyard as the heart balloon does (`RIG.BZ`). The kraken's arms are five, from her quarter to her bow, each its own
+  shape, from under her bilge to her bulwark (`RIG.KRAKEN`); the captain's wheel hangs on the funnel's after side.
 - **The second part** (stage 14, js/wonders.js, `WONDERS`). By lot (`MEET.WONDERS`, one at a time, every `GAP` s, `ANY` of
   the times): a lost container low in the water, drifting; a submarine that comes up abeam, runs on the surface and goes
   down; a hot-air balloon on a fair day (`fair`), drifting with `WIND`, its burner now and then; in a storm, the kraken's
@@ -703,7 +706,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=160`.
+  WE's CEF caches aggressively. Current: `v=161`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

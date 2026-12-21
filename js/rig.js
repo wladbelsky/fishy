@@ -117,20 +117,35 @@ const RIG = {
   },
   LEAP: 1.4, // how much larger the painted dolphin is than it was drawn
   ORCA: { white: 0xf2f3ef, saddle: 0x777f84 }, // the orca paint's white and saddle (paint slots 5 and 6 of the kit)
-  // the painted kraken: its arms [station, m along her, m up, turns of the curl, m broad at the root], from the height Y;
-  // its colour, its suckers'
+  /* the painted kraken: its arms [station, lean aft (rad), how far it sways, m long, turns of the curl at its tip, m
+     broad at the root, bends along it, where the curl begins (of its length), how it tightens, how it tapers] — five,
+     from her quarter to her bow, each its own shape (the user, 2026-12-21); they rise from `FOOT` m (under her
+     waterline, by the turn of her bilge; where she draws less, from `KEEL` of her draught) and none higher than `TOP`,
+     under her name and her number; its colour, its suckers' */
   KRAKEN: {
     ARMS: [
-      [0.3, 3.4, 2.1, 0.55, 0.55],
-      [0.38, 2.6, 1.6, 0.7, 0.45],
-      [0.45, 3.0, 1.9, 0.6, 0.5],
+      // (a double S, a loose curl; a tight spiral; a free hook; thick and wavy; thin, a wide spiral)
+      [0.13, 0.12, -0.32, 7.4, 0.8, 0.72, 2.6, 0.6, 1.2, 0.75],
+      [0.3, 0.1, -0.45, 8.6, 1.1, 0.92, 1.2, 0.45, 1.3, 1.0],
+      [0.47, -0.04, 0.5, 8.2, -0.5, 0.82, 1.6, 0.7, 1.0, 0.9],
+      [0.63, 0.06, -0.4, 8.4, 1.05, 1.02, 2.1, 0.5, 1.4, 0.55],
+      [0.79, -0.1, 0.36, 7.6, -1.2, 0.64, 1.4, 0.45, 1.1, 0.95],
     ],
-    Y: 0.5,
+    FOOT: -2.3,
+    KEEL: 0.85,
+    TOP: 2.15,
+    N: 34,
     C: 0x5e2a4e,
     S: 0xe8c8b8,
   },
+  // the captain's wheel: the funnel's after face (m), m over the boat deck, its radius, how far off the face
+  WHEEL: { X: 0.3, UP: 1.15, R: 0.36, OUT: 0.16 },
+  // the hull number: its figures, the station and height (m) of their foot, m high, broad, apart, a stroke, a corner
+  // cut off, its black edge
+  HULLNO: { NO: '07', AT: 0.866, Y: 2.42, H: 0.74, W: 0.42, GAP: 0.1, T: 0.115, C: 0.09, EDGE: 0.045 },
+  MITRE: 2.5,
   LEAPS: [0.855, 2.72], // where she has it: the station, the height (m), below the forecastle's belting, by the anchor
-  BZ: { W: 1.0, H: 0.68, GAP: 0.1 }, // the signal flags: m long, high, between the two
+  BZ: { W: 1.0, H: 0.68, GAP: 0.1, SWING: 0.22 }, // the signal flags: m long, high, between the two; rad they swing
   // the feasts': the tree's tiers (m over the gantry's beam: from, to, radius) and baubles; the garland's swags (m),
   // their sag, bulbs a swag (+1); the pumpkins (radius, height to it, m from the wheelhouse front, how far out); the
   // balloon
@@ -380,10 +395,13 @@ const RIG = {
       for (const s of [1, -1]) for (const x of [x0 - 0.75, x0 - 1.95]) box(x, s * 2.56, 0);
       for (const z of [-1.2, 0, 1.2]) box(-1.32, z, Math.PI / 2);
     });
-    // ---- a ship's wheel on the house's after wall, over the working deck: oak and brass
+    /* ---- a ship's wheel on the funnel's after side, over the boat deck where all can see it (the user, 2026-12-21; it
+       was on the house's after wall, through the boat deck over it): oak and brass, on a shaft out of the funnel */
     toy('wheel', () => {
-      const c = [-0.4 - 0.14, TRAWLER.DECK + 1.75, -0.55],
-        R = 0.5;
+      const { X, UP, R, OUT } = this.WHEEL,
+        c = [X - OUT, bd + UP, 0];
+      K.ink(0xdaa93f, KIND.paint).cyl([X + 0.1, c[1], 0], [c[0], c[1], 0], 0.035, 0.035, 8);
+      K.cyl([X + 0.01, c[1], 0], [X - 0.03, c[1], 0], 0.09, 0.09, 10);
       K.at([...c, Math.PI / 2], () => {
         K.ink(0x7a4a26, KIND.paint).torus([0, 0, 0], 'z', R, 0.05, 20, 6);
         K.ink(0xdaa93f, KIND.paint).cyl([0, 0, -0.07], [0, 0, 0.07], 0.12, 0.12, 12);
@@ -392,7 +410,7 @@ const RIG = {
             x = Math.cos(a),
             y = Math.sin(a);
           K.ink(0x7a4a26, KIND.paint).cyl([x * 0.1, y * 0.1, 0], [x * (R + 0.06), y * (R + 0.06), 0], 0.03, 0.03, 6);
-          K.cyl([x * (R + 0.06), y * (R + 0.06), 0], [x * (R + 0.24), y * (R + 0.24), 0], 0.042, 0.028, 6);
+          K.cyl([x * (R + 0.06), y * (R + 0.06), 0], [x * (R + 0.18), y * (R + 0.18), 0], 0.04, 0.026, 6);
         }
       });
     });
@@ -612,56 +630,63 @@ const RIG = {
     /* ---- the kraken's arms painted on her sides, amidships: curling up out of the sea she floats in (the hidden award,
        stage 14) */
     toy('kraken', () => {
-      for (const s of [1, -1]) {
-        const K2 = this.KRAKEN;
-        for (const [u0, len, rise, curl, w0] of K2.ARMS) {
-          // (its middle line from the water up, the last of it curling back; as broad at its root as `w0`, a point at its tip)
-          const n = 26,
-            mid = [],
-            out = [];
-          for (let i = 0; i <= n; i++) {
+      const K2 = this.KRAKEN,
+        n = K2.N;
+      for (const s of [1, -1])
+        for (const [u0, lean, sway, len, curl, w0, bends, from, tight, taper] of K2.ARMS) {
+          /* its middle line walked up from its root by a heading that sways to and fro and, over its last part, turns
+             ever faster: the tip rolls up (as a line of so many straight pieces with a taper it was a triangle) */
+          const mid = [[0, 0]],
+            ds = len / n,
+            width = t => w0 * Math.pow(1 - t, taper) + 0.03;
+          let th = Math.PI / 2 + lean * s,
+            top = 0;
+          for (let i = 1; i <= n; i++) {
             const t = i / n,
-              a = Math.max(0, t - 0.55) * curl * Math.PI * 2;
-            mid.push([
-              len * (0.25 * t + 0.6 * Math.sin(t * 1.4) * (1 - Math.max(0, t - 0.55))) +
-                Math.sin(a) * len * 0.12 * (t > 0.55 ? 1 : 0),
-              rise * Math.sin((t * Math.PI) / 2.2) - (1 - Math.cos(a)) * len * 0.1,
-            ]);
+              p = mid[i - 1];
+            th =
+              Math.PI / 2 +
+              lean * s +
+              sway * Math.sin(t * Math.PI * bends) * s +
+              curl * s * TAU * Math.pow(smoothstep(from, 1, t), tight);
+            mid.push([p[0] + Math.cos(th) * ds, p[1] + Math.sin(th) * ds]);
+            top = Math.max(top, mid[i][1] + width(t) / 2);
           }
-          for (let i = 0; i <= n; i++) {
-            const a = mid[Math.max(0, i - 1)],
-              b = mid[Math.min(n, i + 1)],
-              l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
-              w = (w0 * (1 - i / n) + 0.02) / 2;
-            out.push([mid[i][0] - ((b[1] - a[1]) / l) * w, mid[i][1] + ((b[0] - a[0]) / l) * w]);
-          }
-          for (let i = n; i >= 0; i--) {
-            const a = mid[Math.max(0, i - 1)],
-              b = mid[Math.min(n, i + 1)],
-              l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
-              w = (w0 * (1 - i / n) + 0.02) / 2;
-            out.push([mid[i][0] + ((b[1] - a[1]) / l) * w, mid[i][1] - ((b[0] - a[0]) / l) * w]);
-          }
-          this.decal(K2.C, s, u0, K2.Y, out, 0.02, true);
-          // its suckers, pale, along the inside of the curl
-          for (let i = 3; i < n - 3; i += 2) {
-            const r = (w0 * (1 - i / n) + 0.02) * 0.22,
-              c = mid[i];
+          // (one too tall is drawn smaller, whole: the bulwark's top is the end of her plating)
+          const foot = Math.max(K2.FOOT, -K2.KEEL * TRAWLER.draft(u0)),
+            k = Math.min(1, (K2.TOP - foot) / top),
+            w = t => (width(t) * k) / 2;
+          for (const q of mid) ((q[0] *= k), (q[1] *= k));
+          const side = (i, sgn) => {
+              const a = mid[Math.max(0, i - 1)],
+                b = mid[Math.min(n, i + 1)],
+                l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+                h = w(i / n) * sgn;
+              return [mid[i][0] - ((b[1] - a[1]) / l) * h, mid[i][1] + ((b[0] - a[0]) / l) * h];
+            },
+            out = [];
+          for (let i = 0; i <= n; i++) out.push(side(i, 1));
+          for (let i = n; i >= 0; i--) out.push(side(i, -1));
+          this.decal(K2.C, s, u0, foot, out, 0.02, true);
+          // its suckers, pale, in a row along the inside of the curl
+          for (let i = 4; i < n * 0.85; i += 2) {
+            const t = i / n,
+              r = w(t) * 0.3,
+              c = side(i, 0.45 * Math.sign(curl * s));
             this.decal(
               K2.S,
               s,
               u0,
-              K2.Y,
-              Array.from({ length: 6 }, (_, k) => [
-                c[0] + Math.cos((k / 6) * TAU) * r,
-                c[1] + Math.sin((k / 6) * TAU) * r,
+              foot,
+              Array.from({ length: 6 }, (_, j) => [
+                c[0] + Math.cos((j / 6) * TAU) * r,
+                c[1] + Math.sin((j / 6) * TAU) * r,
               ]),
               0.026,
               true
             );
           }
         }
-      }
     });
     toy('flukes', () => {
       for (const s of [1, -1]) {
@@ -698,27 +723,31 @@ const RIG = {
     });
     this.lantern = { p: lamp, w: new V3(), c: new THREE.Color(0x5dffa8) };
     /* ---- Bravo Zulu, "well done" in the navies' flags, on the starboard yardarm: B (red, swallow-tailed) over Z
-       (yellow, blue, red, black); each flies aft, a little out from the halyard */
+       (yellow, blue, red, black); each flies aft, a little out from the halyard, and the two swing round it on the wind
+       as the heart balloon does (a mesh of their own, `this.bzFlags`, turned about the halyard) */
+    const hx = wxa + 1.06,
+      hz = 1.18,
+      ht = ry + 3.08;
     toy('bz', () => {
-      const x0 = wxa + 1.06,
-        z0 = 1.18,
-        { W, H, GAP } = this.BZ,
-        flag = (top, parts) => {
-          const at = (u, v) => [x0 - 0.04 - u * W, top - v * H, z0 + 0.06 * u * Math.sin(u * 3.2)];
-          for (const [c, pts] of parts) K.ink(c, KIND.paint).fan(pts.map(q => at(q[0], q[1])));
-        },
-        mid = [0.5, 0.5];
       K.ink(0xe8e2d0, KIND.rope);
       K.tube(
         [
-          [x0, ry + 3.2, z0],
-          [x0, ry + 0.02, z0],
+          [hx, ry + 3.2, hz],
+          [hx, ry + 0.02, hz],
         ],
         0.012,
         4
       );
-      const top = ry + 3.08;
-      flag(top, [
+    });
+    {
+      const { W, H, GAP } = this.BZ,
+        flag = (y, parts) => {
+          const at = (u, v) => [-0.04 - u * W, y - ht - v * H, 0.06 * u * Math.sin(u * 3.2)];
+          for (const [c, pts] of parts) K.ink(c, KIND.paint).fan(pts.map(q => at(q[0], q[1])));
+        },
+        mid = [0.5, 0.5];
+      K.open();
+      flag(ht, [
         [
           0xc8282a,
           [
@@ -731,13 +760,16 @@ const RIG = {
           ],
         ],
       ]);
-      flag(top - H - GAP, [
+      flag(ht - H - GAP, [
         [0xf2c318, [[0, 0], [1, 0], mid]],
         [0x1d4f9c, [[1, 0], [1, 1], mid]],
         [0xc8282a, [[1, 1], [0, 1], mid]],
         [0x141414, [[0, 1], [0, 0], mid]],
       ]);
-    });
+      this.bzFlags = K.mesh(M.mat);
+      this.bzFlags.position.set(hx, ht, hz);
+      this.toys.bz.add(this.bzFlags);
+    }
     /* ---- the feasts' ornaments ---- */
     const { wxf, wwa, wwf, wy1, gantry } = M.spots,
       T = TRAWLER,
@@ -1002,14 +1034,93 @@ const RIG = {
         );
       }
     });
+    /* ---- with the haze grey, her hull number on either bow as a warship has it: white block figures edged black, level
+       with her name just forward of it (the user, 2026-12-21), over the painted dolphin if she wears it — the black edge
+       keeps them apart */
+    toy('number', () => {
+      const { NO, AT, Y, H, W, GAP, T: t, C: c, EDGE } = this.HULLNO,
+        ci = c * 0.6,
+        // (a nought without a hole: two halves)
+        half = [
+          [W / 2, H],
+          [c, H],
+          [0, H - c],
+          [0, c],
+          [c, 0],
+          [W / 2, 0],
+          [W / 2, t],
+          [t + ci, t],
+          [t, t + ci],
+          [t, H - t - ci],
+          [t + ci, H - t],
+          [W / 2, H - t],
+        ],
+        FIG = {
+          0: [half, half.map(p => [W - p[0], p[1]])],
+          7: [
+            [
+              [0, H],
+              [W, H],
+              [W, H - t],
+              [W * 0.42 + t, 0],
+              [W * 0.42, 0],
+              [W - t * 1.25, H - t],
+              [0, H - t],
+            ],
+          ],
+        },
+        wide = NO.length * W + (NO.length - 1) * GAP;
+      // (an outline pushed out by r all round: each corner along the middle of its two sides' normals, a sharp one no
+      // further than `MITRE` times r)
+      const grow = (p, r) => {
+        let A = 0;
+        for (let i = 0; i < p.length; i++) {
+          const a = p[i],
+            b = p[(i + 1) % p.length];
+          A += a[0] * b[1] - b[0] * a[1];
+        }
+        const o = A > 0 ? 1 : -1,
+          nrm = (a, b) => {
+            const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+            return [((b[1] - a[1]) / l) * o, (-(b[0] - a[0]) / l) * o];
+          };
+        return p.map((q, i) => {
+          const m = nrm(p[(i - 1 + p.length) % p.length], q),
+            n = nrm(q, p[(i + 1) % p.length]),
+            k = Math.min(this.MITRE, 1 / Math.max(0.2, (1 + m[0] * n[0] + m[1] * n[1]) / 2));
+          return [q[0] + ((m[0] + n[0]) / 2) * k * r, q[1] + ((m[1] + n[1]) / 2) * k * r];
+        });
+      };
+      for (const s of [1, -1])
+        for (const [colour, r, off] of [
+          [0x111316, EDGE, 0.036],
+          [0xf1f0ea, 0, 0.042],
+        ])
+          [...NO].forEach((d, i) => {
+            const x0 = i * (W + GAP) - wide / 2;
+            // (read from outside: to starboard the bow is on the right, to port on the left)
+            for (const p of FIG[d])
+              this.decal(
+                colour,
+                s,
+                AT,
+                Y,
+                (r ? grow(p, r) : p).map(q => [(x0 + q[0]) * s, q[1]]),
+                off,
+                true
+              );
+          });
+    });
   },
 
-  /* the orca's white is drawn while it is worn, or still fading into the hull's colour */
+  /* the orca's white is drawn while it is worn, or still fading into the hull's colour; the hull number with the haze
+     grey */
   orcaOn() {
     const a = this.slots.white.value,
       b = this.slots.hull.value;
     this.toys.orca.visible =
       LOG.d.look.hull === 'orca' || Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) > 0.01;
+    this.toys.number.visible = LOG.d.look.hull === 'haze';
   },
   /* ---- every step: paint that dries, the cat's tail, the lights ---- */
   update(dt) {
@@ -1050,6 +1161,11 @@ const RIG = {
       // (it rides the wind over her and nods to her pitching)
       this.balloon.rotation.x = 0.12 * Math.sin(this.t * 0.8) + 0.06 * Math.sin(this.t * 2.3);
       this.balloon.rotation.z = 0.15 + 0.08 * Math.sin(this.t * 1.1 + 1);
+    }
+    if (this.toys.bz.visible) {
+      // (round the halyard, and a little up and down with her roll)
+      this.bzFlags.rotation.y = this.BZ.SWING * Math.sin(this.t * 0.7 + 2) + 0.07 * Math.sin(this.t * 1.9);
+      this.bzFlags.rotation.x = 0.05 * Math.sin(this.t * 1.3);
     }
     if (this.toys.lights.visible && SHIP.lights > 0.02)
       for (let i = 0; i < this.bulbs.length; i++) {
