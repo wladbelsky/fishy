@@ -244,9 +244,89 @@ test('what is met is kept in the log, only with somebody to see it; awards are g
     // (the page writes its log as it goes)
     LOG.save = () => {};
     const o = JSON.parse(localStorage.getItem('fishy.log.v1'));
-    o.met = { dolphins: 'a lot', whale: -3, kraken: 9, rig: 2 };
+    o.met = { dolphins: 'a lot', whale: -3, leviathan: 9, rig: 2 };
     localStorage.setItem('fishy.log.v1', JSON.stringify(o));
   });
   await wp.boot({ keep: true });
   expect(await wp.run(() => LOG.d.met)).toEqual({ rig: 2 });
+});
+
+/* the second part (stage 14): js/wonders.js */
+test('the wonders by lot: each in its weather (the kraken only in a storm, the balloon only on a fair day)', () => {
+  const { M } = pure(),
+    at = (temp, o = {}) => ({ temp, night: 0, storm: 0, fog: 0, ...o }),
+    odds = (id, n) =>
+      M.odds(
+        M.WONDERS.find(r => r.id === id),
+        n
+      );
+  for (const id of [
+    'container',
+    'submarine',
+    'balloon',
+    'kraken',
+    'seals',
+    'walrus',
+    'sharks',
+    'jellies',
+    'helicopter',
+    'meteor',
+  ])
+    expect(M.KINDS, id).toContain(id);
+  expect(odds('kraken', at(0))).toBe(0);
+  expect(odds('kraken', at(0, { storm: 1 }))).toBeGreaterThan(0.2);
+  expect(odds('balloon', at(0.3))).toBeGreaterThan(0.5);
+  expect(odds('balloon', at(0.3, { storm: 0.4 }))).toBe(0);
+  expect(odds('balloon', at(0.3, { night: 1 }))).toBe(0);
+  expect(odds('submarine', at(0.95))).toBe(0);
+});
+
+test('the wonders on the screen: each comes, is seen, is noted once in sight, never under her; no shader is made', async ({
+  wp,
+}) => {
+  await wp.boot({ query: '?hour=12' });
+  const r = await wp.page.evaluate(async () => {
+    const o = { programs: renderer.info.memory.programs, seen: {} },
+      ids = ['container', 'submarine', 'balloon', 'kraken'];
+    TRAWL.rest = 1e9;
+    for (const id of ids) {
+      WONDERS.begin(id);
+      let shown = false,
+        near = Infinity;
+      for (let i = 0; i < 900 && WONDERS.cur; i++) {
+        __t.sim(0.1);
+        const m =
+          id === 'kraken'
+            ? WONDERS.arms[0]
+            : WONDERS[{ container: 'container', submarine: 'sub', balloon: 'balloon' }[id]];
+        if (m.visible) {
+          shown = true;
+          near = Math.min(near, Math.hypot(m.position.x - SHIP.x, m.position.z - SHIP.z));
+        }
+        if (i === 40) await __t.render();
+      }
+      o.seen[id] = [shown, LOG.d.met[id] || 0, Math.round(near)];
+      WONDERS.end();
+    }
+    // the helicopter: to the rig she is near, down on its deck, up and away
+    const rig = WORLD.near(0, 0, 40000, 'sights').filter(f => f.kind === 'rig')[0];
+    jumpTo(rig.x + 700, rig.z);
+    __t.sim(2);
+    WONDERS.heliNext = 0;
+    const phases = new Set();
+    for (let i = 0; i < 4000 && (WONDERS.copter || phases.size === 0); i++) {
+      __t.sim(0.1);
+      if (WONDERS.copter) phases.add(WONDERS.copter.phase);
+    }
+    o.heli = [...phases];
+    o.made = renderer.info.memory.programs - o.programs;
+    return o;
+  });
+  for (const id of ['container', 'submarine', 'balloon', 'kraken']) {
+    expect(r.seen[id][0], id).toBe(true);
+    expect(r.seen[id][1], id).toBe(1);
+    expect(r.seen[id][2], id).toBeGreaterThan(20);
+  }
+  expect(r.heli).toEqual(['in', 'down', 'out']);
+  expect(r.made).toBe(0);
 });

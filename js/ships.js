@@ -1050,7 +1050,8 @@ const SHIPS = {
 
   /* ---- an oil rig, after the platforms of the user's own Motherbase (its js/platform.js: the jacket, the derrick, the
      flare's boom), written here with the kit. Its frame: y = 0 the sea, the deck's middle over its origin ---- */
-  RIG: { HALF: 20, Y: 24, BOOM: 46, EL: 34 }, // m: half the deck; the main deck's top; the boom's length; its rise, deg
+  // m: half the deck; the main deck's top; the boom's length; its rise, deg; the helicopter's deck (in the rig's frame)
+  RIG: { HALF: 20, Y: 24, BOOM: 46, EL: 34, HELI: [-13, 39.8, 13] },
   /* a square lattice from a to b, w0 wide at a and w1 at b, in n bays */
   lattice(a, b, w0, w1, n, r) {
     const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]],
@@ -1164,9 +1165,8 @@ const SHIPS = {
           K.ink(0x14202c, KIND.glass, 0, r()).box(qx + s * 8.56, wy, qz - 6 + i * 2.4, 0.12, 1, 1.3);
       }
     }
-    const hy = Y + qh + 3.4,
-      hx = qx - 3,
-      hz = qz + 4;
+    // (the deck over the quarters, on its legs: `RIG.HELI`, where a helicopter comes down, js/wonders.js)
+    const [hx, hy, hz] = this.RIG.HELI;
     K.ink(0x2c6a52, KIND.paint).cyl([hx, hy - 0.45, hz], [hx, hy, hz], 11, 11, 8);
     K.ink(DARK, KIND.dark).cyl([hx, hy - 0.6, hz], [hx, hy - 0.5, hz], 12.5, 12.5, 8);
     K.ink(0xf0eee4, KIND.paint).torus([hx, hy + 0.04, hz], 'y', 7.2, 0.3, 24, 4);

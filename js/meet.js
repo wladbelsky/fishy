@@ -40,13 +40,21 @@ const MEET = {
     { id: 'orcas', w: 1, temp: [-1, -0.2], night: 0.25, rough: 0.3, fog: 0.3 },
     { id: 'dolphins', w: 1.3, temp: [-0.2, 1], night: 0.35, rough: 0.2, fog: 0.5 },
   ],
-  OTHERS: ['rig', 'ghost'],
+  /* what comes by lot, one at a time (js/wonders.js; stage 14): `fair` — only on a fair day */
+  WONDERS: [
+    { id: 'container', w: 0.7, rough: 0.6 },
+    { id: 'submarine', w: 0.45, temp: [-1, 0.7], night: 0.5, rough: 0.1, fog: 0.5 },
+    { id: 'balloon', w: 0.9, temp: [-0.6, 1], night: 0, rough: 0, fog: 0, fair: 1 },
+    { id: 'kraken', w: 0.25, storm: 1 },
+  ],
+  /* what is met where things are so, by no lot: the rig and the ghost (js/traffic.js), and js/wonders.js's */
+  OTHERS: ['rig', 'ghost', 'seals', 'walrus', 'sharks', 'jellies', 'helicopter', 'meteor'],
   EDGE: 0.12, // of warmth: how softly a row's waters end
   GHOST: 1 / (4.5 * 3600), // a second of the right kind, that she shows herself: once in some hours of night
   LEAST: 0.02, // odds under this in all: nothing is met
 
   get KINDS() {
-    return [...this.SHIPS, ...this.BEASTS].map(r => r.id).concat(this.OTHERS);
+    return [...this.SHIPS, ...this.BEASTS, ...this.WONDERS].map(r => r.id).concat(this.OTHERS);
   },
   step: (a, b, x) => {
     const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -59,6 +67,8 @@ const MEET = {
       e = this.EDGE;
     let w = r.w * this.step(a - e, a, n.temp) * (1 - this.step(b, b + e, n.temp));
     w *= r.storm ? this.step(0.3, 0.6, n.storm) : left(r.rough ?? 0.5, n.storm);
+    // (a fair day: neither a storm nor much of the way to one)
+    if (r.fair) w *= 1 - this.step(0.08, 0.3, n.storm);
     return w * left(r.night ?? 1, n.night) * left(r.fog ?? 1, n.fog);
   },
   /* one of the rows by their odds (null: nothing comes), but for those `not` says yes to */

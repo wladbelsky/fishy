@@ -509,8 +509,8 @@ const BEASTS = {
       a.t += dt;
       // one time round: out in an arc, under for the rest of it
       // (more of the time out than a real one is: a wallpaper is looked at now and then)
-      const round = big ? 5.4 + a.i * 0.45 : 2.1 + (a.i % 3) * 0.25,
-        air = big ? 3.3 : a.leap ? 1.5 : 1.25,
+      const round = big ? 4.3 + a.i * 0.35 : 2.1 + (a.i % 3) * 0.25,
+        air = big ? 2.5 : a.leap ? 1.5 : 1.25,
         top = big ? 0.45 : a.leap ? 2.5 : 1.35,
         low = big ? -2 : -0.9,
         q = a.t / air,

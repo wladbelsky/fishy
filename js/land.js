@@ -38,6 +38,9 @@ const LAND = {
   scanT: 0,
   pushed: new Map(), // floe id → [dx, dz]: where she has shoved it
   floeMemo: new Map(), // a floe cell's floes, as js/world.js gives them
+  // the floes near her as they are placed this step (what lies on them asks: js/wonders.js): { id, x, y, z, q, s, top, t }
+  decks: Object.assign([], { n: 0 }),
+  DECKS: 64,
   ring: [], // the floe cells round the camera's, nearest first
   lights: 0,
   geo: {},
@@ -1090,7 +1093,10 @@ const LAND = {
       sx = ORIGIN.x + S.x,
       sz = ORIGIN.z + S.z;
     let n = 0;
-    if (WORLD.temp(x, z) > -0.4) {
+    const temp = WORLD.temp(x, z),
+      D = this.decks;
+    D.n = 0;
+    if (temp > -0.4) {
       M.count = 0;
       M.visible = false;
       if (this.pushed.size) this.pushed.clear();
@@ -1146,6 +1152,12 @@ const LAND = {
           this._q,
           this._s.set(f.s, 1 + f.s * 0.02, f.s * (0.75 + (f.shape % 2) * 0.2))
         );
+        if (near && D.n < this.DECKS) {
+          const e = D[D.n] || (D[D.n] = { q: new THREE.Quaternion() });
+          D.n++;
+          Object.assign(e, { id: f.id, x: px, y: this._p.y, z: pz, s: f.s, top: 0.18 * (1 + f.s * 0.02), t: temp });
+          e.q.copy(this._q);
+        }
         M.setMatrixAt(n++, this._m);
       }
     }

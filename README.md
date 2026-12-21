@@ -14,7 +14,7 @@ the whole day, and the music playing on your PC quietly animates the world aroun
   passing on the horizon.
 - **The weather comes and goes**, with storms, fog and snow, an aurora on some nights in the north and a glowing sea on
   some in the south.
-- **A collection, not a game to manage**: an atlas of sixty species, 40 awards that open paints and ornaments for her.
+- **A collection, not a game to manage**: an atlas of sixty species, 41 awards that open paints and ornaments for her.
 - **Music moves the world, it does not draw it.** Everything already moves in silence; music decides how lively it is.
 - **In a browser she has a sound of her own**: the sea, the weather, gulls, and shanties without words.
 
@@ -99,6 +99,10 @@ warm, a ferry with rows of lights, a container ship, a tug with its barge, an ic
 work off the islands, a tall ship now and then, a lifeboat putting out in a storm, and once in a long while a carrier
 group on the horizon — a nod to its sibling, the Carrier Strike Group wallpaper. Oil rigs stand where the water is right,
 their flares burning day and night. And deep in the night or in a thick fog, very seldom, a ship that is not there.
+And more besides: seals and walrus hauled out on the floes, sharks' fins astern while the catch is on her deck, jellyfish
+glowing round her on a warm night, a helicopter flying out to a rig, a hot-air balloon on a fair day, a shooting star, a
+lost container drifting, a submarine that comes up and goes down again — and, in a storm, very seldom, something very
+large far off.
 Some of them are worth an award: a painted dolphin on her bows, a whale's tail on her funnel, an orca's black and white,
 and for the carrier group the signal flags Bravo Zulu, “well done”.
 
@@ -140,7 +144,7 @@ monitor each) and goes on after a restart.
 
 ## Awards and paint
 
-There are 40 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
+There are 41 awards: for hauls and landings, for species, for the ice and the tropics, for nights, dawns and a full
 moon, for storms, for miles sailed, for what she has met at sea, and for being at sea on a feast — Christmas and the
 new year (25 December to 10 January: a tree on her gantry and a garland round the wheelhouse), Hallowe'en (25 October
 to 2 November: jack-o'-lanterns) and St Valentine's (10 to 16 February: a heart balloon), by the calendar of your PC. They open paints for her hull, house, trim and funnel, and things to carry: a ship's cat, a

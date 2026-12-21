@@ -96,6 +96,21 @@ test('WebGPU: no render pipeline is made after the start', async ({ wp }) => {
     GHOST.k = 1;
     __t.sim(0.5);
     __t.render();
+    // the second part (stage 14): by lot, the helicopter, the fins, the jellyfish, a shooting star
+    for (const k of ['container', 'submarine', 'balloon', 'kraken']) {
+      WONDERS.begin(k);
+      __t.sim(k === 'kraken' || k === 'submarine' ? 16 : 2);
+      __t.render();
+      WONDERS.end();
+    }
+    WONDERS.heliNext = 0;
+    WONDERS.SHARK.CHANCE = 1;
+    TRAWL.smell = 1;
+    WONDERS.JELLY.SHARE = 1;
+    WONDERS.starNext = 0;
+    __t.sim(3);
+    for (const m of [WONDERS.heli, ...WONDERS.fins, WONDERS.jellies, WONDERS.seals, WONDERS.walrus]) m.visible = true;
+    __t.render();
     // a harbour: built with its island, the crane and the boxes, her lines, the boats, its lamps by night
     const P = WORLD.port(WORLD.near(0, 0, 6000, 'land').find(q => q.name === 'Gannet Rock'));
     jumpTo(P.berth.x, P.berth.z);

@@ -194,8 +194,8 @@ const AWARDS = {
     {
       id: 'deep',
       name: 'Over the deep',
-      how: 'A haul where it is 400 m deep',
-      of: 400,
+      how: 'A haul where it is 500 m deep',
+      of: 500,
       get: d => d.deep,
       pic: 'deep',
       tier: 2,
@@ -292,6 +292,17 @@ const AWARDS = {
       get: d => met(d, 'carrier'),
       pic: 'jet',
       tier: 2,
+    },
+    // (stage 14: what is met far off in a storm, very seldom; not told until it is)
+    {
+      id: 'kraken',
+      name: 'Here be monsters',
+      how: 'See what lives in the storm',
+      of: 1,
+      get: d => met(d, 'kraken'),
+      pic: 'kraken',
+      tier: 3,
+      hidden: true,
     },
     // the feasts (the user, 2026-12-21): ten minutes at sea in their days (`FESTS`)
     {
@@ -415,6 +426,7 @@ const AWARDS = {
     { id: 'garland', name: 'Garland', by: 'xmas' },
     { id: 'pumpkin', name: 'Jack-o’-lanterns', by: 'halloween' },
     { id: 'heart', name: 'Heart balloon', by: 'valentine' },
+    { id: 'kraken', name: 'Painted kraken', by: 'kraken' },
   ],
   /* the feasts' days, by the calendar of the PC she runs on: [month, day] from, to (over a new year too) */
   FESTS: [

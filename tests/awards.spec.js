@@ -68,7 +68,7 @@ test('the awards: every row whole, every gift for an award there is, every award
   for (const k of F.KINDS) d.kinds[k.id] = { n: 1, kg: 1, best: k.kg[1] };
   Object.assign(d, { hauls: 500, landings: 99, landed: 25e4, big: F.MAX, deep: 520, nights: 99, dawns: 9, moons: 1 });
   Object.assign(d, { sailed: 1000 * A.MILE, still: 600, stormy: 180, aurora: 60, glow: 60 });
-  d.met = { dolphins: 1, whale: 1, orcas: 1, rig: 1, ghost: 1, carrier: 1 };
+  d.met = { dolphins: 1, whale: 1, orcas: 1, rig: 1, ghost: 1, carrier: 1, kraken: 1 };
   d.fest = Object.fromEntries(A.FESTS.map(f => [f.id, 600]));
   for (const z of W.ZONES) d.waters[z.name] = 1;
   for (let i = 0; i < 10; i++) d.ports['p' + i] = 1;
@@ -361,10 +361,11 @@ test('every ornament is a thing on her, within a budget; putting them on makes n
     const [x0, x1, y0, y1, z0, z1] = r.box[id];
     expect(x0, id).toBeGreaterThan(-13.5);
     expect(x1, id).toBeLessThan(16);
-    expect(y0, id).toBeGreaterThan(1);
+    // (what is painted on her plating may come down near the water)
+    expect(y0, id).toBeGreaterThan(id === 'orca' || id === 'kraken' ? 0.2 : 1);
     expect(y1, id).toBeLessThan(13.5);
     // (what is painted lies on her plating, the broadest of her)
-    expect(Math.max(-z0, z1), id).toBeLessThan(id === 'orca' ? 3.95 : 3.6);
+    expect(Math.max(-z0, z1), id).toBeLessThan(id === 'orca' || id === 'kraken' ? 3.95 : 3.6);
   }
   expect(r.glows).toBeGreaterThan(15);
   expect(r.made[0]).toBe(0);
@@ -442,7 +443,7 @@ for (const [name, size] of [
       // every award is on one of the pages
       const seen = new Set();
       for (let i = 0; i < 30; i++) {
-        for (const e of document.querySelectorAll('#yard .aw .nm')) seen.add(e.textContent);
+        for (const e of document.querySelectorAll('#yard .aw')) seen.add(e.dataset.id);
         const a = document.querySelectorAll('#yard .foot .arrow')[1];
         if (a) a.click();
       }

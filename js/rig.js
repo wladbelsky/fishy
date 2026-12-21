@@ -23,8 +23,9 @@ const RIG = {
 
   init() {
     const U = SHIP.model.U;
-    this.slots = { hull: U.c1, house: U.c2, trim: U.c3, band: U.c4 };
-    this.want = { hull: new THREE.Color(), house: new THREE.Color(), trim: new THREE.Color(), band: new THREE.Color() };
+    this.slots = { hull: U.c1, house: U.c2, trim: U.c3, band: U.c4, white: U.c5, saddle: U.c6 };
+    this.want = {};
+    for (const part in this.slots) this.want[part] = new THREE.Color();
     this.names();
     this.build();
     this.build2();
@@ -33,13 +34,16 @@ const RIG = {
   /* the look as the log has it, put on; `at once`: the start */
   dress(atOnce) {
     const l = LOG.d.look;
+    const orca = l.hull === 'orca';
     for (const part in this.slots) {
-      this.want[part].setHex(AWARDS.colour(part, l[part]));
+      // (the orca's white and its saddle are the hull's own colour but on that paint, so they come with it)
+      if (part === 'white' || part === 'saddle')
+        this.want[part].setHex(orca ? this.ORCA[part] : AWARDS.colour('hull', l.hull));
+      else this.want[part].setHex(AWARDS.colour(part, l[part]));
       if (atOnce) this.slots[part].value.copy(this.want[part]);
     }
     for (const id in this.toys) this.toys[id].visible = l.extras.includes(id);
-    // (the orca's paint has its white with it)
-    this.toys.orca.visible = l.hull === 'orca';
+    this.orcaOn();
     this.write();
   },
   name() {
@@ -112,6 +116,19 @@ const RIG = {
     this.plate = { cv, tex, mat, ink, meshes };
   },
   LEAP: 1.4, // how much larger the painted dolphin is than it was drawn
+  ORCA: { white: 0xf2f3ef, saddle: 0x777f84 }, // the orca paint's white and saddle (paint slots 5 and 6 of the kit)
+  // the painted kraken: its arms [station, m along her, m up, turns of the curl, m broad at the root], from the height Y;
+  // its colour, its suckers'
+  KRAKEN: {
+    ARMS: [
+      [0.3, 3.4, 2.1, 0.55, 0.55],
+      [0.38, 2.6, 1.6, 0.7, 0.45],
+      [0.45, 3.0, 1.9, 0.6, 0.5],
+    ],
+    Y: 0.5,
+    C: 0x5e2a4e,
+    S: 0xe8c8b8,
+  },
   LEAPS: [0.855, 2.72], // where she has it: the station, the height (m), below the forecastle's belting, by the anchor
   BZ: { W: 1.0, H: 0.68, GAP: 0.1 }, // the signal flags: m long, high, between the two
   // the feasts': the tree's tiers (m over the gantry's beam: from, to, radius) and baubles; the garland's swags (m),
@@ -398,7 +415,11 @@ const RIG = {
      `onPlate`: along is measured on the plating itself — by stations alone a picture near the stem, where she narrows,
      comes out drawn long (the dolphin did; the orca's white was drawn so, and is kept); and any outline is cut into
      triangles, not only one seen whole from its middle */
-  decal(c, s, u0, y0, pts, off, onPlate = false) {
+  decal(c, s, u0, y0, pts, off, o = {}) {
+    // (`o`: `plate` — along measured on her plating; `cut` — any outline cut into triangles; `slot` — a paint of hers)
+    if (o === true) o = { plate: true };
+    const onPlate = !!o.plate,
+      cut = o.cut ?? onPlate;
     const T = TRAWLER,
       at = ([a, b]) => {
         const y = y0 + b,
@@ -408,26 +429,51 @@ const RIG = {
         return [p[0] + n[0] * off, p[1] + n[1] * off, p[2] + n[2] * off];
       },
       mid = pts.reduce((m, p) => [m[0] + p[0] / pts.length, m[1] + p[1] / pts.length], [0, 0]);
-    if (!onPlate) {
-      KIT.ink(c, KIND.paint).fan([at(mid), ...pts.map(at), at(pts[0])]);
+    if (!cut) {
+      KIT.ink(c, KIND.paint, o.slot || 0).fan([at(mid), ...pts.map(at), at(pts[0])]);
       return;
     }
-    // (each triangle turned to face out of her)
-    const P = pts.map(at),
-      out = T.nrm(u0, y0, s);
-    KIT.ink(c, KIND.paint);
+    // (cut into triangles, and those into smaller ones until none is longer than `MESH` m: a long flat triangle across
+    // her rounded side sank into the plating in its middle, and the hull showed through it in slashes — the orca's
+    // belly; each point laid on the plating, each triangle turned to face out of her)
+    const out = T.nrm(u0, y0, s),
+      memo = new Map(),
+      on = q => {
+        const k = q[0].toFixed(4) + ',' + q[1].toFixed(4);
+        let p = memo.get(k);
+        if (!p) memo.set(k, (p = at(q)));
+        return p;
+      },
+      put = (A, B, C) => {
+        const [a, b, d] = [on(A), on(B), on(C)],
+          nx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]),
+          nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]),
+          ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]);
+        if (nx * out[0] + ny * out[1] + nz * out[2] < 0) KIT.tri(a, d, b);
+        else KIT.tri(a, b, d);
+      },
+      split = (A, B, C) => {
+        const l = [
+            Math.hypot(B[0] - C[0], B[1] - C[1]),
+            Math.hypot(C[0] - A[0], C[1] - A[1]),
+            Math.hypot(A[0] - B[0], A[1] - B[1]),
+          ],
+          m = l.indexOf(Math.max(...l));
+        if (l[m] <= this.MESH) return put(A, B, C);
+        // (the longest side halved)
+        const [P, Q, R] = m === 0 ? [A, B, C] : m === 1 ? [B, C, A] : [C, A, B],
+          h = [(Q[0] + R[0]) / 2, (Q[1] + R[1]) / 2];
+        split(P, Q, h);
+        split(P, h, R);
+      };
+    KIT.ink(c, KIND.paint, o.slot || 0);
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(
       pts.map(q => new THREE.Vector2(q[0], q[1])),
       []
-    )) {
-      const [a, b, d] = [P[i], P[j], P[k]],
-        nx = (b[1] - a[1]) * (d[2] - a[2]) - (b[2] - a[2]) * (d[1] - a[1]),
-        nz = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]),
-        ny = (b[2] - a[2]) * (d[0] - a[0]) - (b[0] - a[0]) * (d[2] - a[2]);
-      if (nx * out[0] + ny * out[1] + nz * out[2] < 0) KIT.tri(a, d, b);
-      else KIT.tri(a, b, d);
-    }
+    ))
+      split(pts[i], pts[j], pts[k]);
   },
+  MESH: 0.45, // m: the longest side of a triangle of a picture on her plating
   /* the station `a` m along her plating from u0, at the height y */
   walk(u0, y, s, a) {
     const du = Math.sign(a) * 0.0005;
@@ -563,6 +609,60 @@ const RIG = {
       }
     });
     // ---- a humpback's flukes, dark blue, on both sides of the funnel
+    /* ---- the kraken's arms painted on her sides, amidships: curling up out of the sea she floats in (the hidden award,
+       stage 14) */
+    toy('kraken', () => {
+      for (const s of [1, -1]) {
+        const K2 = this.KRAKEN;
+        for (const [u0, len, rise, curl, w0] of K2.ARMS) {
+          // (its middle line from the water up, the last of it curling back; as broad at its root as `w0`, a point at its tip)
+          const n = 26,
+            mid = [],
+            out = [];
+          for (let i = 0; i <= n; i++) {
+            const t = i / n,
+              a = Math.max(0, t - 0.55) * curl * Math.PI * 2;
+            mid.push([
+              len * (0.25 * t + 0.6 * Math.sin(t * 1.4) * (1 - Math.max(0, t - 0.55))) +
+                Math.sin(a) * len * 0.12 * (t > 0.55 ? 1 : 0),
+              rise * Math.sin((t * Math.PI) / 2.2) - (1 - Math.cos(a)) * len * 0.1,
+            ]);
+          }
+          for (let i = 0; i <= n; i++) {
+            const a = mid[Math.max(0, i - 1)],
+              b = mid[Math.min(n, i + 1)],
+              l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+              w = (w0 * (1 - i / n) + 0.02) / 2;
+            out.push([mid[i][0] - ((b[1] - a[1]) / l) * w, mid[i][1] + ((b[0] - a[0]) / l) * w]);
+          }
+          for (let i = n; i >= 0; i--) {
+            const a = mid[Math.max(0, i - 1)],
+              b = mid[Math.min(n, i + 1)],
+              l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+              w = (w0 * (1 - i / n) + 0.02) / 2;
+            out.push([mid[i][0] + ((b[1] - a[1]) / l) * w, mid[i][1] - ((b[0] - a[0]) / l) * w]);
+          }
+          this.decal(K2.C, s, u0, K2.Y, out, 0.02, true);
+          // its suckers, pale, along the inside of the curl
+          for (let i = 3; i < n - 3; i += 2) {
+            const r = (w0 * (1 - i / n) + 0.02) * 0.22,
+              c = mid[i];
+            this.decal(
+              K2.S,
+              s,
+              u0,
+              K2.Y,
+              Array.from({ length: 6 }, (_, k) => [
+                c[0] + Math.cos((k / 6) * TAU) * r,
+                c[1] + Math.sin((k / 6) * TAU) * r,
+              ]),
+              0.026,
+              true
+            );
+          }
+        }
+      }
+    });
     toy('flukes', () => {
       for (const s of [1, -1]) {
         const z = y => s * (0.6 - (0.1 * y) / 2.5 + 0.012),
@@ -867,7 +967,8 @@ const RIG = {
             [0.2, -0.16],
             [-0.5, -0.22],
           ]).map(f),
-          0.016
+          0.016,
+          { cut: true, slot: 5 }
         );
         this.decal(
           0xf2f3ef,
@@ -882,7 +983,8 @@ const RIG = {
             [3, -0.2],
             [-2.5, -0.22],
           ]).map(f),
-          0.016
+          0.016,
+          { cut: true, slot: 5 }
         );
         this.decal(
           0x777f84,
@@ -895,17 +997,26 @@ const RIG = {
             [1.4, -0.06],
             [0, -0.26],
           ]).map(f),
-          0.016
+          0.016,
+          { cut: true, slot: 6 }
         );
       }
     });
   },
 
+  /* the orca's white is drawn while it is worn, or still fading into the hull's colour */
+  orcaOn() {
+    const a = this.slots.white.value,
+      b = this.slots.hull.value;
+    this.toys.orca.visible =
+      LOG.d.look.hull === 'orca' || Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) > 0.01;
+  },
   /* ---- every step: paint that dries, the cat's tail, the lights ---- */
   update(dt) {
     this.t += dt;
     const k = 1 - Math.exp((-dt * 3) / this.DRY);
     for (const part in this.slots) this.slots[part].value.lerp(this.want[part], k);
+    this.orcaOn();
     if (this.said !== this.name()) this.write();
     if (this.toys.cat.visible) {
       // (now and then it has a thought)

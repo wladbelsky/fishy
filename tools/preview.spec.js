@@ -206,6 +206,64 @@ test('meets', async ({ wp }) => {
   await sheet(wp, 'meets.jpg', 3, process.env.MEETS === '2' ? B : A, 960, 540);
 });
 
+/* what is met at sea, the second part (stage 14): by lot, on the floes, astern, round her by night, in the sky; the
+   kraken's paint and the orca's */
+test('wonders', async ({ wp }) => {
+  await wp.boot({ query: '?hour=13' });
+  const at = (hour, cam, code, zoom = 100, weather = 'fair') =>
+      `CFG.fixedHour = ${hour}; CFG.weather = '${weather}'; __t.props({ camera: '${cam}', zoom: ${zoom} }); BEASTS.reset(); TRAFFIC.reset(); WONDERS.reset();` +
+      ` CAM.held = false; TRAWL.rest = 1e9; HELM.release(); TRAFFIC.next = BEASTS.next = WONDERS.next = 1e9; ${code}`,
+    go =
+      'jumpTo(0, 0); SHIP.hdg = HELM.course = 2.6; SHIP.v = 5; HELM.setCourse(2.6); CAM.follow(0, true); __t.sim(3);',
+    // one by lot, brought to so far off, so many degrees to the right of the middle of the view
+    lot = (id, d, off, s = 1) =>
+      `WONDERS.begin('${id}'); __t.sim(${s}); { const o = WONDERS.o, b = (CAM.az + ${off}) * DEG, x = SHIP.x + Math.sin(b) * ${d}, z = SHIP.z - Math.cos(b) * ${d}, dx = x - o.x, dz = z - o.z;` +
+      ' o.x = x; o.z = z; if (o.arms) for (const a of o.arms) { a.x += dx; a.z += dz; } if (o.hdg !== undefined) o.hdg = b + 1.4; } __t.sim(0.3);',
+    rig = d =>
+      `{ let g = null; for (let r = 0; r < 12 && !g; r++) g = WORLD.near(0, 0, 8000 + r * 6000, 'sights').find(f => f.kind === 'rig');` +
+      ` jumpTo(g.x + ${d}, g.z + 60); SHIP.hdg = HELM.course = -1.75; HELM.setCourse(-1.75); CAM.follow(0, true); __t.sim(1); }`,
+    look = (l, side = 78) =>
+      `for (const a of AWARDS.LIST) LOG.d.awards[a.id] = 1; Object.assign(LOG.d.look, ${JSON.stringify(l)}); RIG.dress(true); CAM.held = false; PORT.view = () => ${side}; __t.sim(9);`;
+  await sheet(
+    wp,
+    'wonders.jpg',
+    3,
+    [
+      ['a lost container', at(13, 'horizon', go + lot('container', 110, 16), 120)],
+      ['a submarine', at(12, 'horizon', go + lot('submarine', 380, 4, 20))],
+      ['a balloon', at(15, 'horizon', go + lot('balloon', 900, -4))],
+      ['the kraken · a storm', at(13, 'horizon', go + '__t.sim(40);' + lot('kraken', 420, 3, 22), 100, 'storm')],
+      ['seals on the floes', at(11, 'horizon', 'jumpTo(-4500, -9000); SHIP.v = 2; __t.sim(6);', 130)],
+      [
+        'sharks astern',
+        at(
+          16,
+          'horizon',
+          go +
+            'WONDERS.SHARK.CHANCE = 1; TRAWL.smell = 1; __t.sim(9); CAM.held = true; CAM.az = SHIP.hdg / DEG + 160; __t.sim(0.3);',
+          130
+        ),
+      ],
+      ['jellyfish · night', at(23, 'horizon', 'jumpTo(2827, 9153); WONDERS.JELLY.SHARE = 1; __t.sim(4);')],
+      [
+        'a helicopter to the rig',
+        at(
+          13,
+          'horizon',
+          rig(650) +
+            'WONDERS.heliNext = 0; __t.sim(60); { const c = WONDERS.copter; CAM.held = true; CAM.az = Math.atan2(c.x - SHIP.x, -(c.z - SHIP.z)) / DEG; } __t.sim(0.2);'
+        ),
+      ],
+      ['a shooting star', at(23, 'horizon', go + 'WONDERS.starNext = 0; __t.sim(0.3);', 100, 'clear')],
+      ['jellyfish · iso', at(23, 'iso', 'jumpTo(2827, 9153); WONDERS.JELLY.SHARE = 1; __t.sim(4);', 70)],
+      ['the kraken painted', at(13, 'horizon', look({ hull: 'white', extras: ['kraken'] }), 200)],
+      ['the orca', at(13, 'horizon', look({ hull: 'orca', extras: [] }), 200)],
+    ],
+    960,
+    540
+  );
+});
+
 /* the trawler at sea: under way with her wake, close and far, by day, at dusk and at night, in both views */
 test('ship', async ({ wp }) => {
   await wp.boot({ query: '?hour=13' });

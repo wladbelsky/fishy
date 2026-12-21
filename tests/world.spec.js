@@ -258,6 +258,21 @@ test('no shader is made after the start, whatever the world shows: ice, floes, a
     GHOST.k = 1;
     __t.sim(0.5);
     __t.render();
+    // the second part (stage 14): by lot, the helicopter, the fins, the jellyfish, a shooting star
+    for (const k of ['container', 'submarine', 'balloon', 'kraken']) {
+      WONDERS.begin(k);
+      __t.sim(k === 'kraken' || k === 'submarine' ? 16 : 2);
+      __t.render();
+      WONDERS.end();
+    }
+    WONDERS.heliNext = 0;
+    WONDERS.SHARK.CHANCE = 1;
+    TRAWL.smell = 1;
+    WONDERS.JELLY.SHARE = 1;
+    WONDERS.starNext = 0;
+    __t.sim(3);
+    for (const m of [WONDERS.heli, ...WONDERS.fins, WONDERS.jellies, WONDERS.seals, WONDERS.walrus]) m.visible = true;
+    __t.render();
     return { before, after: renderer.info.memory.programs, beams: LAND.beams.count, floes: 0 };
   });
   expect(r.beams).toBeGreaterThan(0);

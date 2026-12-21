@@ -286,6 +286,9 @@ const KIT = {
       c2: col(p.house ?? 0xe9e5d8),
       c3: col(p.trim ?? 0xe0a526),
       c4: col(p.band ?? 0x1f4e79),
+      // (the orca's paint: its white and its grey saddle, which come and go with the hull's paint, js/rig.js)
+      c5: col(p.hull ?? 0xb23a2c),
+      c6: col(p.hull ?? 0xb23a2c),
       anti: col(p.anti ?? 0x6e2a24), // the bottom's paint
       boot: col(p.boot ?? 0xe6e2d6), // the line between the two
       lights: uniform(0), // 0 by day … 1 at night: windows, lamps, the deck's floodlights
@@ -374,6 +377,8 @@ const KIT = {
       c.assign(mix(c, U.c2, sl(2)));
       c.assign(mix(c, U.c3, sl(3)));
       c.assign(mix(c, U.c4, sl(4)));
+      c.assign(mix(c, U.c5, sl(5)));
+      c.assign(mix(c, U.c6, sl(6)));
       return c;
     })();
     const isHull = is(KIND.hull),

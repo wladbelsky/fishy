@@ -61,10 +61,13 @@ const YARD = {
     ghost:
       '<path d="M-6.4,4.4 H6.4 L4.6,7 H-4.6 Z M0,4.4 V-7.4 M-4.6,-5.6 C-2.6,-4.6 2.6,-4.6 4.6,-5.6 L4,-1.2 L1.8,-2.6 L-0.6,-0.8 L-2.6,-2 L-4.2,-0.6 Z"/>',
     tree: '<path d="M0,-8 L4,-3 H2 L5.5,1.5 H3 L7,6 H-7 L-3,1.5 H-5.5 L-2,-3 H-4 Z M-1,6 V8 H1 V6"/>',
+    // (squat and ribbed, a carved face, a stalk: not an apple)
     pumpkin:
-      '<path d="M0,-4.6 C-1.6,-6 -5,-6 -6.8,-3 C-8.6,0 -7.6,5 -4,6.4 C-2.4,7 -1,6.6 0,6 C1,6.6 2.4,7 4,6.4 C7.6,5 8.6,0 6.8,-3 C5,-6 1.6,-6 0,-4.6 Z M0,-4.6 C0,-6 0.6,-7.4 2,-8 M0,-4.6 C-1.2,-1 -1.2,3 0,6 C1.2,3 1.2,-1 0,-4.6"/>',
+      '<path d="M-1,-4.2 C-4.5,-5.2 -8,-3.6 -8,0.6 C-8,4.6 -4.8,6.6 -1,6 C-0.4,6.6 0.4,6.6 1,6 C4.8,6.6 8,4.6 8,0.6 C8,-3.6 4.5,-5.2 1,-4.2 Z M-1,-4.2 C-1.2,-5.8 -0.4,-7.6 1.6,-8 M-4,-4.6 C-5.6,-1.6 -5.6,3.2 -4,5.6 M4,-4.6 C5.6,-1.6 5.6,3.2 4,5.6 M-4.4,-0.8 L-2.6,-2.4 L-2,-0.6 Z M4.4,-0.8 L2.6,-2.4 L2,-0.6 Z M-4.2,2 L-2.6,3.6 L-1,2.4 L0,3.8 L1,2.4 L2.6,3.6 L4.2,2"/>',
     heart:
       '<path d="M0,7 C-4,3.6 -7.6,0.6 -7.6,-3 C-7.6,-5.8 -5.4,-7.4 -3.4,-7.4 C-1.8,-7.4 -0.6,-6.4 0,-5 C0.6,-6.4 1.8,-7.4 3.4,-7.4 C5.4,-7.4 7.6,-5.8 7.6,-3 C7.6,0.6 4,3.6 0,7 Z"/>',
+    kraken:
+      '<path d="M-7,7 C-7,2 -3,1 -4,-3 C-5,-6 -2,-8 0,-6 M-2,7 C-2,3 1,2 0,-1 C-1,-4 2,-5 3,-3 M3,7 C3,4 6,3 6,0 C6,-3 8,-3 8,-1 M-4,-3 L-3,-2 M0,-1 L1,0 M6,0 L7,1"/>',
     jet: '<path d="M0,-8 L1.3,-2.6 L7.4,2.4 V3.8 L1.3,2 L1,5 L3.4,6.8 V7.8 L0,7 L-3.4,7.8 V6.8 L-1,5 L-1.3,2 L-7.4,3.8 V2.4 L-1.3,-2.6 Z"/>',
   },
   METAL: { 1: ['#e7b184', '#8a4f26'], 2: ['#f3f5f6', '#7d8a92'], 3: ['#ffe9a0', '#b27a17'] },
@@ -273,7 +276,8 @@ const YARD = {
       }
     }
     const foot = div('foot', null, B);
-    div('hint', this.hint || 'A lock opens with an award: click on it to see which', foot);
+    // (no standing hint, the user, 2026-12-21: only what is said of a lock clicked on)
+    div('hint', this.hint, foot);
     if (CFG.cam !== 'iso') {
       const w = div('walk', null, foot);
       for (const [c, k] of [
@@ -309,8 +313,7 @@ const YARD = {
   },
   GAP: 5, // px between two rows of a list (`#yard .list`)
   extras(B, div, d) {
-    const hint = this.hint || 'What she carries. Click to bring it aboard or put it ashore',
-      { list, rows, keep } = this.list(B, div, AWARDS.EXTRAS, this.XROW, hint);
+    const { list, rows, keep } = this.list(B, div, AWARDS.EXTRAS, this.XROW, this.hint);
     for (const it of rows) {
       const open = AWARDS.open(it, d),
         on = d.look.extras.includes(it.id),
@@ -344,6 +347,7 @@ const YARD = {
       const got = d.awards[a.id],
         told = got || !a.hidden,
         r = div('aw' + (got ? ' got' : ''), null, list);
+      r.dataset.id = a.id;
       r.innerHTML = this.medal(a, !!got, 40);
       const t = div('txt', null, r);
       div('nm', told ? a.name : 'A secret', t);
