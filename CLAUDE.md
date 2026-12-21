@@ -448,7 +448,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - By hand: `TRAWL.hold = 4500` and wait; `PORT.begin(PORT.near, true)`. Sheet: `-g harbour`.
 
 ## Awards and paint (stage 7)
-- **js/awards.js is pure** (the log is given to it): `LIST` — 37 awards, a row each: a number to reach (`of`) and where
+- **js/awards.js is pure** (the log is given to it): `LIST` — 40 awards, a row each: a number to reach (`of`) and where
   the log has it (`get`); `PAINT` — the colours of hull, house, trim and funnel band; `EXTRAS` — the ornaments; each
   from the start or `by` an award. **An id is in people's logs: never changed, never used again.** A new award or paint
   is a row; an ornament also wants its mesh in js/rig.js. No number is asked for that the world cannot give (tested).
@@ -467,7 +467,14 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **Her name is the user's own** (the user, 2026-12-19: no ready-made names): the property `shipname`, empty for FISHY.
   In a browser it is typed at the top of the yard's paints (`SETTINGS.set`, js/settings.js: the drawer's setting, the
   same one); Wallpaper Engine passes no keys, so there the yard says it is among the wallpaper's properties.
-- By hand: `LOG.d.awards.arctic = 1; YARD.toggle(true)`. Sheet: `-g yard`.
+- **The feasts** (the user, 2026-12-21): `AWARDS.FESTS` — Christmas and the new year (25 Dec – 10 Jan), Hallowe'en,
+  St Valentine's — by the PC's calendar (`AWARDS.fest(month, day)`, pure; the log asks `LOG.date()`). Ten minutes at sea
+  in their days, the page in sight (`LOG.d.fest`, not while `AWAY` works), and they open: a Christmas tree on the
+  gantry's beam and a garland in swags under the wheelhouse roof's brow (its bulbs chasing round by night), two
+  jack-o'-lanterns on the roof's fore corners (on the forecastle the bulwark hid them), a heart balloon on a string from
+  the roof (`RIG.balloon`, swaying).
+- By hand: `LOG.d.awards.arctic = 1; YARD.toggle(true)`; a feast: `LOG.date = () => new Date(2026, 11, 31)`. Sheet:
+  `-g yard`.
 
 ## Weather, and the music in it (stage 8)
 - **js/front.js is pure**: the weather is a function of the time and the seed — the same on every monitor, the same after
@@ -631,7 +638,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=137`.
+  WE's CEF caches aggressively. Current: `v=138`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

@@ -69,6 +69,7 @@ test('the awards: every row whole, every gift for an award there is, every award
   Object.assign(d, { hauls: 500, landings: 99, landed: 25e4, big: F.MAX, deep: 520, nights: 99, dawns: 9, moons: 1 });
   Object.assign(d, { sailed: 1000 * A.MILE, still: 600, stormy: 180, aurora: 60, glow: 60 });
   d.met = { dolphins: 1, whale: 1, orcas: 1, rig: 1, ghost: 1, carrier: 1 };
+  d.fest = Object.fromEntries(A.FESTS.map(f => [f.id, 600]));
   for (const z of W.ZONES) d.waters[z.name] = 1;
   for (let i = 0; i < 10; i++) d.ports['p' + i] = 1;
   expect(A.due(d).map(a => a.id)).toEqual(ids);
@@ -177,6 +178,61 @@ test('the old lake: the engine stopped and ten minutes of nothing; one order is 
   });
   expect(r).toMatchObject({ hidden: true, sailing: false, moment: false, again: false, ten: true });
   expect(r.kept).toBeGreaterThanOrEqual(580);
+});
+
+test('the feasts: their days, over a new year too; ten minutes at sea in them, with the page in sight', async ({
+  wp,
+}) => {
+  const { A } = pure(),
+    at = (m, d) => A.fest(m, d);
+  expect([at(12, 24), at(12, 25), at(12, 31), at(1, 1), at(1, 10), at(1, 11)]).toEqual([
+    null,
+    'xmas',
+    'xmas',
+    'xmas',
+    'xmas',
+    null,
+  ]);
+  expect([at(10, 24), at(10, 31), at(11, 2), at(11, 3)]).toEqual([null, 'halloween', 'halloween', null]);
+  expect([at(2, 9), at(2, 14), at(2, 17), at(6, 21)]).toEqual([null, 'valentine', null, null]);
+  for (const f of A.FESTS) {
+    const a = A.row(f.id);
+    expect(a.fest, f.id).toBe(true);
+    expect(A.gifts(f.id).length, f.id).toBeGreaterThan(0);
+  }
+  await wp.boot();
+  const r = await wp.page.evaluate(() => {
+    const o = {};
+    // (the harness's day is midsummer: no feast)
+    for (let i = 0; i < 30; i++) LOG.tick(1);
+    o.june = { ...LOG.d.fest };
+    LOG.date = () => new Date(2026, 11, 31, 22);
+    for (let i = 0; i < 300; i++) LOG.tick(1);
+    // (out of sight, as `AWAY` works off a pause: not counted)
+    AWAY.on = true;
+    for (let i = 0; i < 400; i++) LOG.tick(1);
+    AWAY.on = false;
+    o.half = LOG.d.fest.xmas;
+    YARD.check();
+    o.early = 'xmas' in LOG.d.awards;
+    for (let i = 0; i < 300; i++) LOG.tick(1);
+    YARD.check();
+    o.got = 'xmas' in LOG.d.awards;
+    LOG.save();
+    o.kept = LOG.read().fest;
+    localStorage.setItem(
+      'fishy.log.v1',
+      JSON.stringify({ ...LOG.d, fest: { xmas: 'lots', easter: 9e9, valentine: -5 } })
+    );
+    o.nonsense = LOG.read().fest;
+    return o;
+  });
+  expect(r.june).toEqual({});
+  expect(r.half).toBe(300);
+  expect(r.early).toBe(false);
+  expect(r.got).toBe(true);
+  expect(r.kept).toEqual({ xmas: 600 });
+  expect(r.nonsense).toEqual({});
 });
 
 test('the yard: what is open is worn at once, what is shut says why; it is there after a reload', async ({ wp }) => {

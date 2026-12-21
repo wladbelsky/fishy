@@ -114,6 +114,20 @@ const RIG = {
   LEAP: 1.4, // how much larger the painted dolphin is than it was drawn
   LEAPS: [0.855, 2.72], // where she has it: the station, the height (m), below the forecastle's belting, by the anchor
   BZ: { W: 1.0, H: 0.68, GAP: 0.1 }, // the signal flags: m long, high, between the two
+  // the feasts': the tree's tiers (m over the gantry's beam: from, to, radius) and baubles; the garland's swags (m),
+  // their sag, bulbs a swag (+1); the pumpkins (radius, height to it, m from the wheelhouse front, how far out); the
+  // balloon
+  TREE: {
+    TIERS: [
+      [0.25, 0.85, 0.55],
+      [0.65, 1.25, 0.42],
+      [1.0, 1.55, 0.28],
+    ],
+    BAUBLES: 12,
+  },
+  GARLAND: { SWAG: 0.9, SAG: 0.13, ON: 4 },
+  PUMPKIN: { R: 0.3, H: 0.78, AT: -0.12, OUT: 1.72 },
+  HEART: { SIZE: 0.45, LINE: 2.2, DEEP: 0.16 },
   BOW: [0.665, 0.85, 2.32, 2.86], // stations from, to; heights from, to (m over her waterline)
   STERN: [1.42, 1.9, 1.5], // heights from, to; half its breadth
   write() {
@@ -624,6 +638,219 @@ const RIG = {
         [0x141414, [[0, 1], [0, 0], mid]],
       ]);
     });
+    /* ---- the feasts' ornaments ---- */
+    const { wxf, wwa, wwf, wy1, gantry } = M.spots,
+      T = TRAWLER,
+      hang = (a, b, sag) => t => [
+        lerp(a[0], b[0], t),
+        lerp(a[1], b[1], t) - sag * 4 * t * (1 - t),
+        lerp(a[2], b[2], t),
+      ],
+      // (a flat outline of any shape, cut into triangles, each point put where `at` says)
+      flat = (pts, at) => {
+        const P = pts.map(at);
+        for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(
+          pts.map(q => new THREE.Vector2(q[0], q[1])),
+          []
+        ))
+          K.tri(P[i], P[j], P[k]);
+      },
+      // (a round thing on a grid: `r(θ, φ)` its radius out from c, `h` how high it is to its radius)
+      ball = (c, R, h, rib, nu = 20, nv = 8) =>
+        K.skin(
+          Array.from({ length: nv + 1 }, (_, i) => {
+            const f = -Math.PI / 2 + (i / nv) * Math.PI;
+            return Array.from({ length: nu + 1 }, (_, j) => {
+              const a = (j / nu) * TAU,
+                r = R * rib(a) * Math.cos(f);
+              return [
+                c[0] + r * Math.cos(a),
+                c[1] + R * h * Math.sin(f) * (1 - 0.12 * Math.cos(f)),
+                c[2] + r * Math.sin(a),
+              ];
+            });
+          })
+        );
+    // ---- a Christmas tree lashed on top of the gantry, as trawlers have it, with a star and baubles
+    this.tree = [];
+    toy('tree', () => {
+      const [gx, gy] = gantry,
+        T2 = this.TREE;
+      K.ink(0x5a3a22, KIND.paint).cyl([gx, gy, 0], [gx, gy + 0.3, 0], 0.07, 0.06, 6);
+      K.ink(0x1f5a30, KIND.paint);
+      for (const [y0, y1, r] of T2.TIERS) K.cyl([gx, gy + y0, 0], [gx, gy + y1, 0], r, 0.02, 12);
+      const top = gy + T2.TIERS.at(-1)[1];
+      K.ink(0xffd35a, KIND.lamp);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU + Math.PI / 2,
+          b = a + Math.PI / 5;
+        K.fan([
+          [gx, top + 0.12, 0],
+          [gx + Math.cos(a) * 0.17, top + 0.12 + Math.sin(a) * 0.17, 0],
+          [gx + Math.cos(b) * 0.07, top + 0.12 + Math.sin(b) * 0.07, 0],
+          [gx + Math.cos(a + (2 * Math.PI) / 5) * 0.17, top + 0.12 + Math.sin(a + (2 * Math.PI) / 5) * 0.17, 0],
+        ]);
+      }
+      this.tree.push({ p: [gx, top + 0.12, 0], c: new THREE.Color(0xffd35a), w: new V3(), star: true });
+      const rnd = seeded(0x7ee);
+      for (let i = 0; i < T2.BAUBLES; i++) {
+        const [y0, y1, r] = T2.TIERS[i % T2.TIERS.length],
+          t = 0.15 + rnd() * 0.5,
+          a = rnd() * TAU,
+          y = gy + lerp(y0, y1, t) - 0.04,
+          rr = r * (1 - t) + 0.03,
+          c = this.COLS[i % this.COLS.length],
+          p = [gx + Math.cos(a) * rr, y, Math.sin(a) * rr];
+        K.ink(c, KIND.lamp).box(p[0], p[1], p[2], 0.08, 0.08, 0.08);
+        this.tree.push({ p, c: new THREE.Color(c), w: new V3() });
+      }
+    });
+    // ---- a garland in swags under the wheelhouse roof's brow, its bulbs running round
+    this.garland = [];
+    toy('garland', () => {
+      const G = this.GARLAND,
+        y = wy1 - 0.03,
+        f = wwf + 0.27,
+        a = wwa + 0.25,
+        x0 = wxa - 0.22,
+        x1 = wxf + 0.16,
+        sides = [
+          [
+            [x0, y, -a],
+            [x1, y, -f],
+          ],
+          [
+            [x1, y, -f],
+            [x1, y, f],
+          ],
+          [
+            [x1, y, f],
+            [x0, y, a],
+          ],
+        ];
+      let n = 0;
+      for (const [A, B] of sides) {
+        const L = Math.hypot(B[0] - A[0], B[2] - A[2]),
+          swags = Math.max(2, Math.round(L / G.SWAG));
+        for (let k = 0; k < swags; k++) {
+          const line = hang(
+            [lerp(A[0], B[0], k / swags), y, lerp(A[2], B[2], k / swags)],
+            [lerp(A[0], B[0], (k + 1) / swags), y, lerp(A[2], B[2], (k + 1) / swags)],
+            G.SAG
+          );
+          K.ink(0x1d3a24, KIND.rope).tube(
+            Array.from({ length: 7 }, (_, i) => line(i / 6)),
+            0.016,
+            4
+          );
+          for (let i = 1; i < G.ON; i++) {
+            const p = line(i / G.ON),
+              c = this.COLS[n % this.COLS.length];
+            K.ink(c, KIND.lamp).cyl([p[0], p[1], p[2]], [p[0], p[1] - 0.09, p[2]], 0.035, 0.025, 6);
+            this.garland.push({ p: [p[0], p[1] - 0.05, p[2]], c: new THREE.Color(c), w: new V3(), i: n++ });
+          }
+        }
+      }
+    });
+    // ---- two jack-o'-lanterns on the wheelhouse roof's fore corners, their faces outboard, a candle in each (on the
+    // forecastle the bulwark hid them)
+    this.pumpkins = [];
+    toy('pumpkin', () => {
+      const P = this.PUMPKIN;
+      for (const s of [1, -1]) {
+        const c = [wxf + P.AT, ry + P.R * P.H, s * P.OUT];
+        K.ink(0xe8731c, KIND.paint);
+        ball(c, P.R, P.H, a => 1 - 0.09 * Math.pow(Math.abs(Math.sin(a * 4)), 0.6), 24, 8);
+        K.ink(0x5b6b2a, KIND.paint).cyl(
+          [c[0], c[1] + P.R * P.H * 0.9, c[2]],
+          [c[0] + 0.04, c[1] + P.R * P.H + 0.12, c[2]],
+          0.04,
+          0.03,
+          6
+        );
+        // the face, on the pumpkin's own skin (u along her, v up, of its radius): eyes, a nose, a grin
+        const on = ([u, v]) => {
+          const q = 1 - u * u - v * v;
+          return [c[0] + u * P.R, c[1] + v * P.R * P.H, c[2] + s * (P.R * Math.sqrt(Math.max(0.02, q)) + 0.012)];
+        };
+        K.ink(0xffc24a, KIND.lamp);
+        for (const e of [-1, 1])
+          flat(
+            [
+              [e * 0.18, 0.1],
+              [e * 0.5, 0.1],
+              [e * 0.34, 0.42],
+            ],
+            on
+          );
+        flat(
+          [
+            [-0.07, -0.06],
+            [0.07, -0.06],
+            [0, 0.08],
+          ],
+          on
+        );
+        flat(
+          [
+            [-0.52, -0.2],
+            [-0.25, -0.3],
+            [-0.15, -0.24],
+            [0, -0.32],
+            [0.15, -0.24],
+            [0.25, -0.3],
+            [0.52, -0.2],
+            [0.38, -0.42],
+            [0.15, -0.52],
+            [0.05, -0.45],
+            [-0.05, -0.53],
+            [-0.2, -0.5],
+            [-0.4, -0.4],
+          ],
+          on
+        );
+        this.pumpkins.push({ p: [c[0], c[1], c[2] + s * P.R * 1.1], c: new THREE.Color(0xff9a30), w: new V3() });
+      }
+    });
+    // ---- a heart-shaped balloon on a string from the wheelhouse roof's after corner, swaying
+    toy('heart', () => {
+      K.ink(0x9aa0a4, KIND.dark).box(wxa - 0.05, wy1 + 0.17, wwa + 0.05, 0.1, 0.1, 0.1);
+    });
+    {
+      const B = this.HEART,
+        k = B.SIZE / 17,
+        heart = t => [
+          16 * Math.pow(Math.sin(t), 3) * k,
+          (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 17) * k,
+        ],
+        mid = [0, 15 * k];
+      K.open();
+      K.ink(0xe8e2d0, KIND.rope).tube(
+        [
+          [0, 0, 0],
+          [0.05, B.LINE * 0.5, 0.03],
+          [0, B.LINE, 0],
+        ],
+        0.008,
+        3
+      );
+      K.ink(0xd8202e, KIND.paint).skin(
+        Array.from({ length: 9 }, (_, i) => {
+          const f = -Math.PI / 2 + (i / 8) * Math.PI;
+          return Array.from({ length: 33 }, (_, j) => {
+            const h = heart((j / 32) * TAU);
+            return [
+              mid[0] + (h[0] - mid[0]) * Math.cos(f),
+              B.LINE + mid[1] + (h[1] - mid[1]) * Math.cos(f),
+              B.DEEP * Math.sin(f),
+            ];
+          });
+        })
+      );
+      this.balloon = K.mesh(M.mat);
+      this.balloon.position.set(wxa - 0.05, wy1 + 0.22, wwa + 0.05);
+      this.toys.heart.add(this.balloon);
+    }
     // ---- the orca's white: a patch behind the eye, her belly, a grey saddle
     toy('orca', () => {
       for (const s of [1, -1]) {
@@ -693,6 +920,25 @@ const RIG = {
         1.1,
         0.25 + 0.85 * SHIP.lights + 0.08 * Math.sin(this.t * 1.7)
       );
+    }
+    const glow = (b, size, k) => FX.glow.add(SHIP.local(_rp.set(b.p[0], b.p[1], b.p[2]), b.w), b.c, size, k);
+    if (this.toys.tree.visible)
+      for (let i = 0; i < this.tree.length; i++) {
+        const b = this.tree[i];
+        if (b.star) glow(b, 1.0, 0.2 + 0.8 * SHIP.lights);
+        else if (SHIP.lights > 0.02) glow(b, 0.5, SHIP.lights * (0.45 + 0.35 * Math.sin(this.t * 2.1 + i * 2.3)));
+      }
+    if (this.toys.garland.visible && SHIP.lights > 0.02)
+      for (const b of this.garland)
+        // (they run round the house, a light at a time chasing the next)
+        glow(b, 0.6, SHIP.lights * (0.25 + 0.6 * Math.max(0, Math.sin(this.t * 3 - b.i * 0.9))));
+    if (this.toys.pumpkin.visible)
+      for (const b of this.pumpkins)
+        glow(b, 0.9, (0.15 + 0.75 * SHIP.lights) * (0.85 + 0.15 * Math.sin(this.t * 9 + b.p[2])));
+    if (this.toys.heart.visible) {
+      // (it rides the wind over her and nods to her pitching)
+      this.balloon.rotation.x = 0.12 * Math.sin(this.t * 0.8) + 0.06 * Math.sin(this.t * 2.3);
+      this.balloon.rotation.z = 0.15 + 0.08 * Math.sin(this.t * 1.1 + 1);
     }
     if (this.toys.lights.visible && SHIP.lights > 0.02)
       for (let i = 0; i < this.bulbs.length; i++) {

@@ -11,6 +11,8 @@
    never changed, nor given to something else. */
 /* what of a kind the log has met (an older log has no such field) */
 const met = (d, id) => (d.met && d.met[id]) || 0;
+/* s she has sailed, the page in sight, in a feast's days */
+const fest = (d, id) => (d.fest && d.fest[id]) || 0;
 const AWARDS = {
   LIST: [
     { id: 'haul1', name: 'First haul', how: 'Bring up a haul', of: 1, get: d => d.hauls, pic: 'net', tier: 1 },
@@ -291,6 +293,37 @@ const AWARDS = {
       pic: 'jet',
       tier: 2,
     },
+    // the feasts (the user, 2026-12-21): ten minutes at sea in their days (`FESTS`)
+    {
+      id: 'xmas',
+      name: 'Christmas at sea',
+      how: 'Sail between 25 December and 10 January',
+      of: 600,
+      get: d => fest(d, 'xmas'),
+      pic: 'tree',
+      tier: 2,
+      fest: true,
+    },
+    {
+      id: 'halloween',
+      name: 'Hallowe’en',
+      how: 'Sail between 25 October and 2 November',
+      of: 600,
+      get: d => fest(d, 'halloween'),
+      pic: 'pumpkin',
+      tier: 2,
+      fest: true,
+    },
+    {
+      id: 'valentine',
+      name: 'Sweetheart',
+      how: 'Sail between 10 and 16 February',
+      of: 600,
+      get: d => fest(d, 'valentine'),
+      pic: 'heart',
+      tier: 2,
+      fest: true,
+    },
     /* (as the man in a rowing boat did, on the lake this wallpaper was before; the engine's order is held far longer than
        that — `HELM.COURSE_HOLD` — and a little less is asked) */
     {
@@ -378,7 +411,27 @@ const AWARDS = {
     { id: 'flukes', name: 'Whale’s tail', by: 'whale' },
     { id: 'lantern', name: 'Ghost’s lantern', by: 'ghost' },
     { id: 'bz', name: 'Bravo Zulu', by: 'carrier' },
+    { id: 'tree', name: 'Christmas tree', by: 'xmas' },
+    { id: 'garland', name: 'Garland', by: 'xmas' },
+    { id: 'pumpkin', name: 'Jack-o’-lanterns', by: 'halloween' },
+    { id: 'heart', name: 'Heart balloon', by: 'valentine' },
   ],
+  /* the feasts' days, by the calendar of the PC she runs on: [month, day] from, to (over a new year too) */
+  FESTS: [
+    { id: 'xmas', from: [12, 25], to: [1, 10] },
+    { id: 'halloween', from: [10, 25], to: [11, 2] },
+    { id: 'valentine', from: [2, 10], to: [2, 16] },
+  ],
+  /* the feast of a day (month 1–12), or null */
+  fest(m, day) {
+    const k = m * 100 + day;
+    for (const f of this.FESTS) {
+      const a = f.from[0] * 100 + f.from[1],
+        b = f.to[0] * 100 + f.to[1];
+      if (a <= b ? k >= a && k <= b : k >= a || k <= b) return f.id;
+    }
+    return null;
+  },
   NAME: 'FISHY', // what she is called until the user names her (the property `shipname`)
   NAME_MAX: 18, // letters
 

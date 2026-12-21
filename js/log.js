@@ -45,6 +45,7 @@ const LOG = {
     aurora: 0,
     glow: 0,
     met: {}, // what she has come by at sea (an id of MEET.KINDS) → how many times
+    fest: {}, // s at sea in a feast's days, the page in sight (an id of AWARDS.FESTS)
     awards: {}, // id → when
     look: null,
   }),
@@ -86,6 +87,7 @@ const LOG = {
     for (const id of Object.keys(o.ports || {}).slice(0, 500))
       if (num(o.ports[id]) > 0) d.ports[id.slice(0, 40)] = Math.floor(o.ports[id]);
     for (const id of MEET.KINDS) if (o.met && num(o.met[id]) > 0) d.met[id] = Math.floor(o.met[id]);
+    for (const f of AWARDS.FESTS) if (o.fest && num(o.fest[f.id]) > 0) d.fest[f.id] = num(o.fest[f.id]);
     for (const q of AWARDS.LIST) if (o.awards && num(o.awards[q.id]) > 0) d.awards[q.id] = o.awards[q.id];
     d.look = AWARDS.look(o.look, d);
     const a = o.at,
@@ -111,6 +113,7 @@ const LOG = {
       /* no storage: kept while the page lives */
     }
   },
+  date: () => new Date(), // (a test gives another day)
   tick(dt) {
     this.d.sailed += Math.max(0, SHIP.v) * dt;
     this.lull = HELM.eng && HELM.eng.k === 0 && !PORT.holds() ? this.lull + dt : 0;
@@ -118,6 +121,12 @@ const LOG = {
     if (WEATHER.now.storm > 0.6) this.d.stormy += dt;
     if (WEATHER.aurora > 0.45) this.d.aurora += dt;
     if (WEATHER.glow > 0.45) this.d.glow += dt;
+    // (a feast is kept with somebody to see it, as what is met at sea)
+    if (!AWAY.on) {
+      const t = this.date(),
+        f = AWARDS.fest(t.getMonth() + 1, t.getDate());
+      if (f) this.d.fest[f] = (this.d.fest[f] || 0) + dt;
+    }
     if ((this.t += dt) < this.EVERY) return;
     this.t = 0;
     this.save();
