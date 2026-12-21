@@ -86,7 +86,7 @@ Most islands have a village with a pier, each of its own size: a street along th
 square and its church, streets above it, the houses in rows facing them — timber ones with porches and dormers in the
 north, white ones under tiles or with flat roofs, shutters and awnings in the south. A tavern and a shop, gardens,
 washing on the line, firewood, a net loft and boats drawn up on the beach, racks of drying fish in the north and a market
-in the south; people about the streets, smoke from the chimneys, the windows and street lamps lit in the evening. And each
+in the south; smoke from the chimneys, the windows and street lamps lit in the evening. And each
 has something of its own: a windmill, a cannery's chimney, a wireless mast or a boatyard. When her hold is nearly full the skipper makes for the nearest. From the sea buoy on a pilot brings
 her in between the marks and alongside; a crane lifts the catch out of the hold, and the tally goes up on a slate. Then
 she puts to sea again. An order given meanwhile is carried out once she is out.

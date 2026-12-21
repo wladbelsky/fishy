@@ -466,10 +466,10 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **Laid on the ground as it is drawn**: the island's grid of heights is kept with its geometry (`userData.grid`) and
   `LAND.height` reads its triangles — the ground's formula parts from them by decimetres on a slope, and a street laid on
   the formula sank into the grass. Streets lie `LIFT` over it.
-- **Some life**, about the harbour she is near only (`HARBOUR.life`): people walking its streets (two instanced meshes,
-  a coat in a colour and the rest; fewer by night, now and then one stops), smoke from the chimneys lit today — more the
+- **Some life**, about the harbour she is near only (`HARBOUR.life`): smoke from the chimneys lit today — more the
   colder and at night — and a cannery's stack (`FX.smoke`: the spray's pool, rising, drifting with `WIND`), a windmill's
-  sails turning (`geo.sails`, a mesh of its own).
+  sails turning (`geo.sails`, a mesh of its own). No people walk the streets: they were, and the user took them out
+  (2026-12-21: "as if too much").
 - **Written a piece at a time** (`build` is a generator, as the ground is): a large harbour is some 25–30 thousand
   triangles, its pieces a few milliseconds each.
 
@@ -623,7 +623,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/fishgen.js` | `FISHGEN`: a fish from its row — the families' shapes (`FAM`), the writer (`body`, `fins`, `head`, `ray`, `squid`; `build`, `low`), the one material and its patterns (`PATS`, `dress`) |
 | `js/trawler.js` | `TRAWLER`: the hull as a formula (`half`, `rail`, `draft`, `z(u, y)`, `x`, `pt`, `nrm`, `deck`, `outline`), `build(paint, still)` → `{ group, U, mat, parts: { body, radar, drum, roll, doors, warps, heap, cover }, lamps, floodA / floodB, tick }`, `between` (a wire's matrix) |
 | `js/land.js` | `LAND`: the world drawn round the camera — islands and skerries as meshes of the ground (`island`, a generator worked a few rows a step: `jobs`), the land's material (`material`: colour, grain, strata, the surf), bergs (`berg`), floes (`floeGeo`, `floeStep`: one instanced mesh, shoved aside by her), lighthouses and buoys of the kit (`buildLighthouse`, `buildBuoy`, `kitMat`), the beams (`beamMesh`), the lights' rhythms (`marks`, `rhythm`, `glow`), the sea's map of depths (`dtex`, `mapStep`), `scan` / `build` / `drop`, `refresh`, `rebase`, `sight` |
-| `js/harbour.js` | `HARBOUR`: a harbour as it is seen — the pier, the moles, the village (`build`: streets, the square, `house`, `church`, `thing`, `mark`), boats, the crane, boxes and lines (`stage`, `swing`, `moor`), lamps and the lee (`update`), people and smoke (`life`) |
+| `js/harbour.js` | `HARBOUR`: a harbour as it is seen — the pier, the moles, the village (`build`: streets, the square, `house`, `church`, `thing`, `mark`), boats, the crane, boxes and lines (`stage`, `swing`, `moor`), lamps and the lee (`update`), chimneys' smoke (`life`) |
 | `js/ships.js` | `SHIPS`: the models of others — the hull (`hull`, `shell`, `foam`), `house`, `ports`, `lights`; the ships, the small craft, the full-rigged ship (`rigged`), the oil rig (`rig`, `lattice`, `FLARE`) and its flame |
 | `js/traffic.js` | `TRAFFIC`: the ships passing — let in by `MEET` (`admit`, `launch`, `fishers`), kept off her (`keep`), riding the sea, their lights (`lit`), `met`; `GHOST`: the ship that is not there |
 | `js/beasts.js` | `BEASTS`: the whale, orcas, dolphins — their bodies (`spindle`, `patch`, `flukes`, `fin`), the arching material, when they come (`begin`, `end`), how they move (`breathe`, `surface`, `school`) |
@@ -664,7 +664,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=139`.
+  WE's CEF caches aggressively. Current: `v=140`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

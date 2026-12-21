@@ -37,11 +37,9 @@ const HARBOUR = {
   SUNK: 1.8, // m at most a house stands into the slope it is on (the rest is its plinth)
   BLINK: 2, // s: a mast's light, on and off
   SPIN: 0.6, // rad/s: a windmill's sails
-  FOLK: { N: 16, NEAR: 900, STOP: 0.04 }, // people about a village: how many, within what of her (m), how often one stops
   // smoke: within what of her (m), the share of chimneys lit in the warm … the cold, more at night, puffs a second a
   // chimney, the wind's speed it drifts at (m/s at a full wind)
   SMOKE: { NEAR: 1400, SHARE: [0.12, 0.6], NIGHT: 0.15, RATE: 1.2, DRIFT: 2.6 },
-  COATS: [0x2f5a8a, 0xc23a2a, 0xe0a526, 0x3f7a4a, 0x6a4a8a, 0x2b2d30, 0xd8d2c2, 0x8a5a3a],
   geo: {},
   crane: null, // { group, jib, rope, tub, fish }
   lines: [],
@@ -112,25 +110,6 @@ const HARBOUR = {
     tub.add(fish);
     group.add(rope, tub);
     this.crane = { group, jib, rope, tub, fish };
-    // ---- the people about a village: a coat (a colour each) and the rest of them, two instances a person
-    K.open();
-    K.ink(0xffffff, KIND.paint).cyl([0, 0.82, 0], [0, 1.45, 0], 0.21, 0.17, 8);
-    K.box(0, 1.12, 0.24, 0.1, 0.52, 0.1).box(0, 1.12, -0.24, 0.1, 0.52, 0.1);
-    const coat = K.mesh(mat).geometry;
-    K.open();
-    K.ink(0x2b2d30, KIND.paint).box(0, 0.42, 0.09, 0.13, 0.84, 0.13).box(0, 0.42, -0.09, 0.13, 0.84, 0.13);
-    K.ink(0xe0b894, KIND.paint).cyl([0, 1.45, 0], [0, 1.72, 0], 0.11, 0.1, 8);
-    K.ink(0x3a3230, KIND.paint).cyl([0, 1.69, 0], [0, 1.8, 0], 0.12, 0.07, 8);
-    const rest = K.mesh(mat).geometry,
-      N = this.FOLK.N;
-    this.folk = { coat: K.many(coat, mat, N), rest: K.many(rest, mat, N), who: [], at: null };
-    for (const m of [this.folk.coat, this.folk.rest]) {
-      m.count = 1;
-      m.frustumCulled = false;
-      m.visible = false;
-      scene.add(m);
-    }
-    for (let i = 0; i < N; i++) K.tint(this.folk.coat, i, this._c.setHex(this.COATS[i % this.COATS.length]));
     // ---- the boxes on the pier, each heaped with fish and ice
     K.open();
     K.ink(0xffffff, KIND.paint).box(0, 0.16, 0, 0.84, 0.32, 0.56, [-0.03, -0.03]);
@@ -1077,78 +1056,9 @@ const HARBOUR = {
       LAND.kitU.lampB.value.copy(_hO.position);
     } else L.k = 0;
   },
-  /* ---- some life about the harbour she is near: people walking its streets, smoke from its chimneys ---- */
+  /* ---- some life about the harbour she is near: smoke from its chimneys (people walking its streets were taken
+     out: the user, 2026-12-21, "as if too much") ---- */
   life(dt, it, d) {
-    const F = this.folk,
-      here = it && d < this.FOLK.NEAR && it.port.streets ? it : null;
-    if (F.at !== here) {
-      F.at = here;
-      F.who = [];
-      if (here) {
-        const r = WORLD.stream(here.port.f.id, 55, 3),
-          ss = here.port.streets;
-        for (const s of ss) {
-          s.cum = [0];
-          for (let i = 1; i < s.pts.length; i++)
-            s.cum.push(s.cum[i - 1] + Math.hypot(s.pts[i][0] - s.pts[i - 1][0], s.pts[i][1] - s.pts[i - 1][1]));
-        }
-        for (let i = 0; i < this.FOLK.N; i++) {
-          const s = ss[Math.floor(r() * ss.length)],
-            len = s.cum[s.cum.length - 1];
-          F.who.push({
-            s,
-            len,
-            t: r() * len,
-            dir: r() < 0.5 ? 1 : -1,
-            v: lerp(0.8, 1.4, r()),
-            side: (r() - 0.5) * (s.w - 1.4),
-            rest: 0,
-            ph: r() * 9,
-          });
-        }
-      }
-    }
-    // (by night most are indoors)
-    const n = here ? Math.round(F.who.length * lerp(1, 0.25, SKYB.night)) : 0;
-    F.coat.visible = F.rest.visible = n > 0;
-    if (n) {
-      const p = here.port,
-        m = this._m;
-      for (let i = 0; i < n; i++) {
-        const w = F.who[i],
-          s = w.s;
-        if (w.rest > 0) w.rest -= dt;
-        else {
-          w.t += w.dir * w.v * dt;
-          if (w.t < 0 || w.t > w.len) {
-            w.dir = -w.dir;
-            w.t = clamp(w.t, 0, w.len);
-          }
-          // (now and then somebody stops for a word)
-          if (Math.random() < dt * this.FOLK.STOP) w.rest = 2 + Math.random() * 6;
-        }
-        let k = 1;
-        while (k < s.cum.length - 1 && s.cum[k] < w.t) k++;
-        const a = s.pts[k - 1],
-          b = s.pts[k],
-          L = s.cum[k] - s.cum[k - 1] || 1,
-          q = (w.t - s.cum[k - 1]) / L,
-          du = (b[0] - a[0]) / L,
-          dv = (b[1] - a[1]) / L,
-          u = lerp(a[0], b[0], q) - dv * w.side,
-          v = lerp(a[1], b[1], q) + du * w.side,
-          [x, z] = WORLD.inPort(p, u, v),
-          y =
-            LAND.height(here.grid, x, z) + this.LIFT + (w.rest > 0 ? 0 : 0.04 * Math.abs(Math.sin(T * w.v * 4 + w.ph))),
-          hx = (p.X[0] * du + p.Z[0] * dv) * w.dir,
-          hz = (p.X[1] * du + p.Z[1] * dv) * w.dir;
-        m.makeRotationY(Math.atan2(-hz, hx)).setPosition(x - ORIGIN.x, y, z - ORIGIN.z);
-        F.coat.setMatrixAt(i, m);
-        F.rest.setMatrixAt(i, m);
-      }
-      F.coat.count = F.rest.count = n;
-      F.coat.instanceMatrix.needsUpdate = F.rest.instanceMatrix.needsUpdate = true;
-    }
     // ---- smoke from the chimneys that are lit today (more of them the colder, and at night), and a cannery's stack
     const S = this.SMOKE;
     if (!it || d > S.NEAR || !it.smoke || !it.smoke.length) return;
