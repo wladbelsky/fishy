@@ -17,6 +17,7 @@ const TRAFFIC = {
   // rad to either side of where the horizon view looks that one let in passes: one let in near, one from the horizon
   // (anywhere round her, a carrier group passed astern of the view and was noted unseen: the user, 2026-12-21)
   ACROSS: [0.5, 1.1],
+  LEAD: 0.8, // of the way she will have made as it comes by that is reckoned with
   REST: 1500, // s before the same one comes again
   GONE: 1500, // m further off than it was let in, it is let go
   // the small boats: by an island this near; they look `AHEAD` m and turn off the land at `TURN` rad/s
@@ -99,8 +100,9 @@ const TRAFFIC = {
       iso = CFG.cam === 'iso',
       near = r.from < this.NEAR,
       v = rand(...r.v),
-      // (on the way she is on she is not for long: most of it is reckoned with)
-      lead = near ? SHIP.v * (r.from / v) * 0.8 : 0,
+      /* (where she will be as it comes by — the way she is on she is not on for long: most of it is reckoned with; a
+         big one from the horizon was laid where she had been, a quarter of an hour astern of the view, unseen) */
+      lead = SHIP.v * (r.from / v) * this.LEAD,
       tx = ORIGIN.x + CAM.tgt.x + SHIP.fwd.x * lead,
       tz = ORIGIN.z + CAM.tgt.z + SHIP.fwd.z * lead,
       need = s.len < 30 ? 9 : 25;
