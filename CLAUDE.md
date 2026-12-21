@@ -83,7 +83,8 @@ Update the status here when a stage is finished.
 10. **Finish** — done but for what needs the user's other machines: measured on the RTX 5080 (see "Quality …"), a day's
    voyage in fast time (memory level at 38 MB; what it found is under "Performance & memory invariants" and "The skipper's
    voyages"), the welcome, the cover, README, `project.json`, the search page `?diag=1` taken out. **Left**: the basic PC
-   (UHD 770) measured, a look in Wallpaper Engine itself, the Workshop.
+   (UHD 770) measured (the user, 2026-12-21: after the release, an update if it needs one). Done since: a look in
+   Wallpaper Engine itself, measured (2026-12-21, under "Quality …"); the telephone measured; the Workshop is the user's.
 11. **Sound, in a browser only** — done (2026-12-20): every sound and track picked by the user by ear. With it: she sails on
    while nobody looks. See "Sound" and "Performance & memory invariants".
 12. **Things met at sea, the first part** — done (2026-12-21; the user, 2026-12-20: before the release; by chance, and **no
@@ -790,6 +791,10 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - Measured on the user's telephone (2026-12-21, Adreno 750, Chrome 159, WebGPU, `?perf=60`): low by itself, 720×1404
   (pixel ratio 2), the sea at dusk under way. At its 30: 30.1 fps, p95 33.3 ms, no hitch, 0.8 ms of simulation and 7 ms
   of drawing a frame. With no limit (`&fps=0`): 62 fps — the screen's own — p95 16.7 ms. Nothing to make lighter there.
+- Measured in Wallpaper Engine itself (2026-12-21, the RTX 5080, 2560×1440, WebGPU, `perfReport(60)` through its devtools
+  port): `auto` chose high and `AUTOQ` kept it (the card 4.3 ms a frame, the page 1.8, late 0.3 %); 60 fps, p95 18.3 ms,
+  max 18.9, no hitch; 0.24 ms of simulation and 1.6 of drawing a frame; 58 draw calls, 181 thousand triangles, 68
+  programs. The same as in Edge: Wallpaper Engine adds nothing of its own.
 - Targets: the user's basic PC (Intel UHD 770) — low at 30 fps; the RTX 5080 PC — high at a steady 60.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
