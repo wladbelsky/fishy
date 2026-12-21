@@ -715,10 +715,18 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   `models.html` —
   WE's CEF caches aggressively. Current: `v=164`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
-  Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
+  Opened from the disk (`file://`) a plain Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
   Everything is drawn in code; data that must be a file is a classic script (as the browser's sounds are). `tests/boot.spec.js` opens the page from
   the disk. (The one exception, the app's manifest, its icons and service worker, is named on http(s) only: js/app.js.)
+  **Wallpaper Engine itself is not so strict** (measured 2026-12-21, WE 2.9.74, in its devtools console): `fetch` and
+  `XMLHttpRequest` of a file in the wallpaper's own folder answer 200, an image from it is read by a canvas and taken
+  by WebGL as a texture; `fetch('../')`, out of the folder, is refused. A plain Edge from the disk refuses all of these
+  (`--allow-file-access-from-files` opens them; WE passes no such flag, it limits access to the folder its own way)
+  and takes `<script>`, CSS, an `<iframe>`'s `postMessage`, `data:` / `blob:` URLs (a base64 `data:` image does
+  become a texture). So Fishy keeps the rule (its tests and a copy opened from the disk); **a later wallpaper that wants
+  files (models, pictures, sound) may load them in WE**, tried in WE itself first — the old wallpaper's failure there
+  was an older WE or another cause — with a fallback for a page opened from the disk.
 - **No shader is made after the start.** `warm()` compiles everything under the splash (hidden things shown, empty
   instanced meshes given one instance, culling off), then `settle()` draws a few frames more. Anything that appears
   later (a ship, an effect, a harbour) must exist, hidden, at the warm-up, or it is a hitch of tens of milliseconds
