@@ -44,15 +44,13 @@ self.addEventListener('fetch', e => {
     (async () => {
       const c = await caches.open(CACHE),
         k = key(r),
-        hit = await c.match(k),
-        net = fetch(r).then(res => {
-          if (res.ok && !res.redirected) e.waitUntil(keep(c, k, res.clone()).catch(() => {}));
-          return res;
-        });
-      if (hit && /[?&]v=\d+/.test(new URL(r.url).search)) {
-        net.catch(() => {});
-        return hit;
-      }
+        hit = await c.match(k);
+      // (a file with its ?v kept is given as it is, and not fetched again behind it)
+      if (hit && /[?&]v=\d+/.test(new URL(r.url).search)) return hit;
+      const net = fetch(r).then(res => {
+        if (res.ok && !res.redirected) e.waitUntil(keep(c, k, res.clone()).catch(() => {}));
+        return res;
+      });
       if (!hit) return net.catch(() => Response.error());
       // (it may lose the race below and fail later: nobody's error)
       net.catch(() => {});

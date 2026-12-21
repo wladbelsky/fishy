@@ -60,15 +60,16 @@ test('the service worker keeps the page from the first visit: it opens again wit
   expect(audio).toEqual([]);
   // no network: every request that would leave the page is refused (Playwright's `setOffline` refuses a script even
   // when the worker answers it, which a browser offline does not)
-  let refused = 0;
-  await context.route('**/*', r => (refused++, r.abort('internetdisconnected')));
+  // (and a file kept with its ?v is not even asked of the network: given as it is)
+  const asked = [];
+  await context.route('**/*', r => (asked.push(r.request().url()), r.abort('internetdisconnected')));
   await wp.boot({ we: false, query: '?app&hour=22' });
   expect(await wp.page.evaluate(() => [ready, !!navigator.serviceWorker.controller, CFG.fixedHour])).toEqual([
     true,
     true,
     22,
   ]);
-  expect(refused).toBeGreaterThan(40);
+  expect(asked.filter(u => /[?&]v=\d+/.test(u))).toEqual([]);
   await context.unroute('**/*');
 });
 

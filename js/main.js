@@ -879,8 +879,8 @@ const AUTOQ = {
     this.d.push(dt);
     this.k.push(RES.k);
     if (this.age < this.WARM + this.WIN) return;
-    // (late against what the screen can give: 60 on a 75 Hz one comes as 13.3 / 26.7 ms, every card's frames were late
-    // by the step alone, and on WebGL 2 — the card's own time not known — any card went to low)
+    // (late against what the screen can give: 60 on a 75 Hz one comes as 13.3 / 26.7 ms, and every card's frames were
+    // late by the step alone; the card's own time not known — WebGL 2 — the lateness is taken as its)
     const step = 1 / (fpsLimit > 0 ? fpsLimit : 60),
       hz = VSYNC.hz > 0 ? VSYNC.hz : 60,
       beat = Math.max(step, Math.ceil(step * hz - 0.05) / hz),
@@ -889,7 +889,7 @@ const AUTOQ = {
       part = (a, k) => [...a].sort((x, y) => x - y)[Math.floor(a.length * k)] || 0,
       card = part(this.card, 0.2),
       work = part(this.work, 0.5),
-      own = Math.max(card, work) > step * 1000 * this.OWN,
+      own = !this.card.length || Math.max(card, work) > step * 1000 * this.OWN,
       slow = (late > this.LATE && own) || (RES.auto && Math.max(...this.k) <= 0.8);
     if (slow ? ++this.bad < this.TIMES : late > this.LATE) {
       if (!slow) this.bad = 0;
