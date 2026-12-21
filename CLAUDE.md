@@ -787,6 +787,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   processor a frame, the card 7–9 % busy at half its clock. Low costs the card a quarter less. No weather costs
   noticeably more than a fair day. The limiter on a 164 Hz screen: even, 55 fps; on 144 Hz it is not even (13.9 / 20.8
   ms: 60 does not go into it). The basic PC is not measured yet.
+- Measured on the user's telephone (2026-12-21, Adreno 750, Chrome 159, WebGPU, `?perf=60`): low by itself, 720×1404
+  (pixel ratio 2), the sea at dusk under way. At its 30: 30.1 fps, p95 33.3 ms, no hitch, 0.8 ms of simulation and 7 ms
+  of drawing a frame. With no limit (`&fps=0`): 62 fps — the screen's own — p95 16.7 ms. Nothing to make lighter there.
 - Targets: the user's basic PC (Intel UHD 770) — low at 30 fps; the RTX 5080 PC — high at a steady 60.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
