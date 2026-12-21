@@ -654,6 +654,12 @@ test('readme', async ({ wp }) => {
   for (const [name, code] of [
     ['day', at('fair', 10, 'horizon', 100) + 'jumpTo(-1000, 2050); __t.sim(4);'],
     [
+      'underway',
+      at('fair', 13, 'iso', 100) +
+        'jumpTo(0, 0); SHIP.hdg = HELM.course = 2.6; SHIP.v = 5; HELM.setCourse(2.6); CAM.follow(0, true); __t.sim(3);' +
+        "BEASTS.begin('dolphins'); __t.sim(26);",
+    ],
+    [
       'haul',
       at('fair', 17, 'horizon', 170) +
         'TRAWL.begin(null);' +
@@ -663,7 +669,6 @@ test('readme', async ({ wp }) => {
         '__t.sim(8);',
     ],
     ['harbour', at('fair', 21.5, 'horizon', 100) + port + till("PORT.phase === 'land'") + '__t.sim(30);'],
-    ['pier', at('fair', 11, 'iso', 200) + '__t.sim(4);'],
     [
       'storm',
       'PORT.reset(); jumpTo(0, 0);' +
