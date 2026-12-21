@@ -208,6 +208,7 @@ const WATER = {
   mesh: null, // the one in use
   tiles: [],
   scroll: new THREE.Vector2(),
+  SCROLL: 20, // where `scroll` wraps: a whole number of tiles at every rate the shader reads it at
   amp: 1,
 
   /* the grid's lines along one axis, symmetric about 0 */
@@ -754,10 +755,11 @@ const WATER = {
     U.rain.value = WEATHER.now.rain;
     U.glow.value = WEATHER.glow;
     U.glint.value = WEATHER.shimmer;
-    // the ripples drift downwind, wrapped (the texture tiles)
+    // the ripples drift downwind, wrapped — at `SCROLL`, not 1: the shader reads it times 0.15, 0.4, 0.5, 0.6 and 1.7
+    // too, and wrapped at 1 those jumped a part of a tile every minute or two (the lace, the shoals' edges, the groups)
     const v = (0.012 + 0.02 * WIND.k) * dt;
-    this.scroll.x = wrap01(this.scroll.x + Math.cos(WAVE.DIR) * v);
-    this.scroll.y = wrap01(this.scroll.y + Math.sin(WAVE.DIR) * v);
+    this.scroll.x = wrap01((this.scroll.x + Math.cos(WAVE.DIR) * v) / this.SCROLL) * this.SCROLL;
+    this.scroll.y = wrap01((this.scroll.y + Math.sin(WAVE.DIR) * v) / this.SCROLL) * this.SCROLL;
     U.scroll.value.copy(this.scroll);
 
     // the hour's light on it. The palette's water is the sea as the hour shows it: it is never multiplied dark twice.

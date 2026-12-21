@@ -498,8 +498,9 @@ const BEASTS = {
         z = SHIP.z + sz * f + sx * s,
         vx = (x - a.x) / Math.max(dt, 1e-3),
         vz = (z - a.z) / Math.max(dt, 1e-3),
-        v = Math.hypot(vx, vz);
-      if (!(v < 40)) a.hdg = this.h;
+        // (the first step of a school has no place before it: no speed, else its pitch was not a number for a frame)
+        v = Number.isNaN(a.x) ? 0 : Math.hypot(vx, vz);
+      if (Number.isNaN(a.x) || !(v < 40)) a.hdg = this.h;
       else if (v > 0.6 && dt > 0) {
         const h = Math.atan2(vx, -vz);
         a.hdg = angleWrap(a.hdg + angleWrap(h - a.hdg) * (1 - Math.exp(-dt * 2.5)));

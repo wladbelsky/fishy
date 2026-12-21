@@ -86,6 +86,10 @@ function applyUserProperties(p, src) {
   bool('atlas', 'atlas');
   bool('awards', 'awards');
   str('shipName', 'shipname');
+  // (a log brought by a code, js/log.js: loaded once, and only once the log is read; only from Wallpaper Engine — a
+  // code in an address shared would put a stranger's log over the visitor's)
+  if (src === undefined || src === 'cache') str('saveCode', 'savecode');
+  if (LOG.d) SAVE.offer(CFG.saveCode);
   bool('bloom', 'bloom');
   if (CFG.perf.bloom === false) CFG.bloom = false;
   const sc = val('schemecolor');
@@ -95,14 +99,16 @@ function applyUserProperties(p, src) {
     // the presets set the passes' samples and the pixel ratio: a change starts the page again (kept, since WE gives
     // its properties once)
     const want = ['auto', 'low', 'high'].includes(q) ? q : 'auto';
-    let was = null;
+    let was = null,
+      kept = false;
     try {
       was = localStorage.getItem('fishy.quality');
       localStorage.setItem('fishy.quality', want);
+      kept = true;
     } catch (e) {
-      /* no storage: the quality stays as it is */
+      /* no storage: the quality stays as it is (and the page is not started again for nothing) */
     }
-    if (!QS.has('q') && want !== (was || 'auto') && want !== CFG.quality) {
+    if (kept && !QS.has('q') && want !== (was || 'auto') && want !== CFG.quality) {
       location.reload();
       return;
     }
@@ -210,6 +216,7 @@ function init() {
   SKY.init(scene);
   WAKE.init();
   LOG.init();
+  SAVE.offer(CFG.saveCode);
   // where she starts: where the address says, else where the log left her; the scene's zero at the
   // nearest whole step of the floating origin
   const kept = QS.has('at') ? null : LOG.place();
@@ -396,7 +403,9 @@ const SHADOW = { size: CFG.low ? 1024 : 2048, box: 20, far: 200 };
 
 /* ---- the render pipeline: the scene pass, bloom of what is brighter than white; then three's own output transform
    (tone mapping, sRGB) ---- */
-const PIPE = { rp: null, scene: null, bloom: null, key: null };
+// (`veilGo`: how far the isometric veil's banks have blown, summed a step at a time — as the time times the wind they
+// lurched with every gust)
+const PIPE = { rp: null, scene: null, bloom: null, key: null, veilGo: new THREE.Vector2() };
 function initPipeline() {
   PIPE.scene = THREE.TSL.pass(scene, CAM.view, { samples: CFG.samples });
   PIPE.rp = new THREE.RenderPipeline(renderer);
@@ -515,8 +524,8 @@ function updateLights() {
   PIPE.veilCol.value.copy(PAL.skyHor);
   // (it blows over the sea, so it goes with the sea across the frame)
   PIPE.veilAt.value.set(
-    wrap01((ORIGIN.x + CAM.tgt.x) / 340 - T * 0.004 * (0.5 + WIND.k)),
-    wrap01((ORIGIN.z + CAM.tgt.z) / 340 - T * 0.002)
+    wrap01((ORIGIN.x + CAM.tgt.x) / 340 - PIPE.veilGo.x),
+    wrap01((ORIGIN.z + CAM.tgt.z) / 340 - PIPE.veilGo.y)
   );
   scene.background.copy(CFG.cam === 'iso' ? PAL.water : PAL.skyHor);
 }
@@ -615,6 +624,8 @@ const AWAY = {
       BEASTS.hide();
       WONDERS.hide();
       GHOST.reset();
+      // (her gulls too: left kilometres astern they took her own flock's places, and flew back for tens of minutes)
+      LIFE.reset();
       SHIP.settle();
       CAM.follow(0, true);
     }
@@ -677,7 +688,11 @@ function step(dt, away) {
   WEATHER.update(dt, hour);
   WEATHER.tint(PAL);
   WIND.update(dt);
+  PIPE.veilGo.set(wrap01(PIPE.veilGo.x + dt * 0.004 * (0.5 + WIND.k)), wrap01(PIPE.veilGo.y + dt * 0.002));
   WATER.swell(dt);
+  // (moved before her lamps' glows and floodlights are written for the frame: after them, they were drawn at the old
+  // origin, a kilometre and a half off, for the frame of the move)
+  if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
   FX.glow.begin();
   HELM.update(dt);
   SHIP.update(dt);
@@ -685,7 +700,6 @@ function step(dt, away) {
   RIG.update(dt);
   TRAWL.update(dt);
   CREW.update(dt);
-  if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
   CAM.follow(dt);
   CAM.update(dt);
   SKY.update(dt, PAL, SKYB, Date.now());
@@ -865,13 +879,17 @@ const AUTOQ = {
     this.d.push(dt);
     this.k.push(RES.k);
     if (this.age < this.WARM + this.WIN) return;
+    // (late against what the screen can give: 60 on a 75 Hz one comes as 13.3 / 26.7 ms, every card's frames were late
+    // by the step alone, and on WebGL 2 — the card's own time not known — any card went to low)
     const step = 1 / (fpsLimit > 0 ? fpsLimit : 60),
-      late = this.d.filter(x => x > step * 1.5).length / this.d.length,
+      hz = VSYNC.hz > 0 ? VSYNC.hz : 60,
+      beat = Math.max(step, Math.ceil(step * hz - 0.05) / hz),
+      late = this.d.filter(x => x > beat * 1.5).length / this.d.length,
       // the fifth of the least of the card's: a busy processor stretches the rest
       part = (a, k) => [...a].sort((x, y) => x - y)[Math.floor(a.length * k)] || 0,
       card = part(this.card, 0.2),
       work = part(this.work, 0.5),
-      own = !this.card.length || Math.max(card, work) > step * 1000 * this.OWN,
+      own = Math.max(card, work) > step * 1000 * this.OWN,
       slow = (late > this.LATE && own) || (RES.auto && Math.max(...this.k) <= 0.8);
     if (slow ? ++this.bad < this.TIMES : late > this.LATE) {
       if (!slow) this.bad = 0;

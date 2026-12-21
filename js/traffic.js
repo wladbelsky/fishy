@@ -16,7 +16,9 @@ const TRAFFIC = {
   NEAR: 4000, // m: one let in nearer than this is laid across the view
   REST: 1500, // s before the same one comes again
   GONE: 1500, // m further off than it was let in, it is let go
-  BOATS: { SEE: 4200, DEPTH: [9, 38], OFF: [230, 2400], GONE: 5000 }, // the small boats: by an island this near
+  // the small boats: by an island this near; they look `AHEAD` m and turn off the land at `TURN` rad/s
+  BOATS: { SEE: 4200, DEPTH: [9, 38], OFF: [230, 2400], GONE: 5000, AHEAD: 25, TURN: 0.6 },
+  PUSH: 2.6, // m/s at least one too near her is moved off
   SEEN: [650, 9], // met: within so many m, or lengths of the ship
   ships: [],
   next: 25,
@@ -164,8 +166,10 @@ const TRAFFIC = {
       safe = s.len / 2 + 30;
     if (d > 900) return;
     if (d < safe) {
-      s.x += (rx / d) * 2.6 * dt;
-      s.z += (rz / d) * 2.6 * dt;
+      // (at least as fast as she comes: slower, one dead ahead of her went through her hull)
+      const push = Math.max(this.PUSH, Math.abs(SHIP.v) + 1);
+      s.x += (rx / d) * push * dt;
+      s.z += (rz / d) * push * dt;
     }
     const vx = Math.sin(s.hdg) * s.v - SHIP.fwd.x * SHIP.v,
       vz = -Math.cos(s.hdg) * s.v - SHIP.fwd.z * SHIP.v,
@@ -191,6 +195,13 @@ const TRAFFIC = {
     for (const s of this.ships) {
       if (!s.on) continue;
       this.keep(s, dt);
+      // (the small boats keep off their island: put down by it on a heading of chance, half of them ran up the beach)
+      const B = this.BOATS;
+      if (
+        s.key === 'boats' &&
+        !WORLD.clear(ORIGIN.x + s.x + Math.sin(s.hdg) * B.AHEAD, ORIGIN.z + s.z - Math.cos(s.hdg) * B.AHEAD, 4)
+      )
+        s.hdg = angleWrap(s.hdg + B.TURN * dt);
       const dx = Math.sin(s.hdg),
         dz = -Math.cos(s.hdg);
       s.x += dx * s.v * dt;
@@ -220,7 +231,12 @@ const TRAFFIC = {
         'YZX'
       );
       g.updateMatrixWorld(true);
-      if (s.U) s.U.lights.value = lights;
+      if (s.U) {
+        s.U.lights.value = lights;
+        // (a ship of the kit's own paint — the trawler that passes — mirrors the hour's sky in her glass, not noon's)
+        s.U.skyUp.value.copy(PAL.skyTop);
+        s.U.skyLow.value.copy(PAL.skyHor);
+      }
       this.lit(s.lamps, g, lights * 1.4);
     }
     GHOST.update(dt);

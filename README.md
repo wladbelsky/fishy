@@ -30,7 +30,13 @@ into `...\Steam\steamapps\common\wallpaper_engine\projects\myprojects\`.
 
 In a browser: open [wladbelsky.github.io/fishy](https://wladbelsky.github.io/fishy/), or
 serve the folder yourself (`python3 tools/serve.py`) and open `http://localhost:8765/`. The ⚙ button mirrors every
-Wallpaper Engine property; any of them can also be given in the address (`?camera=iso&hour=22`).
+Wallpaper Engine property; any of them can also be given in the address (`?camera=iso&hour=22`). The site installs as an
+app (the browser's own Install, or the drawer's) and opens without the network once it has been seen (the music is not kept).
+
+**Moving her log** (the atlas, the awards, the paint, where she is) between a browser, a phone and Wallpaper Engine:
+**Save code** at the foot of the awards copies it as one line; put it in on the other — in a browser the drawer's
+*Her log*, in Wallpaper Engine the property *Save code*. The other's log is then replaced by it (the one replaced is
+kept aside in that browser's storage).
 
 ## Properties
 
@@ -51,6 +57,7 @@ Wallpaper Engine property; any of them can also be given in the address (`?camer
 | Atlas of species | the round button of the atlas (below) |
 | Awards and paint | the medal's button (below) and the slips that tell of an award |
 | Ship's name | what is painted on her bows and stern, up to 18 letters; empty: FISHY. In a browser also at the top of the yard |
+| Save code | a code copied by *Save code* elsewhere: her log here is replaced by it, once. In a browser: the drawer's *Her log* |
 | Graphics quality | *Auto* picks by the graphics card (and measures one it does not know), *Low* (30 fps, lighter picture), *High* |
 | Bloom | a glow round what is brighter than white |
 

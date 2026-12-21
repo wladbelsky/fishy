@@ -856,7 +856,9 @@ const WORLD = (() => {
       for (let k = 1; k < rows; k++) {
         const below = ups[k - 1],
           s = line(u => (at(below, u) === null ? null : at(below, u) + V.GAP), k, L * (1 - 0.18 * k));
-        if (!s) break;
+        // (a street above that does not cross the road's line is none: the road would end in nothing, the square under
+        // the water at the pier's head)
+        if (!s || at(s, 0) === null) break;
         ups.push(s);
         p.streets.push(s);
       }

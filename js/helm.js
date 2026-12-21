@@ -242,8 +242,9 @@ const HELM = {
       x = ORIGIN.x + S.x,
       z = ORIGIN.z + S.z,
       k = this.stuck;
+    // (minutes of steaming: stopped by the telegraph they are not counted)
     if (!k || Math.hypot(x - k.x, z - k.z) > this.STUCK[0]) this.stuck = { x, z, t: 0 };
-    else if ((k.t += dt) > this.STUCK[1]) {
+    else if (!(this.eng && this.eng.k === 0) && (k.t += dt) > this.STUCK[1]) {
       this.stuck = null;
       this.leg = this.avoid = null;
       this.bound = this.grounds();

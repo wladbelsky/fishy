@@ -485,12 +485,16 @@ const AWARDS = {
   colour(part, id) {
     return (this.PAINT[part].find(q => q.id === id) || this.PAINT[part][0]).c;
   },
-  /* a name as it is painted: in capitals, one line, no longer than there is room for */
+  /* a name as it is painted: in capitals, one line, no longer than there is room for (cut by letters, not by halves
+     of one: an emoji at the end was painted as a broken sign) */
   called(s) {
-    return String(s || '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toUpperCase()
-      .slice(0, this.NAME_MAX);
+    return Array.from(
+      String(s || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase()
+    )
+      .slice(0, this.NAME_MAX)
+      .join('');
   },
 };

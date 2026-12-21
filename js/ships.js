@@ -245,7 +245,7 @@ const SHIPS = {
       W = 0xeae7dc;
     K.open();
     this.shell(L, B, 8, F, 0x1d5a49, 0x8c2f27, { sheer: 2.4, fine: 0.76 });
-    this.foam(L, B, 8, F);
+    this.foam(L, B, 8, F, 1, { fine: 0.76 });
     K.ink(W, KIND.paint).box(-52, F + 13, 0, 11, 26, 27);
     for (let t = 0; t < 8; t++) this.ports(-56, -48, 4, F + 3 + t * 2.9, 13.55, 1.1, 1, t + 3);
     K.ink(W, KIND.paint).box(-51, F + 27.4, 0, 9, 3, 33);
@@ -289,7 +289,7 @@ const SHIPS = {
       W = 0xf2f1ea;
     K.open();
     this.shell(L, B, 5, F, 0x1f4f86, 0x7d2d26, { band: W, sheer: 1.4, fine: 0.66 });
-    this.foam(L, B, 5, F, 1.2);
+    this.foam(L, B, 5, F, 1.2, { fine: 0.66 });
     for (let t = 0; t < 3; t++) {
       const x0 = -50 + t * 3,
         x1 = 38 - t * 5,
@@ -338,7 +338,7 @@ const SHIPS = {
       W = 0xf0eee4;
     K.open();
     this.shell(L, B, 7, F, 0x1d2024, 0x6c2a24, { sheer: 2.2, fine: 0.6, rake: 0.8 });
-    this.foam(L, B, 7, F);
+    this.foam(L, B, 7, F, 1, { fine: 0.6 });
     for (let t = 0; t < 4; t++) {
       const z = 10.6 - t * 0.7,
         x0 = -14 + t * 2,
@@ -750,7 +750,7 @@ const SHIPS = {
       MARK = 0xd8d8d0,
       line = (x0, z0, x1, z1, w, c) => {
         const L = Math.hypot(x1 - x0, z1 - z0);
-        K.at([(x0 + x1) / 2, Y + 0.31, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0)], () =>
+        K.at([(x0 + x1) / 2, Y + 0.006, (z0 + z1) / 2, -Math.atan2(z1 - z0, x1 - x0)], () =>
           K.ink(c, KIND.paint).box(0, 0, 0, L, 0.01, w)
         );
       };
@@ -870,7 +870,7 @@ const SHIPS = {
         [13.9, -1.0, 0.12, 0.6],
         [13.4, -0.75, 1.0, 0.12],
       ])
-        K.box(x, Y + 0.32, z, w, 0.01, d);
+        K.box(x, Y + 0.007, z, w, 0.01, d);
       // the island
       K.at([1.5, Y, 3.05], () => {
         this.taper(4.4, 1.1, 1.15, HULL, 0, 0.55, 0, 0.97, 0.92);
@@ -904,10 +904,11 @@ const SHIPS = {
         ])
           K.cyl([x, y - r, 0.35], [x, y + r, 0.35], r, r * 0.4, 8);
       });
-      // the air wing on deck, parked along her starboard side and aft
-      for (let i = 0; i < 6; i++) this.jet(-12 + i * 1.5, Y + 0.3, 2.9, 0.6);
-      for (let i = 0; i < 3; i++) this.jet(10 + i * 1.6, Y + 0.3, 2.2, -0.5);
-      this.jet(13.5, Y + 0.3, -1.0, 0);
+      // the air wing on deck, parked along her starboard side and aft (the deck's top is `Y`: its lines, its number
+      // and its jets once stood on it as thick again, 3 m in the air)
+      for (let i = 0; i < 6; i++) this.jet(-12 + i * 1.5, Y, 2.9, 0.6);
+      for (let i = 0; i < 3; i++) this.jet(10 + i * 1.6, Y, 2.2, -0.5);
+      this.jet(13.5, Y, -1.0, 0);
     });
     this.foam(330, 32, 14, 23, 0.7);
     const T = Y * S;

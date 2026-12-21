@@ -185,7 +185,9 @@ const PORT = {
     }
     // (no nearer for long — water the charts did not show: near the buoy the harbour's pilot comes out to her, far from it
     // she tries another harbour. Once she went round and round before one for sixteen hours)
-    if (!this.best || d < this.best.d - 25) this.best = { d, t: T };
+    // (stopped by the telegraph she is not lost: she is waited for — else ten minutes hove to for the hidden award gave
+    // up one harbour after another)
+    if (!this.best || d < this.best.d - 25 || (HELM.eng && HELM.eng.k === 0)) this.best = { d, t: T };
     else if (T - this.best.t > this.LOST && TRAWL.phase === 'stowed') {
       if (d < 320) {
         this.go('in');

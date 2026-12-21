@@ -39,7 +39,8 @@ const HARBOUR = {
   SPIN: 0.6, // rad/s: a windmill's sails
   // smoke: within what of her (m), the share of chimneys lit in the warm … the cold, more at night, puffs a second a
   // chimney, the wind's speed it drifts at (m/s at a full wind)
-  SMOKE: { NEAR: 1400, SHARE: [0.12, 0.6], NIGHT: 0.15, RATE: 1.2, DRIFT: 2.6 },
+  // (`FILL`: the share of the smoke's pool a village may keep alive, its puffs living `LIFE` s — more were cut short)
+  SMOKE: { NEAR: 1400, SHARE: [0.12, 0.6], NIGHT: 0.15, RATE: 1.2, DRIFT: 2.6, FILL: 0.8, LIFE: 9 },
   geo: {},
   crane: null, // { group, jib, rope, tub, fish }
   lines: [],
@@ -723,7 +724,8 @@ const HARBOUR = {
       },
       lamp = (q, c, s, blink) => {
         K.ink(c, KIND.lamp).box(q[0], q[1], q[2], 0.3, 0.2, 0.3);
-        lamps.push({ p: new V3(...q), c: new THREE.Color(c), s, blink: !!blink });
+        // (where the kit's frame has it: a street lamp's, the mast's, the shed's are written in frames of their own)
+        lamps.push({ p: new V3(...q).applyMatrix4(K.m), c: new THREE.Color(c), s, blink: !!blink });
       },
       post = (u, v, y) => {
         K.ink(0x3c4146, KIND.dark).cyl([u, y, v], [u, y + 5, v], 0.09, 0.06, 6, false);
@@ -1054,7 +1056,12 @@ const HARBOUR = {
       LAND.kitU.lampA.value.copy(_hO.position);
       this.put(_hO, best.port, 16, this.DECK + 7, 0);
       LAND.kitU.lampB.value.copy(_hO.position);
-    } else L.k = 0;
+    } else {
+      L.k = 0;
+      // (no pier near: its floodlights light nothing — they were left where it was, and lit what came there)
+      LAND.kitU.lampA.value.set(0, -1e4, 0);
+      LAND.kitU.lampB.value.set(0, -1e4, 0);
+    }
   },
   /* ---- some life about the harbour she is near: smoke from its chimneys (people walking its streets were taken
      out: the user, 2026-12-21, "as if too much") ---- */
@@ -1068,7 +1075,7 @@ const HARBOUR = {
       many = it.smoke.reduce((a, c, i) => a + (lit(c, i) ? 1 : 0), 0),
       wx = Math.cos(WIND.dir) * WIND.k * S.DRIFT,
       wz = Math.sin(WIND.dir) * WIND.k * S.DRIFT;
-    this.puff += dt * S.RATE * many;
+    this.puff += dt * Math.min(S.RATE * many, (S.FILL * FX.smoke.n) / S.LIFE);
     for (let g = 0; this.puff >= 1 && g < 8; g++) {
       this.puff -= 1;
       for (let k = 0; k < it.smoke.length; k++) {
@@ -1084,7 +1091,7 @@ const HARBOUR = {
           wx + (Math.random() - 0.5) * 0.3,
           big ? 1.3 : 0.6,
           wz + (Math.random() - 0.5) * 0.3,
-          big ? 16 : 9,
+          big ? 16 : S.LIFE,
           big ? 1.6 : 0.5,
           big ? 10 : 4.2,
           big ? 0.42 : 0.28
@@ -1099,6 +1106,7 @@ const HARBOUR = {
   rebase(dx, dz) {
     WAVE.lee.x -= dx;
     WAVE.lee.z -= dz;
+    for (const l of [LAND.kitU.lampA.value, LAND.kitU.lampB.value]) if (l.y > -1e3) ((l.x -= dx), (l.z -= dz));
     for (const o of [this.crane.group, this.boxes]) {
       o.position.x -= dx;
       o.position.z -= dz;

@@ -107,7 +107,8 @@ Update the status here when a stage is finished.
    fair day, shooting stars; a lost container; a submarine that comes up and goes down; the arms of a kraken far off in a
    storm (a hidden award: one painted on her side). Struck out by the user as too small to be seen or not wanted: a turtle,
    flying fish, a bottle, a log with gulls, a waterspout, a ship in a bottle; by the same measure the old mine.
-15. **Installing as an app, and the save moved by a code** (the user, 2026-12-20: before the release; a code only, no QR).
+15. **Installing as an app, and the save moved by a code** — done (2026-12-21; the user, 2026-12-20: before the release; a
+   code only, no QR). See "The app, and the log by a code".
 
 Backlog (not in the plan): the camera coming a little nearer while the cod end is lifted (what is left of the
 director), a pixel filter as a property. Not to be done (the user, 2026-12-20): seasons — the waters already are the cold
@@ -581,6 +582,28 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   the winch: `engine.py`; the bell, nobody's recording: `bell.py`) out of open recordings, the music by ACE-Step 1.5 from words alone (never from anyone's recording). Sites that forbid robots
   (Freesound, BigSoundBank, OpenGameArt) are not downloaded from by a script.
 
+## The app, and the log by a code (stage 15)
+- **On the web it installs** (js/app.js, `APP`): `manifest.webmanifest`, the icons (`assets/app/`, drawn by
+  `tools/icons.py`, not shipped art), `sw.js` — Earth Fleet's: a file with its `?v=N` given from what is kept (one start
+  never mixes two versions), the rest the network first and what is kept with no network or none in `WAIT` ms; one copy a
+  file; the page one copy whatever its address (`key`); the music not kept, only its list. What was loaded before the
+  worker was there the page hands to it at the first start (`warm`), so it opens with no network after one visit (tested,
+  offline). **All of it named only on http(s) and outside Wallpaper Engine** (`APP.web`): opened from the disk a page may
+  ask for no file. Not under automation nor on localhost (a worker there would give the old page while the server is
+  down) unless `?app`; `?app=0` never. The browser's offer is kept and made by the drawer's Install (shown only when there
+  is one; asked once).
+- **Her log moved by a code** (js/log.js, `SAVE`): the log's JSON squeezed (`deflate-raw`, `CompressionStream`; plain if
+  the browser has none) in base64url behind `FISHY1-` (`FISHY0-` plain) — 0.4 KB new, some 3 KB with the whole book.
+  Copied by the yard's awards (Save code: the clipboard — the code given to it as a promise, so the click still counts
+  while it is made, as Safari wants —, else the old `execCommand`), put in by the drawer's HER LOG or by Wallpaper Engine's
+  property `savecode` (no key reaches a wallpaper: a property is how a code gets in; **never from the address** — a link
+  shared would put a stranger's log over the visitor's). What is put in is picked out of what is round it (`pick`); a code
+  is at most `LONG` letters and opens into at most `MOST` bytes. A code loaded is written over this log (checked as any
+  log is, `LOG.read`; the one it replaces kept in `fishy.log.before`) and the page starts again; `LOG.frozen` keeps the
+  page, going, from writing its own log back over it, and another page of the browser (a tab, a monitor) starts again too
+  (the `storage` event). **The property loads a code once** (`fishy.code`: the last loaded) — Wallpaper Engine gives its
+  properties again at every start.
+
 ## A telephone (the user, 2026-12-19)
 - **Its instruments** (style.css, "SMALL": narrower than 760 px or lower than 480): a band along the top — the compass
   small with its lines beside it, and in place of the dials `BRIDGE.strip`: the orders in a row, the gear's work, the
@@ -615,7 +638,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   intensities (no × π). The output is **Neutral tone mapping** (colours under ~0.8 come out as written — the palettes
   are authored for the screen; `?tm=aces|agx` to compare, `?exp=`), then sRGB.
 - 1 unit = 1 m; +X east, +Y up, +Z south. A compass bearing: 0 north (−Z), 90 east (+X).
-- Load order: `world → fish → front → meet → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → ships → traffic → beasts → wonders → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → sound → main → properties → settings`.
+- Load order: `world → fish → front → meet → awards → core → audio → mood → sky → water → wake → kit → fishgen → trawler → land → harbour → ships → traffic → beasts → wonders → fx → ship → log → trawl → crew → life → helm → port → rig → weather → hud → bridge → atlas → card → yard → hello → camera → watch → sound → main → properties → app → settings`.
   `main.js` starts `init()` once every script has run (`DOMContentLoaded`), so the browser's settings are in first.
 
 | File | Contents |
@@ -643,7 +666,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/beasts.js` | `BEASTS`: the whale, orcas, dolphins — their bodies (`spindle`, `patch`, `flukes`, `fin`), the arching material, when they come (`begin`, `end`), how they move (`breathe`, `surface`, `school`) |
 | `js/fx.js` | `FX`: `glow` (`Glows`: the lamps' halos, written every step), `spray` (`Spray`: a pool of drops) and `smoke` (the same, rising), each one instanced sprite |
 | `js/ship.js` | `ORIGIN` (where the scene is in the world), `SHIP`: the trawler as a thing that moves — helm → rudder → turn, engine → way, afloat on `waveH` (`afloat`, `awash`, three springs), spray at the bow, her lamps |
-| `js/log.js` | `LOG`: what is kept (`read`, `save`, `take`, `place`, `quest`) |
+| `js/log.js` | `LOG`: what is kept (`read`, `save`, `take`, `place`, `quest`); `SAVE`: the log as a code (`code`, `read`, `load`, `offer`, `copy`) |
 | `js/trawl.js` | `TRAWL`: the round of work (`phase`, `net`, `warp`, `begin`, `ordered`, `cap`, `astern`, `hold`); `GEAR`: the net, doors, warps and bag as they are seen; `CATCH`: the fish on the deck |
 | `js/crew.js` | `CREW`: the hands on deck — places by phase, the ways to them, poses |
 | `js/life.js` | `LIFE`: gulls, leaping fish, the shoals' patches given to the sea |
@@ -656,7 +679,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/atlas.js` | `STUDIO`: portraits of fish (`picture`, `show`, `tick`); `ATLAS`: the book (`sheet`, `leaf`) |
 | `js/card.js` | `CARD`: a haul's card |
 | `js/hello.js` | `HELLO`: a word at the first start, once (`?hello=1` shows it) |
-| `js/yard.js` | `YARD`: the panel of paints, ornaments and awards, the slips, what the camera does meanwhile |
+| `js/yard.js` | `YARD`: the panel of paints, ornaments and awards (at their foot Save code: `list`'s `more`), the slips, what the camera does meanwhile |
 | `js/water.js` | `WAVE` (the tables of waves, one a view: `TABLES`, `ISO` / `gen`, `init`, `use`, `advance`, `rebase`), `waveH(x, z)`, `waveAt(x, z, out)`; `WATER`: the sheet (`GRID`, `geometry`), a mesh and a material a view (`meshes`, `material(kind)`, `LOOK`, `look()`: relief, Fresnel, the light's path, foam), `swell` (the sea's state from `MOOD`, the phases), `update` (the hour's colours) |
 | `js/camera.js` | `IsoCamera`, `CAM`: the two views (`horizon`: bearing `az`; `iso`), `tgt` and how it follows the ship (`follow`: the target's lag, the bearing's swing after her heading), `follows()` / `turns()`, zoom |
 | `js/watch.js` | `WATCH`: is there a picture — a black frame, a lost device, what is tried then, the report on the screen |
@@ -665,7 +688,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/main.js` | URL parameters (`URLP`, `START`), the WE property listener, `WECACHE`, `init`, `warm` / `settle`, `rebase` (the scene moved back under the ship), `jumpTo` (she is put elsewhere in the world), `SHADOW`, `AIR` / `initAir` (the scene's fog: the sky's own colour that way), `PIPE` (`initPipeline`, `updatePipeline`, `renderFrame`), `updateLights`, `AWAY` (time out of sight), `frame`, `step`, `VSYNC`, `RES`, `AUTOQ`, `PERF` / `GPU` / `perfFlags` / `perfReport` |
 | `js/properties.js` | **generated** from `project.json` by `tools/gen_properties.py` — never edit by hand |
 | `models.html`, `js/show.js` | the showroom: a model on its own, built by the same code (`SHOW`; `?az= ?el= ?d= ?night=1 ?sea=0`) — not part of the wallpaper |
-| `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, and the preview audio sources; returns early inside WE |
+| `js/app.js`, `manifest.webmanifest`, `sw.js`, `assets/app/` | `APP`: the page as an app on the web — the manifest named, the service worker, the browser's offer to install |
+| `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, HER LOG (its code copied and put in), Install, and the preview audio sources; returns early inside WE |
 | `project.json` | the WE manifest and its properties |
 | `preview.gif` | the WE / Workshop cover, animated: `-g cover` films it (`tools/gif.js`), the one chosen is copied here |
 | `tools/build_three.sh` / `.ps1`, `tools/three-entry.js` | rebuild `js/three.min.js` from the `three` devDependency with esbuild |
@@ -673,17 +697,18 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `tools/preview.spec.js`, `tools/preview.config.js` | the review sheets → `review/*.jpg` |
 | `tools/pack_audio.py` | mp3 → `assets/audio/*.mp3.js`, and back |
 | `tools/gen_properties.py`, `tools/serve.py` | regenerate `js/properties.js`; a preview server that forbids caching |
+| `tools/icons.py` | draws the app's icons into `assets/app/` (Pillow) |
 | `tests/`, `playwright.config.js`, `package.json` | the automated tests (Playwright Test); `.github/workflows/tests.yml` runs them on every push |
 
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=152`.
+  WE's CEF caches aggressively. Current: `v=157`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`, as in WE) Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
   Everything is drawn in code; data that must be a file is a classic script (as the browser's sounds are). `tests/boot.spec.js` opens the page from
-  the disk.
+  the disk. (The one exception, the app's manifest, its icons and service worker, is named on http(s) only: js/app.js.)
 - **No shader is made after the start.** `warm()` compiles everything under the splash (hidden things shown, empty
   instanced meshes given one instance, culling off), then `settle()` draws a few frames more. Anything that appears
   later (a ship, an effect, a harbour) must exist, hidden, at the warm-up, or it is a hitch of tens of milliseconds
@@ -700,6 +725,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 - **Settings are reachable outside WE.** Every property is mirrored in the drawer behind the ⚙ button, kept in
   `localStorage` (`fishy.settings.v2`, **only what differs from the default**), and overridable by the address: any
   property by its key (`?camera=iso&bloom=0`), `?hour=22`. **What the address names wins** over properties and settings.
+  Not mirrored: `camerafollow` (in a browser the view always follows) and `savecode` (the drawer's HER LOG puts a code in;
+  never kept as a setting, never taken from the address).
 - **Wallpaper Engine gives its properties once**: a page loaded again (a change of quality, F5 in its devtools) gets
   none, so `WECACHE` keeps the last ones (`fishy.we`, `fishy.weg`) and gives them again at the start.
 - **`localStorage` keys are prefixed `fishy.`**: `file://` pages share one origin with the sibling wallpapers. Every
@@ -842,6 +869,9 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
     down, the small boats by an island, the whale, orcas and dolphins (seen, gone, never through her), the ghost, the log's
     marks only in sight, an award, nonsense in the log; the second part: the lot's odds (the kraken in a storm, the
     balloon on a fair day), each by lot seen and noted once, the helicopter in, down and out, no shader made.
+  - `tests/app.spec.js`: the manifest and its icons, named on the web (with `?app`) and not in Wallpaper Engine; the
+    service worker keeps the page from the first visit (it opens offline, no music kept); the drawer's Install asks once;
+    the log as a code (read back the same, nonsense none, Wallpaper Engine's property loads it once), the drawer's HER LOG.
   - `tests/away.spec.js`: an hour out of sight (hauls, never aground, afloat and the land built when seen), what is counted
     and what is not.
   - `tests/phone.spec.js`: a pixel that is not a number, a black picture, a lost device, the band of instruments upright

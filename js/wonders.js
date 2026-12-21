@@ -422,6 +422,19 @@ const WONDERS = {
         }),
       };
     }
+    // (nothing comes up on land — by the islands the skipper likes, a hull or the arms rose through a beach: the lot is
+    // let go, and drawn again another time)
+    if (!this.wet(id, this.o)) this.end();
+  },
+  WET: 12, // m of water under what comes up
+  wet(id, o) {
+    const ok = (x, z) => WORLD.clear(ORIGIN.x + x, ORIGIN.z + z, this.WET);
+    if (id === 'kraken') return ok(o.x, o.z) && o.arms.every(a => ok(a.x, a.z));
+    if (id !== 'submarine') return true;
+    const S = this.SUB,
+      run = S.V * (S.UP + S.RUN + S.DOWN);
+    for (let d = 0; d <= run; d += 50) if (!ok(o.x + Math.sin(o.hdg) * d, o.z - Math.cos(o.hdg) * d)) return false;
+    return true;
   },
   end() {
     this.hide();
@@ -657,6 +670,8 @@ const WONDERS = {
           best = this.far(it.mesh.position.x, it.mesh.position.z);
         }
       if (!rig) return;
+      // (its matrix as it stands now: after a rebase not yet drawn, the old one put the deck a step out to sea)
+      rig.mesh.updateMatrixWorld();
       const a = rand(TAU),
         deck = rig.mesh.localToWorld(new V3(...SHIPS.RIG.HELI));
       c = this.copter = {

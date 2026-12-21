@@ -182,6 +182,29 @@ canvas#c {
 #drawer .row.audio {
   gap: 6px;
 }
+/* her log's code, the app (js/log.js, js/app.js) */
+#drawer .row.code input[type='text'] {
+  flex: 1;
+  max-width: none;
+}
+#drawer .row.code button,
+#drawer .row.app button {
+  background: rgba(207, 224, 238, 0.09);
+  color: inherit;
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+#drawer .row[hidden] {
+  display: none;
+}
+#drawer #codeSay {
+  opacity: 0.7;
+  font-size: 11px;
+}
 #drawer .row.audio button {
   flex: 1;
   background: rgba(207, 224, 238, 0.09);
@@ -896,6 +919,7 @@ canvas#c {
 }
 #yard .tab:hover,
 #yard .arrow:hover,
+#yard .code:hover,
 #yard .x:hover {
   opacity: 1;
   background: rgba(233, 223, 196, 0.14);
@@ -916,6 +940,17 @@ canvas#c {
   border-radius: 8px;
   font-size: 26px;
   line-height: 34px;
+}
+/* the awards' foot: her log as a code (js/log.js) */
+#yard .code {
+  flex: none;
+  padding: 0 12px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 34px;
+  background: rgba(120, 170, 200, 0.14);
+  cursor: pointer;
 }
 #yard .name {
   display: flex;

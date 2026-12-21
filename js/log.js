@@ -100,8 +100,17 @@ const LOG = {
   init() {
     this.d = this.read();
     addEventListener('pagehide', () => this.save());
+    // (a code loaded by another page of this browser, or on another monitor: this one starts again with it, and does
+    // not write its own log back over it)
+    addEventListener('storage', e => {
+      if (e.key !== SAVE.KEY || e.newValue === e.oldValue || this.frozen) return;
+      this.frozen = true;
+      location.reload();
+    });
   },
+  frozen: false, // a code was loaded: the page, going, does not write its own log back over it (js/log.js, SAVE)
   save() {
+    if (this.frozen) return;
     // (in a harbour's hands she is noted at the end of its fairway: she is started in open water)
     const b = PORT.holds() ? PORT.p.way.out.at(-1) : [ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z];
     this.d.at = [b[0], b[1], SHIP.hdg].map(v => Math.round(v * 100) / 100);
@@ -201,4 +210,142 @@ const LOG = {
     }
     return want === null || Math.abs(want - t) < 0.02 ? null : want;
   },
+};
+
+/* ===== The log moved by a code (stage 15; the user, 2026-12-20: a code, no QR) =====
+   The whole log as one line: its JSON squeezed (`deflate-raw`, where the browser has it) and written in the letters of
+   an address (base64url), behind a head that says how. Copied from the yard's awards (js/yard.js), put in by the
+   browser's drawer (js/settings.js) or by Wallpaper Engine's property `savecode` — there loaded once (`fishy.code`:
+   the last code loaded, so a property given again starts nothing). A code loaded is written over this log (the log it
+   replaces kept in `fishy.log.before`) and the page starts again with it; what is read is checked as any log is
+   (`LOG.read`). */
+const SAVE = {
+  HEAD: ['FISHY0-', 'FISHY1-'], // plain, squeezed
+  KEY: 'fishy.code',
+  BEFORE: 'fishy.log.before',
+  LONG: 65536, // letters a code may have at most (a full book is some 3000)
+  MOST: 1 << 20, // bytes a code may open into at most (a full book's log is some 8000): no code is a bomb
+  CHUNK: 0x8000, // bytes given to one String.fromCharCode (its arguments are limited)
+  /* bytes through a (de)compression stream, at most `most` of them out */
+  async squeeze(bytes, how, most = Infinity) {
+    const r = new Blob([bytes]).stream().pipeThrough(new how('deflate-raw')).getReader(),
+      parts = [];
+    let n = 0;
+    for (;;) {
+      const { done, value } = await r.read();
+      if (done) break;
+      if ((n += value.length) > most) {
+        r.cancel().catch(() => {});
+        throw new Error('too long');
+      }
+      parts.push(value);
+    }
+    const out = new Uint8Array(n);
+    n = 0;
+    for (const p of parts) out.set(p, (n += p.length) - p.length);
+    return out;
+  },
+  async code() {
+    LOG.save();
+    const bytes = new TextEncoder().encode(JSON.stringify(LOG.d));
+    let z = bytes;
+    try {
+      if (window.CompressionStream) z = await this.squeeze(bytes, CompressionStream);
+    } catch (e) {
+      // (a browser whose stream has no `deflate-raw`: the plain code)
+      z = bytes;
+    }
+    return this.HEAD[z === bytes ? 0 : 1] + this.b64(z);
+  },
+  /* the code in what was put in (spaces, line breaks, quotes or words round it), or null */
+  pick(text) {
+    const m = String(text || '')
+      .replace(/[\s\u200b-\u200d\ufeff]+/g, '')
+      .match(/FISHY[01]-[A-Za-z0-9_-]+/);
+    return m && m[0].length <= this.LONG ? m[0] : null;
+  },
+  /* a code → the log in it, or null */
+  async read(code) {
+    try {
+      const c = this.pick(code);
+      if (!c) return null;
+      const raw = this.unb64(c.slice(this.HEAD[0].length)),
+        bytes = c[5] === '1' ? await this.squeeze(raw, DecompressionStream, this.MOST) : raw,
+        o = bytes.length <= this.MOST && JSON.parse(new TextDecoder().decode(bytes));
+      return o && typeof o === 'object' && o.v === 1 ? o : null;
+    } catch (e) {
+      return null;
+    }
+  },
+  /* a code put in: written over this log, and the page started again with it; false: it was no code */
+  async load(code) {
+    const o = await this.read(code);
+    if (!o) return false;
+    try {
+      const was = localStorage.getItem(LOG.KEY);
+      if (was) localStorage.setItem(this.BEFORE, was);
+      localStorage.setItem(LOG.KEY, JSON.stringify(o));
+      localStorage.setItem(this.KEY, this.pick(code));
+    } catch (e) {
+      return false;
+    }
+    LOG.frozen = true;
+    location.reload();
+    return true;
+  },
+  /* Wallpaper Engine's property: a code there is loaded, once */
+  offer(code) {
+    const c = this.pick(code);
+    if (!c || !LOG.d) return;
+    let last = null;
+    try {
+      last = localStorage.getItem(this.KEY);
+    } catch (e) {
+      /* no storage: nothing could be kept of it either */
+      return;
+    }
+    if (last !== c) this.load(c);
+  },
+  /* the code to the clipboard (in Wallpaper Engine too, where no key reaches the page): true if it went */
+  async copy() {
+    const code = this.code();
+    code.catch(() => {});
+    // (the code given as a promise, so the click still counts while it is made: Safari's way, Chromium's too)
+    try {
+      if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+        const blob = code.then(c => new Blob([c], { type: 'text/plain' }));
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+        return true;
+      }
+    } catch (e) {
+      /* the next way */
+    }
+    let c;
+    try {
+      c = await code;
+      await navigator.clipboard.writeText(c);
+      return true;
+    } catch (e) {
+      if (!c) return false;
+    }
+    // (the old way: a field out of sight selected and copied; read-only, so a telephone shows no keyboard)
+    const t = Object.assign(document.createElement('textarea'), { value: c, readOnly: true });
+    t.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(t);
+    t.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    t.remove();
+    return ok;
+  },
+  b64(u) {
+    let s = '';
+    for (let i = 0; i < u.length; i += this.CHUNK) s += String.fromCharCode(...u.subarray(i, i + this.CHUNK));
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  unb64: s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)),
 };

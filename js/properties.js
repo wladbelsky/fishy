@@ -150,6 +150,12 @@ const WE_PROPERTIES = {
   "type": "textinput",
   "value": ""
  },
+ "savecode": {
+  "order": 22,
+  "text": "Save code (paste one to load it)",
+  "type": "textinput",
+  "value": ""
+ },
  "compass": {
   "order": 30,
   "text": "Compass",

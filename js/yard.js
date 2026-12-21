@@ -97,7 +97,9 @@ const YARD = {
     this.el.hidden = !on;
     document.body.classList.toggle('yarding', on);
     this.turn = 0;
-    this.hint = '';
+    this.hint = this.copied = '';
+    // (a browser's list from its top: what is new is first, and the old place was another tab's)
+    if (on) this.top = 0;
     if (on) {
       if (ATLAS.open) ATLAS.toggle(false);
       if (this.news.size) this.tab = 'awards';
@@ -204,7 +206,7 @@ const YARD = {
           this.tab = id;
           this.page = 0;
           this.top = 0;
-          this.hint = '';
+          this.hint = this.copied = '';
           this.draw();
         }
       );
@@ -225,8 +227,9 @@ const YARD = {
   lock(it) {
     const a = AWARDS.row(it.by),
       d = LOG.d;
+    // (what a secret opens is a secret too: not named, as in the list)
     this.hint = a.hidden
-      ? `${it.name}: for an award nobody will tell you about`
+      ? 'Something for an award nobody will tell you about'
       : `${it.name}: for “${a.name}”. ${a.how}${a.of > 1 ? ` (${this.so(a, d)})` : ''}`;
     this.draw();
   },
@@ -288,14 +291,17 @@ const YARD = {
     }
   },
   XROW: 46, // px an ornament is high (`#yard .extra`)
+  copied: '', // what the awards' foot says (the save code copied)
+  COPIED: 'Copied: put it in on the other (its settings; in Wallpaper Engine its properties, Save code)',
   top: 0, // px the list is scrolled down (a browser's)
   /* a list, and the foot under it with its `hint`; → the rows to draw, and `keep` once they are. In a browser it
      scrolls (a wheel, a finger); Wallpaper Engine passes no wheel, so there it is in pages — of what fits once the
      foot has its height (measured before it had, the last rows went under the arrows) */
-  list(B, div, rows, row, hint) {
+  list(B, div, rows, row, hint, more) {
     const list = div('list', null, B),
       foot = div('foot', null, B);
     if (hint) div('hint', hint, foot);
+    if (more) more(foot);
     if (!CFG.we) {
       list.classList.add('scroll');
       list.addEventListener('scroll', () => (this.top = list.scrollTop), { passive: true });
@@ -342,7 +348,15 @@ const YARD = {
     // (what is new first, then the nearest to being earned, then what is had)
     const rank = a => (this.news.has(a.id) ? 2 : d.awards[a.id] ? -1 : a.hidden ? -0.5 : AWARDS.far(a, d) / a.of),
       all = AWARDS.LIST.slice().sort((a, b) => rank(b) - rank(a)),
-      { list, rows, keep } = this.list(B, div, all, this.ROW);
+      { list, rows, keep } = this.list(B, div, all, this.ROW, this.copied, foot =>
+        // (her log as a code, to be put in elsewhere: js/log.js)
+        div('code', 'Save code', foot, () =>
+          SAVE.copy().then(ok => {
+            this.copied = ok ? this.COPIED : 'Could not copy it';
+            this.draw();
+          })
+        )
+      );
     for (const a of rows) {
       const got = d.awards[a.id],
         told = got || !a.hidden,

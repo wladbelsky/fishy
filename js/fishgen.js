@@ -104,8 +104,26 @@ const FISHGEN = {
       }
     }
     for (let i = 0; i < ni - 1; i++)
-      for (let j = 0; j < nj - 1; j++)
-        this.I.push(id[i][j], id[i + 1][j], id[i + 1][j + 1], id[i][j], id[i + 1][j + 1], id[i][j + 1]);
+      for (let j = 0; j < nj - 1; j++) {
+        this.tri(id[i][j], id[i + 1][j], id[i + 1][j + 1]);
+        this.tri(id[i][j], id[i + 1][j + 1], id[i][j + 1]);
+      }
+  },
+  /* a triangle of vertices written, wound to agree with their normals (the kit's material, on the deck and in a leap,
+     is two-sided: a face wound against them was lit from the inside; the atlas' own material never minded) */
+  tri(a, b, c) {
+    const P = this.P,
+      N = this.N,
+      e = (k, q) => P[3 * k + q] - P[3 * a + q],
+      f = [
+        e(b, 1) * e(c, 2) - e(b, 2) * e(c, 1),
+        e(b, 2) * e(c, 0) - e(b, 0) * e(c, 2),
+        e(b, 0) * e(c, 1) - e(b, 1) * e(c, 0),
+      ];
+    let d = 0;
+    for (let q = 0; q < 3; q++) d += f[q] * (N[3 * a + q] + N[3 * b + q] + N[3 * c + q]);
+    if (d < 0) this.I.push(a, c, b);
+    else this.I.push(a, b, c);
   },
   /* a thin tapered rod through points, as thick as r(t) */
   rod(pts, r, part, n = 6) {

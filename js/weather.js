@@ -176,7 +176,8 @@ const WEATHER = {
     for (const k of ['x', 'y', 'z']) this.fall[k] = (this.fall[k] + V[k] * dt) % (B[k] * 1000);
     U.fall.value.copy(this.fall);
     U.snow.value = snow;
-    U.t.value = T % 1000;
+    // (wrapped where both of the flakes' sways come round whole: at 1000 every flake stepped aside at once)
+    U.t.value = T % (1000 * Math.PI);
     U.size.value.set(
       lerp(iso ? 0.2 : 0.034, iso ? 0.5 : 0.1, snow) * (iso ? this.span() / 110 : 1),
       lerp(iso ? 5 : 1.5, iso ? 0.5 : 0.1, snow) * (iso ? this.span() / 110 : 1)

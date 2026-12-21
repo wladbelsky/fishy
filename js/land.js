@@ -111,7 +111,9 @@ const LAND = {
     this.scan(this.wx(), this.wz());
     while (this.queue.length) this.build(this.queue.shift());
     this.jobs(Infinity);
+    // (a map half made is begun again here: finished, it was of the place she had been)
     this.map.cx = NaN;
+    this.map.row = -1;
     this.mapStep(this.wx(), this.wz(), Infinity);
   },
 
@@ -236,13 +238,15 @@ const LAND = {
   },
   rebase(dx, dz) {
     for (const it of this.items.values()) {
-      if (!it.mesh) continue;
-      it.mesh.position.x -= dx;
-      it.mesh.position.z -= dz;
-      for (const m of it.extra) {
+      // (what stands on an island still being raised moves too: its lighthouse is placed as it is begun, and was
+      // shown a rebase's step off it)
+      for (const m of it.extra || []) {
         m.position.x -= dx;
         m.position.z -= dz;
       }
+      if (!it.mesh) continue;
+      it.mesh.position.x -= dx;
+      it.mesh.position.z -= dz;
     }
     this.U.rect.value.x -= dx;
     this.U.rect.value.y -= dz;

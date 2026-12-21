@@ -58,6 +58,7 @@ const TRAWL = {
   choiceT: 0,
   BEAT: 2.5, // s the cod end hangs waiting for a beat, at most
   CAP: 5000, // kg: what her hold takes (the last haul may be more: it is not thrown back)
+  STORM: 0.5, // the weather's `storm` over which he shoots nothing: he rides it out with his gear aboard
   NEWS: 900, // m further the skipper goes for a shoal of a kind he has not caught yet
   strain: 0,
 
@@ -84,7 +85,7 @@ const TRAWL = {
   choice() {
     if (this.phase !== 'stowed' || this.rest > 0 || T < this.choiceT || this.hold >= this.CAP) return null;
     // (he rides a storm out with his gear aboard)
-    if (WEATHER.now.storm > 0.5) return null;
+    if (WEATHER.now.storm > this.STORM) return null;
     // (the water all the way to each of them is looked at: not every step)
     this.choiceT = T + this.THINK;
     const x = ORIGIN.x + SHIP.x,
@@ -150,8 +151,10 @@ const TRAWL = {
     }
     if (this.phase === 'stowed') {
       this.rest -= dt;
+      // (come to his shoal, the skipper keeps his own rules: a storm risen on the way, or a full hold, and he does not)
       const sent = HELM.mode === 'fish' ? HELM.quarry() : null,
-        own = this.rest <= 0 && HELM.mode === 'skipper' && HELM.leg && HELM.leg.shoal ? this.shoals[0] : null,
+        mine = this.hold < this.CAP && WEATHER.now.storm <= this.STORM,
+        own = mine && this.rest <= 0 && HELM.mode === 'skipper' && HELM.leg && HELM.leg.shoal ? this.shoals[0] : null,
         s = sent || (own && own.k > 0.5 && !this.fished.has(own.id) ? own : null);
       if (s && s.dist < s.R + 70 && S.v > 1.2) {
         if (!this.begin(s)) this.fished.set(s.id, this.now() + 300);
@@ -218,19 +221,26 @@ const TRAWL = {
   land() {
     const s = this.shoal && this.got > 0.02 ? this.shoal : null,
       x = ORIGIN.x + SHIP.x,
-      z = ORIGIN.z + SHIP.z;
+      z = ORIGIN.z + SHIP.z,
+      h = FISH.haul(
+        {
+          main: s && s.kind,
+          rich: s ? s.rich : 0.5,
+          got: this.got,
+          depth: WORLD.depth(x, z),
+          temp: WORLD.temp(x, z),
+        },
+        Math.random
+      );
+    // (the shoal missed, over a bank shoaler than anything lives: the bag is empty, as one hauled before it had
+    // fished — nothing to land, no haul counted; given to the heap it threw at every step and the picture stood)
+    if (!h.rows.length) {
+      this.fishing = false;
+      return;
+    }
     this.hauls++;
     HELM.hauled();
-    this.last = FISH.haul(
-      {
-        main: s && s.kind,
-        rich: s ? s.rich : 0.5,
-        got: this.got,
-        depth: WORLD.depth(x, z),
-        temp: WORLD.temp(x, z),
-      },
-      Math.random
-    );
+    this.last = h;
     this.bag = clamp(Math.pow(this.last.kg / (FISH.MAX * 0.8), 0.45), 0.35, 1);
     CATCH.load(this.last);
   },

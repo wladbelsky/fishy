@@ -36,6 +36,8 @@ const SKY = {
   phase: 0.5, // the moon's: 0 new, 0.5 full
   cover: 0.4, // how much of the sky the clouds take, 0..1
   drift: new THREE.Vector2(),
+  DRIFT: 10, // where `drift` wraps: a whole number of tiles at both rates it is read at
+  SWAY: 1000, // where the aurora's `sway` wraps: a whole number of tiles at every rate (a float32 uniform, run for days)
   /* M: m over which the mist has taken most of what is seen through it; POW: how late it begins; UP: how far up the sky
      it reaches (a sine: 0.03 is 1.7°); TOP: m over the sea it thins away in; PALE: how much of the palette's own fog is
      in its colour; DUSK: how much thicker it is with the sun at the horizon; MOON: how much of the
@@ -287,7 +289,7 @@ const SKY = {
     U.aurora.value = W.aurora * 0.85;
     U.shimmer.value = W.shimmer;
     // (the middle of the music sways it: it drifts by itself all the same)
-    this.sway = (this.sway || 0) + dt * (0.7 + 1.1 * MOOD.gear);
+    this.sway = ((this.sway || 0) + dt * (0.7 + 1.1 * MOOD.gear)) % this.SWAY;
     U.sway.value = this.sway;
 
     // the moon: its disc's frame in the sky, and the sun's direction in it by the phase (new: behind it, full: before it)
@@ -322,8 +324,9 @@ const SKY = {
     this.cover += (want - this.cover) * (1 - Math.exp(-dt * 0.2));
     U.cloud.value = this.cover;
     const v = (0.0012 + 0.0035 * WIND.k) * dt;
-    this.drift.x = wrap01(this.drift.x + Math.cos(WIND.dir) * v);
-    this.drift.y = wrap01(this.drift.y + Math.sin(WIND.dir) * v);
+    // (wrapped at `DRIFT`: the detail reads it times 2.1, and at 1 the clouds' edges jumped)
+    this.drift.x = wrap01((this.drift.x + Math.cos(WIND.dir) * v) / this.DRIFT) * this.DRIFT;
+    this.drift.y = wrap01((this.drift.y + Math.sin(WIND.dir) * v) / this.DRIFT) * this.DRIFT;
     U.drift.value.copy(this.drift);
     // lit by the sun's colour by day and a little of it by night, shaded towards the sky above
     const day = 1 - b.night,

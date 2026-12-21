@@ -61,8 +61,8 @@
   };
 
   // (not a colour — Wallpaper Engine's own scheme — nor what only Wallpaper Engine has: in a browser the view always
-  // follows the ship)
-  const WE_ONLY = ['camerafollow'];
+  // follows the ship, and a save code is put in by HER LOG below, never kept as a setting)
+  const WE_ONLY = ['camerafollow', 'savecode'];
   const rows = Object.entries(WE_PROPERTIES)
     .filter(([k, d]) => d.type !== 'color' && !WE_ONLY.includes(k))
     .sort((a, b) => (a[1].order || 0) - (b[1].order || 0));
@@ -98,6 +98,12 @@
     else html += `<input type="text" data-k="${key}" maxlength="40">`;
     html += '</label>';
   }
+  // her log moved by a code (js/log.js), and the page as an app (js/app.js)
+  html +=
+    '<div class="hdr">HER LOG</div>' +
+    '<div class="row code"><button id="codeCopy">Copy its code</button><span id="codeSay"></span></div>' +
+    '<div class="row code"><input type="text" id="codeIn" placeholder="A code from elsewhere" spellcheck="false" autocomplete="off"><button id="codeLoad">Load</button></div>' +
+    '<div class="row app" id="appRow" hidden><span>As an app on this device</span><button id="appGo">Install</button></div>';
   html +=
     '<div class="hdr">PREVIEW AUDIO</div>' +
     `<div class="row audio"><button id="aDemo" class="on">${SOUND.allowed ? 'The page’s' : 'Synthetic'}</button>` +
@@ -106,7 +112,7 @@
     '<div class="note">Everything here mirrors the Wallpaper Engine properties and is stored in this browser.</div>';
   drawer.innerHTML = html;
   // (what was typed is a value, never a piece of the page)
-  for (const el of drawer.querySelectorAll('input[type="text"]')) el.value = val(el.dataset.k);
+  for (const el of drawer.querySelectorAll('input[type="text"][data-k]')) el.value = val(el.dataset.k);
 
   /* project.json conditions are tiny expressions like "timemode.value == 'fixed'": matching key and value is enough
      for the shapes in use */
@@ -163,6 +169,18 @@
     if (el.type === 'range') el.nextElementSibling.textContent = v;
     applyConds();
   });
+  const say = t => (drawer.querySelector('#codeSay').textContent = t);
+  drawer
+    .querySelector('#codeCopy')
+    .addEventListener('click', () => SAVE.copy().then(ok => say(ok ? 'Copied' : 'Could not copy')));
+  drawer.querySelector('#codeLoad').addEventListener('click', () => {
+    const v = drawer.querySelector('#codeIn').value;
+    SAVE.load(v).then(ok => ok || say('That is no code of a log'));
+  });
+  const appRow = drawer.querySelector('#appRow');
+  APP.told = () => (appRow.hidden = !APP.prompt);
+  APP.told();
+  drawer.querySelector('#appGo').addEventListener('click', () => APP.install());
   const toggle = () => {
     drawer.hidden = !drawer.hidden;
   };
@@ -178,8 +196,32 @@
   const mark = id => {
     for (const k in btns) btns[k].classList.toggle('on', k === id);
   };
+  /* a file's or the microphone's source, with what it opened kept, so it can be closed (js/audio.js is a verbatim copy:
+     its WebAudioSource has no stop, and a second file played over the first, the microphone stayed open) */
+  const web = () => {
+    const s = new WebAudioSource(a => window.onAudio(a));
+    s._init = (mk, out) =>
+      WebAudioSource.prototype._init.call(
+        s,
+        ctx => {
+          s.ctx = ctx;
+          return mk(ctx);
+        },
+        out
+      );
+    s.stop = () => {
+      clearInterval(s.id);
+      if (s.el) {
+        s.el.pause();
+        URL.revokeObjectURL(s.el.src);
+      }
+      if (s.stream) for (const t of s.stream.getTracks()) t.stop();
+      if (s.ctx) s.ctx.close().catch(() => {});
+    };
+    return s;
+  };
   const swap = (src, theirs = '') => {
-    if (AUDIO_SRC && AUDIO_SRC.stop) AUDIO_SRC.stop();
+    if (AUDIO_SRC && AUDIO_SRC !== src && AUDIO_SRC.stop) AUDIO_SRC.stop();
     AUDIO_SRC = src;
     SOUND.theirs = theirs; // (our music is silent under the user's own; before the microphone all of it)
     sounds();
@@ -190,9 +232,12 @@
   });
   btns.aFile.addEventListener('click', () => drawer.querySelector('#aPick').click());
   btns.aMic.addEventListener('click', () => {
-    const s = new WebAudioSource(a => window.onAudio(a));
-    s.startMic()
-      .then(() => {
+    const s = web();
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then(stream => {
+        s.stream = stream;
+        s._init(ctx => ctx.createMediaStreamSource(stream), false);
         swap(s, 'mic');
         mark('aMic');
       })
@@ -201,7 +246,7 @@
   drawer.querySelector('#aPick').addEventListener('change', e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    const s = new WebAudioSource(a => window.onAudio(a));
+    const s = web();
     s.startFile(f);
     swap(s, 'file');
     mark('aFile');

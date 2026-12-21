@@ -38,7 +38,7 @@ const CARD = {
       if (r.fresh || r.record) add('tag', r.fresh ? 'NEW' : 'RECORD', row);
       add('w', kg(r.kg), row);
     }
-    add('best', `Finest: ${h.top.kind.name}, ${kg(h.top.best)}`);
+    if (h.top) add('best', `Finest: ${h.top.kind.name}, ${kg(h.top.best)}`);
     add('hold', `In the hold ${kilos(hold)}`);
     this.until = T + this.SHOW;
     this.shown = n;
