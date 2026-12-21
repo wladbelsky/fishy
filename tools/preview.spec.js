@@ -631,6 +631,58 @@ test('weather', async ({ wp }) => {
   );
 });
 
+/* the README's pictures (docs/*.jpg): whole frames as they are seen, the instruments too, one after another in one page */
+test('readme', async ({ wp }) => {
+  test.setTimeout(600000);
+  await wp.boot({ query: '?hour=13' });
+  const DOCS = path.resolve(__dirname, '..', 'docs'),
+    at = (w, hour, cam, zoom) =>
+      `TRAWL.rest = 1e9; WEATHER.next = 1e9; CFG.weather = '${w}'; CFG.fixedHour = ${hour};` +
+      ` __t.props({ camera: '${cam}', zoom: ${zoom} });`,
+    till = c => `for (let i = 0; i < 12000 && !(${c}); i++) step(0.05);`,
+    haul =
+      "TRAWL.got = 0.95; TRAWL.shoal = { rich: 1, kind: FISH.KINDS[0] }; if (TRAWL.phase === 'tow') TRAWL.go('haul');",
+    port =
+      "{ PORT.reset(); const f = WORLD.near(-1636, 3428, 5000, 'land').filter(q => q.harbour)[0], p = WORLD.port(f)," +
+      ' w = p.way.in[0]; jumpTo(w[0] + (w[0] - p.x) * 0.1, w[1] + (w[1] - p.z) * 0.1);' +
+      ' LOG.d.cargo = { cod: 2100, haddock: 1000, redfish: 600, whiting: 350 }; LOG.d.hold = TRAWL.hold = 4050;' +
+      ' PORT.begin(p, true); }',
+    dress = extras =>
+      `LOG.d.awards.nightstorm = 1; LOG.d.look = AWARDS.look({ ...LOG.d.look, extras: ${JSON.stringify(extras)} },` +
+      ' LOG.d); RIG.dress(true);';
+  fs.mkdirSync(DOCS, { recursive: true });
+  for (const [name, code] of [
+    ['day', at('fair', 10, 'horizon', 100) + 'jumpTo(-1000, 2050); __t.sim(4);'],
+    [
+      'haul',
+      at('fair', 17, 'horizon', 170) +
+        'TRAWL.begin(null);' +
+        till("TRAWL.phase === 'tow'") +
+        haul +
+        till("TRAWL.phase === 'lift'") +
+        '__t.sim(8);',
+    ],
+    ['harbour', at('fair', 21.5, 'horizon', 100) + port + till("PORT.phase === 'land'") + '__t.sim(30);'],
+    ['pier', at('fair', 11, 'iso', 200) + '__t.sim(4);'],
+    [
+      'storm',
+      'PORT.reset(); jumpTo(0, 0);' +
+        at('storm', 19.6, 'horizon', 120) +
+        '__t.sim(30); WEATHER.LAST = 60; for (let i = 0; i < 40 && !WEATHER.bolt; i++) WEATHER.strike(); __t.sim(0.1);',
+    ],
+    [
+      'aurora',
+      'PORT.reset(); jumpTo(-14684, -12334); WEATHER.hold = { aurora: 1, glow: 0 };' +
+        dress(['searchlight', 'lights']) +
+        at('clear', 23, 'horizon', 120) +
+        '__t.sim(40); RIG.t = 2 / RIG.SEARCH.RATE; __t.sim(0.1);',
+    ],
+  ]) {
+    await wp.run(c => new Function(c)(), code);
+    await wp.shot(path.join(DOCS, name + '.jpg'), 0.86);
+  }
+});
+
 /* Wallpaper Engine's thumbnail (project.json, `preview`), animated: a few seconds of her → review/cover-<name>.gif; the
    one chosen is copied to preview.gif. Under 1 MB: the Workshop takes no more. */
 const FILMS = {

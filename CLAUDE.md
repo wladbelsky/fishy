@@ -700,6 +700,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 | `js/settings.js` | the browser's settings drawer, made from `WE_PROPERTIES`, HER LOG (its code copied and put in), Install, and the preview audio sources; returns early inside WE |
 | `project.json` | the WE manifest and its properties |
 | `preview.gif` | the WE / Workshop cover, animated: `-g cover` films it (`tools/gif.js`), the one chosen is copied here |
+| `docs/*.jpg` | the README's pictures, 1280 × 720: `-g readme` takes them again |
 | `tools/build_three.sh` / `.ps1`, `tools/three-entry.js` | rebuild `js/three.min.js` from the `three` devDependency with esbuild |
 | `tools/test.ps1`, `tools/format.ps1` | the tests and Prettier in the Playwright Docker image (no local Node) |
 | `tools/preview.spec.js`, `tools/preview.config.js` | the review sheets → `review/*.jpg` |
@@ -891,7 +892,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
     the three.js version, `js/properties.js` regenerated, dropdown labels, no statement behind a comment, formatting.
   - A test's frames are waited for (`__t.render` reads a pixel back): frames drawn without waiting pile up in
     SwiftShader behind the test.
-- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|fleet|meets|wonders|cover|quick"] --trace off` →
+- **Review sheets**: `npx playwright test -c tools/preview.config.js [-g "hours|waves|ship|model|world|fishing|harbour|species|atlas|yard|weather|fleet|meets|wonders|cover|readme|quick"] --trace off` →
   `review/*.jpg` (the hours of the day in each camera; `waves`: both cameras quiet, zoomed in and out, and under heavy
   bass; `ship`: under way by day, dusk and night; `model`: the showroom's views; `world`: the start, an island close and
   its coast from above, the ice, the tropics, a buoy, ships passing, the lights at night (`jumpTo` places found in

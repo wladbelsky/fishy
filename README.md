@@ -18,6 +18,15 @@ the whole day, and the music playing on your PC quietly animates the world aroun
 - **Music moves the world, it does not draw it.** Everything already moves in silence; music decides how lively it is.
 - **In a browser she has a sound of her own**: the sea, the weather, gulls, and shanties without words.
 
+<p>
+  <img src="docs/day.jpg" width="49%" alt="Under way off an island with a lighthouse, by day">
+  <img src="docs/haul.jpg" width="49%" alt="The cod end coming up in the evening, gulls round her">
+  <img src="docs/harbour.jpg" width="49%" alt="Alongside a village pier at night, the crane landing the catch">
+  <img src="docs/pier.jpg" width="49%" alt="The same harbour by day, in the view from above">
+  <img src="docs/storm.jpg" width="49%" alt="A storm at dusk, rain and lightning">
+  <img src="docs/aurora.jpg" width="49%" alt="An aurora over a cold sea, her searchlight sweeping the water">
+</p>
+
 (Until December 2026 Fishy was a pixel-art fisherman on a lake. He is in the repository's history.)
 
 ## Install
