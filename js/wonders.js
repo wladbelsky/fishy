@@ -181,21 +181,38 @@ const WONDERS = {
       K.at([0, 0.15, 0, a], () => K.box(3.9, 0, 0, 7.6, 0.06, 0.42));
     }
   },
-  /* a shark's dorsal fin and the tip of its tail, as they cut the water; +x ahead */
+  /* a shark's dorsal fin and the tip of its tail, as they cut the water; +x ahead. Each a blade with a body (the user,
+     2026-12-21: two flat triangles were "very flat"): its leading edge rounded and bowed forward, its trailing edge
+     hooked back, thick at the root and thin at the tip */
   fin() {
-    const K = KIT;
-    K.ink(0x4a5258, KIND.paint);
-    for (const z of [0.05, -0.05])
-      K.fan([
-        [0.5, -0.2, z],
-        [-0.35, 0.95, z * 0.4],
-        [-0.55, -0.2, z],
-      ]);
-    K.ink(0x4a5258, KIND.paint).fan([
-      [-2.6, -0.2, 0],
-      [-3.0, 0.55, 0],
-      [-2.85, -0.2, 0],
-    ]);
+    KIT.ink(0x4a5258, KIND.paint);
+    this.blade(0.5, 1.05, 1.15, 0.9, 0.09);
+    this.blade(-2.58, 0.3, 0.78, 0.42, 0.035);
+  },
+  FIN: { UP: 9, ROUND: 12 }, // a fin's rings up it, and points round each
+  /* a fin from the water up: its root's leading edge at x `at`, `chord` long, `h` high, its tip `sweep` aft of the root's
+     leading edge, `th` its half-thickness at the root */
+  blade(at, chord, h, sweep, th) {
+    const F = this.FIN,
+      rings = [];
+    for (let i = 0; i <= F.UP; i++) {
+      const t = i / F.UP,
+        y = -0.2 + h * t,
+        le = at - sweep * Math.pow(t, 1.6),
+        // (the trailing edge comes up to the tip and hooks back just under it)
+        te = lerp(at - chord, at - sweep - 0.03, Math.pow(t, 0.7)) - 0.12 * chord * Math.sin(Math.PI * t),
+        c = Math.max(0.03, le - te),
+        w = th * Math.pow(1 - t, 0.7) + 0.004;
+      rings.push(
+        Array.from({ length: F.ROUND + 1 }, (_, j) => {
+          const a = (j / F.ROUND) * TAU,
+            s = (1 - Math.cos(a)) / 2;
+          // (thickest a third of the way back, as a fin's section is)
+          return [le - c * s, y, w * Math.sin(a) * (1.15 - 0.45 * s)];
+        })
+      );
+    }
+    KIT.skin(rings, null, [0, 1, 0]);
   },
   /* a seal hauled out (or a walrus: larger, browner, tusks); lying along x, its head to +x, its belly at nought */
   seal(walrus) {
