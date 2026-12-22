@@ -42,7 +42,18 @@ const FISHGEN = {
     herring: { h: 0.2, w: 0.42, hx: 0.42, blunt: 0.78, ped: 0.17, tail: 0.17, span: 0.23, eye: 0.028, fork: 0.85 },
     tuna: { h: 0.25, w: 0.72, hx: 0.4, blunt: 0.86, ped: 0.09, tail: 0.13, span: 0.34, eye: 0.02, fork: 0.95, moon: 1 },
     perch: { h: 0.35, w: 0.42, hx: 0.36, blunt: 0.7, ped: 0.22, tail: 0.17, span: 0.25, eye: 0.034, fork: 0.15 },
-    flat: { h: 0.48, w: 0.14, hx: 0.42, blunt: 0.62, ped: 0.15, tail: 0.15, span: 0.2, eye: 0.02, fork: -0.35 },
+    flat: {
+      h: 0.48,
+      w: 0.14,
+      hx: 0.42,
+      blunt: 0.62,
+      ped: 0.15,
+      tail: 0.15,
+      span: 0.2,
+      eye: 0.02,
+      eyes: 0.105,
+      fork: -0.35,
+    },
     eel: { h: 0.09, w: 0.8, hx: 0.16, blunt: 0.62, ped: 0.12, tail: 0.06, span: 0.06, eye: 0.013, fork: -0.5, long: 1 },
     shark: { h: 0.15, w: 0.85, hx: 0.36, blunt: 0.74, ped: 0.13, tail: 0.2, span: 0.3, eye: 0.013, hetero: 1 },
     ray: { span: 1, nose: 0.15, tail: 0.6, thick: 1, eye: 0.022 },
@@ -163,6 +174,74 @@ const FISHGEN = {
       true
     );
   },
+  /* a flatfish's eye: it stands up from the head on a mound of skin (`on(x, y)` → how far out the skin is there, how
+     high on the flank, and y again, kept within the fish) and looks its own way (`dir`): a ball, the lids of skin round it, a thin iris, a large pupil
+     wider than high. In radii of the ball: the mound's foot and height, how high the ball's middle is; in radians from
+     where it looks: the pupil's edge, the iris', where the lids begin and end */
+  LID: { FOOT: 2.2, RISE: 1.05, OUT: 0.42, PUPIL: 0.56, IRIS: 0.86, FROM: 0.78, TO: 2.3, THICK: 1.1, FLAT: 0.78 },
+  lidded(at, dir, r, on) {
+    if (this.rough) return;
+    const Q = this.LID,
+      d = new V3(...dir).normalize(),
+      e1 = new V3(0, 1, 0).cross(d).normalize(),
+      e2 = d.clone().cross(e1).normalize(),
+      m = 28,
+      mid = [at[0], at[1], -on(at[0], at[1])[0] - r * Q.OUT],
+      grid = (n, point, out) => {
+        const g = [];
+        for (let i = 0; i <= n; i++) {
+          const row = [];
+          for (let j = 0; j <= m; j++) row.push(point(i / n, (j / m) * TAU));
+          g.push(row);
+        }
+        this.sheet(g, out, true);
+      },
+      away = p => [p[0] - mid[0], p[1] - mid[1], p[2] - mid[2]],
+      // a place on the ball, so far (radians) from where it looks; the opening is wider than high
+      ball = (far, a, k) => {
+        const cs = Math.cos(a),
+          sn = Math.sin(a) * lerp(Q.FLAT, 1, smoothstep(Q.IRIS, Q.TO, far)),
+          l = Math.hypot(cs, sn),
+          x = (Math.sin(far * l) / l) * cs * k,
+          y = (Math.sin(far * l) / l) * sn * k,
+          z = Math.cos(far * l) * k;
+        return ['x', 'y', 'z'].map((q, i) => mid[i] + r * (e1[q] * x + e2[q] * y + d[q] * z));
+      },
+      skin = p => [0.5 - p[0], on(p[0], p[1])[1], PART.body, 0];
+    // the mound: out of the head and back into it, no edge to be seen (level with the skin there, its rings closer)
+    grid(
+      16,
+      (q, a) => {
+        const t = 1 - (1 - q) * (1 - q),
+          x = at[0] + Math.cos(a) * r * Q.FOOT * t,
+          y = at[1] + Math.sin(a) * r * Q.FOOT * t,
+          // (no wider than the fish)
+          [z, v, edge] = on(x, y),
+          p = [x, edge, -z - r * (Q.RISE * Math.pow(1 - t * t, 2.4) * Math.sqrt(1 - v * v) - 0.01 * t)];
+        return { p, f: skin(p) };
+      },
+      () => [0, 0, -1]
+    );
+    // the lids, their edge turned in to the ball
+    grid(
+      12,
+      (t, a) => {
+        const p = ball(lerp(Q.FROM, Q.TO, t), a, lerp(0.98, Q.THICK, Math.min(1, t * 6)));
+        return { p, f: skin(p) };
+      },
+      away
+    );
+    grid(
+      10,
+      (t, a) => {
+        const far = t * Q.IRIS;
+        // (the material's pupil ends at 0.56)
+        const w = far < Q.PUPIL ? (far / Q.PUPIL) * 0.56 : lerp(0.56, 1, (far - Q.PUPIL) / (Q.IRIS - Q.PUPIL));
+        return { p: ball(far, a, 1), f: [0, 0, PART.eye, w] };
+      },
+      away
+    );
+  },
   /* an eye: a low dome at `at` looking along `dir` (a side of the head) */
   eye(at, dir, r) {
     if (this.rough) return;
@@ -192,7 +271,7 @@ const FISHGEN = {
   },
   /* a fan of skin from a root: `at` its middle, `dir` the way it points (its length), `across` half its breadth at the
      end; `cut(s)` (s −1 … 1 across): how long it is there */
-  fan(at, root, dir, across, cut, part = PART.fin, n = 10) {
+  fan(at, root, dir, across, cut, part = PART.fin, n = 10, side = 1) {
     const g = [];
     for (let i = 0; i <= n; i++) {
       const s = (i / n) * 2 - 1,
@@ -207,7 +286,7 @@ const FISHGEN = {
       }
       g.push(row);
     }
-    this.sheet(g, () => [0.02, 0.1, 1]);
+    this.sheet(g, () => [0.02, 0.1, side]);
   },
 
   /* ---- a body by its profile ---- */
@@ -217,6 +296,8 @@ const FISHGEN = {
       H = G.h / 2,
       taper = G.whip ? 1.5 : G.long ? 0.55 : 1.15,
       ped = G.ped;
+    // how broad for its height: the tail's stalk is deep and thin, the head broad
+    const wide = s => lerp(1.12, 0.8, smoothstep(0.1, 0.95, s));
     // half the height at s (0 the snout … 1 the tail's root), and where its middle line runs
     const hh = s => {
         if (s < G.hx) return H * Math.pow(Math.sin((Math.PI / 2) * Math.max(0.0008, s / G.hx)), G.blunt);
@@ -230,7 +311,7 @@ const FISHGEN = {
         if (G.hump) y += H * 0.22 * Math.exp(-(((s - 0.38) / 0.16) ** 2));
         return y;
       };
-    return { u0, end, hh, mid, H, x: s => 0.5 - lerp(u0, end, s), at: u => clamp((u - u0) / (end - u0), 0, 1) };
+    return { u0, end, hh, mid, H, wide, x: s => 0.5 - lerp(u0, end, s), at: u => clamp((u - u0) / (end - u0), 0, 1) };
   },
   body(G, B, Q) {
     const g = [];
@@ -239,8 +320,7 @@ const FISHGEN = {
       const s = Math.pow(i / Q.nx, 1.25),
         h = B.hh(s),
         y0 = B.mid(s),
-        // (the tail's stalk is deep and thin, the head broad)
-        w = h * G.w * lerp(1.12, 0.8, smoothstep(0.1, 0.95, s)),
+        w = h * G.w * B.wide(s),
         row = [];
       for (let j = 0; j <= Q.nr; j++) {
         const a = (j / Q.nr) * TAU,
@@ -283,7 +363,7 @@ const FISHGEN = {
     this.sheet(g, () => [0, 0, 1]);
   },
   /* a pair of fins from the flanks: at u, so high on the flank, so long, spread out from the body by `out` */
-  pair(G, B, u, v, len, wide, out, drop = 0.35, part = PART.fin, cut = s => 1 - 0.3 * s * s) {
+  pair(G, B, u, v, len, wide, out, drop = 0.35, part = PART.fin, cut = s => 1 - 0.3 * s * s, side = 1) {
     const s = B.at(u),
       y = B.mid(s) + B.hh(s) * v,
       z = B.hh(s) * G.w * Math.sqrt(Math.max(0.05, 1 - v * v));
@@ -294,7 +374,9 @@ const FISHGEN = {
         [-len * Math.cos(out), -len * drop * Math.cos(out), d * len * Math.sin(out)],
         [wide * 0.35, wide, 0],
         cut,
-        part
+        part,
+        10,
+        side
       );
   },
   tail(G, B, part) {
@@ -424,7 +506,7 @@ const FISHGEN = {
       // the fins go all round it
       f(0.08, 0.85, H * 0.17, 'soft', 1, PART.fin, 0.5);
       f(0.22, 0.85, H * 0.17, 'soft', -1, PART.fin, 0.5);
-      this.pair(G, B, 0.27, -0.05, 0.09, 0.018, 0.35, 0.1);
+      this.pair(G, B, 0.215, -0.14, 0.1, 0.022, 0.3, 0.12, PART.fin, s => 1 - 0.45 * s * s, -1);
     } else if (F === 'eel') {
       const h = G.fin || 0.032;
       if (G.two) {
@@ -479,10 +561,20 @@ const FISHGEN = {
       y = B.mid(se) + B.hh(se) * (G.low ? 0.5 : 0.32),
       zw = B.hh(se) * G.w * 1.12;
     if (F === 'flat') {
-      // both on the one side (−Z: the one a portrait shows), the upper at the very edge
-      const s2 = se * 0.85;
-      this.eye([B.x(se * 1.15), B.hh(se) * 0.62, -B.hh(se) * G.w], [0, 0.3, -1], G.eye * 1.1);
-      this.eye([B.x(s2), B.hh(s2) * 0.05, -B.hh(s2) * G.w * 1.1], [0, 0, -1], G.eye * 1.1);
+      // both on the one side, as a flatfish has them (−Z: the one a portrait shows): close together over the mouth, a
+      // ridge between them, the upper one a little further back
+      const r = G.eye * 1.05,
+        x0 = 0.5 - G.eyes,
+        y0 = B.mid(B.at(G.eyes)) + B.hh(B.at(G.eyes)) * 0.24,
+        // (the skin as `body` writes it)
+        on = (x, y) => {
+          const s = B.at(0.5 - x),
+            v = clamp((y - B.mid(s)) / B.hh(s), -1, 1);
+          return [B.hh(s) * G.w * B.wide(s) * Math.pow(1 - v * v, 0.45), v, B.mid(s) + B.hh(s) * v];
+        };
+      // (the upper one looks up and forward, the lower one down)
+      this.lidded([x0 - r * 0.75, y0 + r * 1.45], [0.2, 0.16, -1], r, on);
+      this.lidded([x0 + r * 0.75, y0 - r * 1.45], [0.35, -0.38, -1], r, on);
     } else if (G.hammer) {
       const x = B.x(0.05),
         g = [];
@@ -820,6 +912,7 @@ const FISHGEN = {
       pat: uniform(0),
       mode: uniform(0), // 0 a fish, 1 a ray (its pattern is seen from above), 2 a squid
       gills: uniform(0),
+      wet: uniform(1), // how it shines
       legend: uniform(0), // a legend shines a little by itself
       size: uniform(0.2), // its height: a pattern's marks go by it
       t: uniform(0), // s: it swims
@@ -834,6 +927,8 @@ const FISHGEN = {
     U.pat.value = this.PATS.indexOf(k.pat);
     U.mode.value = k.fam === 'ray' ? 1 : k.fam === 'squid' ? 2 : 0;
     U.gills.value = k.fam === 'shark' && !G.frill ? 1 : 0;
+    // (a flatfish is dull, and lies with its broad side to the lamp: it was all one highlight)
+    U.wet.value = k.fam === 'flat' ? 0.04 : 1;
     U.legend.value = k.rare === 'l' ? 1 : 0;
     U.size.value = G.h || 0.5;
     U.swim.value =
@@ -1077,7 +1172,9 @@ const FISHGEN = {
         dif = dot(N, Ld).mul(0.5).add(0.5),
         H = normalize(Ld.add(V)),
         wet = mix(float(0.35), float(0.9), max(pt('silver'), pt('waves'))),
-        spec = pow(max(dot(N, H), 0), 38).mul(wet),
+        spec = pow(max(dot(N, H), 0), 38)
+          .mul(wet)
+          .mul(U.wet),
         rim = pow(one(max(dot(N, V), 0)), 3);
       const lit = c
         .mul(dif.mul(dif).mul(1.15).add(0.2))

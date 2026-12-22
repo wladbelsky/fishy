@@ -49,10 +49,11 @@ const STUDIO = {
       m.kindId = kind.id;
     }
     FISHGEN.dress(this.U, kind);
-    // from a little before it and above; a ray from well above, so that its wings are seen. The head to the left.
+    // from a little before it and above; a ray from well above, so that its wings are seen; a flatfish as it lies on
+    // the bottom, so that its eyes are seen to stand up. The head to the left.
     const ray = kind.fam === 'ray',
-      pitch = ray ? 0.95 : G.hammer ? 0.5 : kind.fam === 'squid' ? 0.3 : kind.fam === 'flat' ? 0.06 : 0.1,
-      yaw = ray ? 0.5 : G.hammer ? 0.75 : kind.fam === 'flat' ? 0.08 : kind.fam === 'shark' ? 0.32 : 0.2;
+      pitch = ray ? 0.95 : G.hammer ? 0.5 : kind.fam === 'squid' ? 0.3 : kind.fam === 'flat' ? -0.45 : 0.1,
+      yaw = ray ? 0.5 : G.hammer ? 0.75 : kind.fam === 'flat' ? 0.3 : kind.fam === 'shark' ? 0.32 : 0.2;
     m.rotation.copy(this._e.set(pitch, Math.PI + yaw + turn, 0, 'XYZ'));
     // as large as the frame takes it: by its own points as they are seen from this side (a box round a ray would be half
     // air). One that turns keeps the size it has from its best side.
