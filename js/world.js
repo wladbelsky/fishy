@@ -705,6 +705,140 @@ const WORLD = (() => {
         }
       return (f.port = null);
     },
+    /* ---- a way over the sea ---- */
+    ROUTE: {
+      CELL: 120, // m: the chart's squares
+      ROUND: 45, // m round a square's middle that is looked at too
+      STEP: 30, // m between two soundings on a line
+      SIDE: 30, // m to either side of a line that has to be clear too …
+      ENDS: 70, // … but for this far from its ends
+      MOST: 9000, // squares looked at before it is given up
+      WORK: 6, // squares between two rests
+    },
+    /* may a ship that wants `need` m of water sail the straight line? */
+    runs(x, z, tx, tz, need) {
+      const R = this.ROUTE,
+        l = Math.hypot(tx - x, tz - z);
+      if (l < 1) return true;
+      const dx = (tx - x) / l,
+        dz = (tz - z) / l,
+        n = Math.ceil(l / R.STEP);
+      for (let i = 1; i <= n; i++) {
+        const d = (l * i) / n,
+          px = x + dx * d,
+          pz = z + dz * d;
+        if (!this.clear(px, pz, need)) return false;
+        if (d < R.ENDS || l - d < R.ENDS) continue;
+        if (!this.clear(px - dz * R.SIDE, pz + dx * R.SIDE, need)) return false;
+        if (!this.clear(px + dz * R.SIDE, pz - dx * R.SIDE, need)) return false;
+      }
+      return true;
+    },
+    /* the way from one place to another round all that lies between — islands, shoals, rocks, ice: the points to steer
+       for one after the other, the last the place itself; null: none was found. A* over the squares of a chart, then
+       the corners that are not needed left out. A piece at a time: a large island is tens of milliseconds */
+    *routeJob(x, z, tx, tz, need) {
+      const R = this.ROUTE,
+        C = R.CELL;
+      if (this.runs(x, z, tx, tz, need)) return [[tx, tz]];
+      yield;
+      // squares by their place from the start, whose middle she is in: the key of (i, j) is a number
+      const W = 4096,
+        key = (i, j) => (i + W / 2) * W + j + W / 2,
+        at = k => [x + (Math.floor(k / W) - W / 2) * C, z + ((k % W) - W / 2) * C],
+        far = (px, pz) => Math.hypot(tx - px, tz - pz),
+        fits = new Map(),
+        fit = (k, px, pz) => {
+          let f = fits.get(k);
+          if (f === undefined) {
+            f = this.clear(px, pz, need);
+            for (let a = 0; a < 8 && f; a++)
+              f = this.clear(
+                px + Math.sin((a * Math.PI) / 4) * R.ROUND,
+                pz + Math.cos((a * Math.PI) / 4) * R.ROUND,
+                need
+              );
+            fits.set(k, f);
+          }
+          return f;
+        },
+        cost = new Map(),
+        from = new Map(),
+        done = new Set(),
+        // a heap of [how long the way through it is at least, key]
+        heap = [],
+        push = e => {
+          let i = heap.push(e) - 1;
+          while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (heap[p][0] <= heap[i][0]) break;
+            [heap[p], heap[i]] = [heap[i], heap[p]];
+            i = p;
+          }
+        },
+        pop = () => {
+          const top = heap[0],
+            last = heap.pop();
+          if (heap.length) {
+            heap[0] = last;
+            for (let i = 0; ;) {
+              let c = 2 * i + 1;
+              if (c >= heap.length) break;
+              if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+              if (heap[i][0] <= heap[c][0]) break;
+              [heap[c], heap[i]] = [heap[i], heap[c]];
+              i = c;
+            }
+          }
+          return top;
+        },
+        k0 = key(0, 0);
+      cost.set(k0, 0);
+      push([far(x, z), k0]);
+      let end = -1;
+      while (heap.length && done.size < R.MOST) {
+        const k = pop()[1];
+        if (done.has(k)) continue;
+        done.add(k);
+        if (done.size % R.WORK === 0) yield;
+        const [px, pz] = at(k);
+        if (far(px, pz) < C * 1.5 && this.runs(px, pz, tx, tz, need)) {
+          end = k;
+          break;
+        }
+        for (let di = -1; di <= 1; di++)
+          for (let dj = -1; dj <= 1; dj++) {
+            const q = k + di * W + dj;
+            if (q === k || done.has(q)) continue;
+            const [qx, qz] = at(q);
+            if (!fit(q, qx, qz)) continue;
+            const c = cost.get(k) + C * Math.hypot(di, dj);
+            if (c >= (cost.get(q) ?? Infinity)) continue;
+            cost.set(q, c);
+            from.set(q, k);
+            push([c + far(qx, qz), q]);
+          }
+      }
+      if (end < 0) return null;
+      const all = [[tx, tz]];
+      for (let k = end; k !== k0; k = from.get(k)) all.unshift(at(k));
+      // from where she is, the furthest point she can make for straight; from there the next
+      const way = [];
+      let px = x,
+        pz = z;
+      for (let i = 0; i < all.length;) {
+        let j = all.length - 1;
+        while (j > i && !this.runs(px, pz, ...all[j], need)) {
+          yield;
+          j = i + ((j - i) >> 1);
+        }
+        yield;
+        way.push(all[j]);
+        [px, pz] = all[j];
+        i = j + 1;
+      }
+      return way;
+    },
     /* is there a way from here to the open sea — a few of sixteen bearings with deep water all along? */
     open(x, z) {
       const [deep, far] = this.PORT.SEA;

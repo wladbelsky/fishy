@@ -407,7 +407,9 @@ const HUD = {
             ? `TO THE SHOAL · ${Math.round(q.dist / 10) * 10} m`
             : H.mode === 'port' && PORT.p && PORT.asked
               ? PORT.words()
-              : ''
+              : T < PORT.noteT
+                ? PORT.note
+                : ''
     );
     // the water: its zone and depth (to the metre in shallows, to ten in deep water)
     const wx = ORIGIN.x + S.x,

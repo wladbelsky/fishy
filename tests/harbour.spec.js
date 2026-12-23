@@ -77,6 +77,49 @@ test('every harbour can be come to from the open sea by a ship that keeps off th
   expect(n).toBeGreaterThan(30);
 });
 
+test('a way to a harbour is laid round the shoals and the rocks before it', () => {
+  const W = pure(),
+    all = ports(W, 30000),
+    lay = (x, z, p) => {
+      const job = W.routeJob(x, z, ...p.way.in[0], 8.5);
+      let r,
+        n = 0;
+      do r = job.next();
+      while (!r.done && ++n < 20000);
+      return r.value;
+    };
+  // (from the west of Turtle Point a shoal lies before its harbour, and rocks on the way to Gannet Rock: she went round
+  // and round at their edge, and the order was dropped — a player, 2026-12-23)
+  for (const [name, x, z] of [
+    ['Turtle Point', -24856, 1039],
+    ['Turtle Point', -22872, 4631],
+    ['Gannet Rock', -7668, 2477],
+  ]) {
+    const p = all.find(q => q.f.name === name),
+      [bx, bz] = p.way.in[0],
+      way = lay(x, z, p);
+    expect(W.runs(x, z, bx, bz, 8.5), name).toBe(false);
+    expect(way.length).toBeGreaterThan(1);
+    expect(way.at(-1)).toEqual([bx, bz]);
+    let long = 0;
+    [[x, z], ...way].reduce((a, b) => {
+      long += Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let k = 0; k <= 50; k++)
+        expect(W.depth(a[0] + ((b[0] - a[0]) * k) / 50, a[1] + ((b[1] - a[1]) * k) / 50)).toBeGreaterThan(7);
+      return b;
+    });
+    expect(long).toBeLessThan(Math.hypot(bx - x, bz - z) * 1.8);
+  }
+  // to every one from all round it
+  for (const p of all)
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + 0.4,
+        x = p.x + Math.sin(a) * 3000,
+        z = p.z - Math.cos(a) * 3000;
+      if (W.clear(x, z, 12)) expect(lay(x, z, p), `${p.name} ${k}`).not.toBe(null);
+    }
+});
+
 test('villages: streets, houses on dry ground facing them, off the road, a church in most, one thing of its own', () => {
   const W = pure(),
     all = ports(W),
@@ -236,6 +279,82 @@ test('the anchor on the compass sends her there; an order on the way takes her o
   expect(r.sent).toEqual(['steam', true]);
   expect(r.mode).toBe('port');
   expect(r.course).toEqual([null, 'course']);
+});
+
+test('sent to a harbour behind a shoal she goes round it, and it is told how long it will be', async ({ wp }) => {
+  await wp.boot();
+  const r = await wp.page.evaluate(() => {
+    const p = WORLD.port(WORLD.near(-21646, 3494, 3000, 'land').find(f => f.name === 'Turtle Point')),
+      o = { near: 1e9, turn: 0 };
+    jumpTo(-23100, 1850);
+    PORT.begin(p, true);
+    // (what decides where she is, as js/main.js does it out of sight: a quarter of an hour of whole steps is long)
+    let t = 0,
+      h = SHIP.hdg;
+    for (; t < 1200 && PORT.phase && PORT.phase !== 'moor'; t += 0.1) {
+      T += 0.1;
+      HELM.update(0.1);
+      SHIP.sail(0.1);
+      PORT.update(0.1);
+      TRAWL.update(0.1);
+      if (Math.abs(SHIP.x) > ORIGIN.R || Math.abs(SHIP.z) > ORIGIN.R) rebase();
+      o.turn += Math.abs(angleWrap(SHIP.hdg - h));
+      h = SHIP.hdg;
+      o.near = Math.min(o.near, WORLD.depth(ORIGIN.x + SHIP.x, ORIGIN.z + SHIP.z));
+      if (!o.words && t > 20) {
+        o.words = PORT.words();
+        o.at = t;
+      }
+      if (!o.in && PORT.phase === 'in') {
+        o.in = t;
+        o.first = PORT.words();
+      }
+    }
+    o.end = PORT.phase;
+    o.t = t;
+    // barred, the one who sent her is told
+    PORT.reset();
+    jumpTo(0, 0);
+    PORT.begin(WORLD.port(WORLD.near(0, 0, 6000, 'land').find(f => f.name === 'Gannet Rock')), true);
+    for (let i = 0; i < 300 && PORT.phase; i++) (PORT.helm(1), (T += 1));
+    HELM.update(0.05);
+    HUD.update(0.05);
+    o.told = HUD.l2.textContent;
+    // the skipper's next call leaves it to be read; the anchor stays, though there is no other, and opens it again
+    const g = WORLD.port(WORLD.near(0, 0, 6000, 'land').find(f => f.name === 'Gannet Rock'));
+    PORT.begin(p, false);
+    HELM.update(0.05);
+    HUD.update();
+    o.still = HUD.l2.textContent;
+    PORT.drop();
+    const items = LAND.items;
+    LAND.items = new Map([[1, { port: g }]]);
+    o.shut = PORT.shun.get(g.f.id) > T;
+    PORT.near = PORT.nearest();
+    LAND.items = new Map([
+      [1, { port: g }],
+      [2, { port: p }],
+    ]);
+    o.other = PORT.nearest().name;
+    LAND.items = items;
+    o.anchor = PORT.near && PORT.near.name;
+    PORT.order();
+    o.again = [PORT.phase, PORT.asked, PORT.shun.has(g.f.id), PORT.noteT];
+    return o;
+  });
+  expect(r.end).toBe('moor');
+  expect(r.near).toBeGreaterThan(5);
+  expect(r.turn, 'no circles').toBeLessThan(9);
+  const said = +r.words.match(/^TO TURTLE POINT HARBOUR · (\d+) MIN$/)[1];
+  expect(Math.abs(said - (r.t - r.at) / 60)).toBeLessThan(1.2);
+  expect(r.t - r.in, 'the fairway').toBeLessThan(190);
+  expect(r.first).toBe('THE PILOT BRINGS HER IN · 3 MIN');
+  expect(r.told).toBe('NO WAY IN TO GANNET ROCK');
+  expect(r.still).toBe('NO WAY IN TO GANNET ROCK');
+  expect(r.shut).toBe(true);
+  expect(r.anchor).toBe('Gannet Rock harbour');
+  expect(r.other).toBe('Turtle Point harbour');
+  expect(r.again).toEqual(['steam', true, false, 0]);
 });
 
 test('an order while the pilot has her waits: she casts off, what was landed stays landed', async ({ wp }) => {

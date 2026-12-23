@@ -452,10 +452,10 @@ test('a harbour she cannot come to is given up for another', async ({ wp }) => {
     jumpTo(0, 0);
     TRAWL.rest = 1e9;
     PORT.begin(p, false);
-    // (as if the way were barred: she gets no nearer)
+    // (as if the way were barred: she gets no nearer; her way is laid first, a piece a step, then LOST s go by)
     const hold = SHIP.update;
     SHIP.update = () => {};
-    for (let i = 0; i < 260 && PORT.phase; i++) (PORT.helm(1), (T += 1));
+    for (let i = 0; i < 320 && PORT.phase; i++) (PORT.helm(1), (T += 1));
     SHIP.update = hold;
     return [PORT.phase, PORT.shun.get(p.f.id) > T, PORT.list().includes(p.f)];
   });

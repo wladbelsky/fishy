@@ -459,8 +459,15 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   (`calm`) and in both materials (`high`): the sea there is still the one that floats things.
 - **Every harbour can be come to**: both ends of its fairway have open deep water before them (`WORLD.open`, `PORT.SEA`
   of js/world.js): one of 43 had its sea buoy in 6.9 m, where the pilot at sea (7 m under her) would not go, and she went
-  round before it for sixteen hours. Should it happen all the same (`LOST` s no nearer): near the buoy the harbour's
-  pilot takes her, far from it she gives that one up for `SHUN` s.
+  round before it for sixteen hours. Should it happen all the same (`LOST` s no nearer by her way): near the buoy
+  the harbour's pilot takes her, far from it she gives that one up for `SHUN` s, and whoever sent her is told (`note`);
+  the anchor points at it only if there is no other, and a click on it tries it again.
+- **Her way there is laid on a chart** (`WORLD.routeJob`, pure, a piece at a time: A* over squares of 120 m, then only the
+  corners kept; `PORT.chart`, `route`), round islands, shoals, rocks and ice, and anew if she is off it. It was guessed at
+  before, and a shoal was not looked at: she was sent straight over it, the helm's pilot would not have it, and she
+  circled at its edge until the order was dropped (a player on the Workshop, 2026-12-23: "slowly circle around the port
+  for more than ten minutes"; one harbour in nineteen, from one side). The fairway is sailed at `FAST` 4.2 m/s, not 2.5:
+  2 min 45 s from the buoy to the berth instead of 4 min 20 s. Under the compass the minutes left (`minutes`).
 - **The call** (`PORT`, js/port.js): steam → in → moor → land → rest → cast → out. `holds()`: the pilot has her — no
   order takes her from him, an order waits (and its time with it). Her lines hold her at the berth; the sea still works
   her. The skipper goes when the hold is `FULL` (0.8 of `TRAWL.CAP`); with a full one nothing is shot. `course`
@@ -716,7 +723,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=166`.
+  WE's CEF caches aggressively. Current: `v=167`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`) a plain Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
