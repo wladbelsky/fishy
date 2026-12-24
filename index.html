@@ -5,62 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fishy</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAA10lEQVR42mNgGAVkAi0tvf9aWnr/KTWHaaA9MuqAUQcwkqpBWcMAb8q/e+MC4/AMAZjPzya5MDAwMDC8OHYCRf7Ci3cMDAwMDNUf2EgKicEfAjCfb9XgIcpAUkNiNBsOuANYiFUoMm0eUepEL5yDMIo6hmk5cHLfKqzyF6E+T4P6fMiUAyz+bTv+MzAwMPjaaTAwMDAwbD50A6vCK4sqSDIYZi46QLdn4NMAukspDQmdOOypH5e5gy8E0F0MA7hCBBcgVv/Ah4BNzqz/A+mA0cpo1AED7gAApLBNjpbAKd4AAAAASUVORK5CYII=">
-<link rel="stylesheet" href="style.css?v=167">
+<link rel="stylesheet" href="style.css?v=168">
 </head>
 <body>
 <canvas id="c"></canvas>
 
 <div id="splash">
+  <div class="sea">
+    <i class="w w1"></i>
+    <i class="w w2"></i>
+    <div class="bob"><div class="dip"><div class="sway">
+      <svg viewBox="0 0 60 170" width="60" height="170" aria-hidden="true">
+        <defs>
+          <linearGradient id="sfr" x1="0" x2="1"><stop offset="0" stop-color="#f0694a"/><stop offset=".45" stop-color="#d8402c"/><stop offset="1" stop-color="#8a1f22"/></linearGradient>
+          <linearGradient id="sfw" x1="0" x2="1"><stop offset="0" stop-color="#fbf6ea"/><stop offset=".5" stop-color="#e3dccd"/><stop offset="1" stop-color="#98949c"/></linearGradient>
+        </defs>
+        <path d="M30 118V166" stroke="#c9b48c" stroke-width="3" stroke-linecap="round"/>
+        <path d="M30 8V52" stroke="#e9e2d2" stroke-width="3" stroke-linecap="round"/>
+        <path d="M30 6V20" stroke="#ff8a3c" stroke-width="5" stroke-linecap="round"/>
+        <path d="M8 84C8 104 22 122 30 124C38 122 52 104 52 84Z" fill="url(#sfw)"/>
+        <path d="M8 84C8 64 22 50 30 48C38 50 52 64 52 84Z" fill="url(#sfr)"/>
+        <path d="M8 81H52V87H8Z" fill="#1b2140"/>
+        <path d="M17 76C18 67 22 61 26 58" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div></div></div>
+    <i class="w w3"></i>
+    <div class="bob"><i class="r"></i><i class="r r2"></i></div>
+  </div>
   <div class="t">FISHY</div>
   <div class="s">CASTING OFF…</div>
 </div>
 
 <button id="gear" title="Settings" hidden>&#9881;</button>
 
-<script src="js/three.min.js?v=167"></script>
-<script src="js/world.js?v=167"></script>
-<script src="js/fish.js?v=167"></script>
-<script src="js/front.js?v=167"></script>
-<script src="js/meet.js?v=167"></script>
-<script src="js/awards.js?v=167"></script>
-<script src="js/core.js?v=167"></script>
-<script src="js/audio.js?v=167"></script>
-<script src="js/mood.js?v=167"></script>
-<script src="js/sky.js?v=167"></script>
-<script src="js/water.js?v=167"></script>
-<script src="js/wake.js?v=167"></script>
-<script src="js/kit.js?v=167"></script>
-<script src="js/fishgen.js?v=167"></script>
-<script src="js/trawler.js?v=167"></script>
-<script src="js/land.js?v=167"></script>
-<script src="js/harbour.js?v=167"></script>
-<script src="js/ships.js?v=167"></script>
-<script src="js/traffic.js?v=167"></script>
-<script src="js/beasts.js?v=167"></script>
-<script src="js/wonders.js?v=167"></script>
-<script src="js/fx.js?v=167"></script>
-<script src="js/ship.js?v=167"></script>
-<script src="js/log.js?v=167"></script>
-<script src="js/trawl.js?v=167"></script>
-<script src="js/crew.js?v=167"></script>
-<script src="js/life.js?v=167"></script>
-<script src="js/helm.js?v=167"></script>
-<script src="js/port.js?v=167"></script>
-<script src="js/rig.js?v=167"></script>
-<script src="js/weather.js?v=167"></script>
-<script src="js/hud.js?v=167"></script>
-<script src="js/bridge.js?v=167"></script>
-<script src="js/atlas.js?v=167"></script>
-<script src="js/card.js?v=167"></script>
-<script src="js/yard.js?v=167"></script>
-<script src="js/hello.js?v=167"></script>
-<script src="js/camera.js?v=167"></script>
-<script src="js/watch.js?v=167"></script>
-<script src="js/sound.js?v=167"></script>
-<script src="js/main.js?v=167"></script>
-<script src="js/properties.js?v=167"></script>
-<script src="js/app.js?v=167"></script>
-<script src="js/settings.js?v=167"></script>
+<script src="js/three.min.js?v=168"></script>
+<script src="js/world.js?v=168"></script>
+<script src="js/fish.js?v=168"></script>
+<script src="js/front.js?v=168"></script>
+<script src="js/meet.js?v=168"></script>
+<script src="js/awards.js?v=168"></script>
+<script src="js/core.js?v=168"></script>
+<script src="js/audio.js?v=168"></script>
+<script src="js/mood.js?v=168"></script>
+<script src="js/sky.js?v=168"></script>
+<script src="js/water.js?v=168"></script>
+<script src="js/wake.js?v=168"></script>
+<script src="js/kit.js?v=168"></script>
+<script src="js/fishgen.js?v=168"></script>
+<script src="js/trawler.js?v=168"></script>
+<script src="js/land.js?v=168"></script>
+<script src="js/harbour.js?v=168"></script>
+<script src="js/ships.js?v=168"></script>
+<script src="js/traffic.js?v=168"></script>
+<script src="js/beasts.js?v=168"></script>
+<script src="js/wonders.js?v=168"></script>
+<script src="js/fx.js?v=168"></script>
+<script src="js/ship.js?v=168"></script>
+<script src="js/log.js?v=168"></script>
+<script src="js/trawl.js?v=168"></script>
+<script src="js/crew.js?v=168"></script>
+<script src="js/life.js?v=168"></script>
+<script src="js/helm.js?v=168"></script>
+<script src="js/port.js?v=168"></script>
+<script src="js/rig.js?v=168"></script>
+<script src="js/weather.js?v=168"></script>
+<script src="js/hud.js?v=168"></script>
+<script src="js/bridge.js?v=168"></script>
+<script src="js/atlas.js?v=168"></script>
+<script src="js/card.js?v=168"></script>
+<script src="js/yard.js?v=168"></script>
+<script src="js/hello.js?v=168"></script>
+<script src="js/camera.js?v=168"></script>
+<script src="js/watch.js?v=168"></script>
+<script src="js/sound.js?v=168"></script>
+<script src="js/main.js?v=168"></script>
+<script src="js/properties.js?v=168"></script>
+<script src="js/app.js?v=168"></script>
+<script src="js/settings.js?v=168"></script>
 <script>
   // Registered at the end of <body>, as the Wallpaper Engine docs recommend.
   if (window.wallpaperRegisterAudioListener && window.onAudio) {

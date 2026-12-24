@@ -20,18 +20,20 @@ canvas#c {
 }
 
 /* The splash covers the build and the shader warm-up; js/main.js takes it off once every shader is made. The animation
-   is the failsafe: whatever happens, it is gone after 30 s. */
+   is the failsafe: whatever happens, it is gone after 30 s.
+   A float rides the swell on it, and now and then has a bite. The page's own thread is busy all this while, so only
+   `transform` and `opacity` of HTML boxes are animated: those the compositor runs by itself (inside an SVG they would
+   stand still). The waves are laid from the middle of the screen, so the nearest one's crest comes to the float just as
+   it is at its highest. */
 #splash {
+  --line: 54%;
   position: fixed;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  background: #0b1130;
+  overflow: hidden;
+  background: linear-gradient(#070b20, #0f1a40 calc(var(--line) * 0.3), #24315f calc(var(--line) - 90px), #6b5570 calc(var(--line) - 40px), #d79a78 calc(var(--line) - 10px), #0a1431 var(--line));
   color: #cfe0ee;
   z-index: 10;
+  text-align: center;
   font:
     600 13px/1.4 ui-monospace,
     'Cascadia Mono',
@@ -45,14 +47,169 @@ canvas#c {
   opacity: 0;
   pointer-events: none;
 }
+#splash .sea {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--line);
+  transform-origin: 50% 0;
+}
+#splash .w {
+  position: absolute;
+  left: calc(50% - 2800px);
+  width: 6000px;
+  height: 90px;
+  background-repeat: repeat-x;
+  will-change: transform;
+  animation: splashrun 17s linear infinite;
+}
+#splash .w1 {
+  top: -26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='90'%3E%3Cpath d='M0 20C70 20 130 2 200 2S330 20 400 20V90H0Z' fill='%232c3a68'/%3E%3C/svg%3E");
+}
+#splash .w2 {
+  top: -15px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='90'%3E%3Cpath d='M0 18C70 18 130 2 200 2S330 18 400 18V90H0Z' fill='%231a2750'/%3E%3C/svg%3E");
+  animation-duration: 12s;
+  animation-direction: reverse;
+}
+#splash .w3 {
+  top: 0;
+  height: 160px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='160'%3E%3Cpath d='M0 22C70 22 130 2 200 2S330 22 400 22V160H0Z' fill='%230a1431'/%3E%3C/svg%3E");
+  animation-duration: 6s;
+}
+#splash .bob {
+  position: absolute;
+  left: 50%;
+  top: -82px;
+  width: 60px;
+  margin-left: -30px;
+  will-change: transform;
+  animation: splashbob 3s ease-in-out infinite alternate;
+}
+#splash .dip {
+  will-change: transform;
+  animation: splashdip 7s ease-in-out infinite;
+}
+#splash .sway {
+  transform-origin: 50% 60%;
+  will-change: transform;
+  animation: splashsway 2.7s ease-in-out infinite alternate;
+}
+#splash .sway svg {
+  display: block;
+}
+#splash .r {
+  position: absolute;
+  left: 50%;
+  top: 95px;
+  width: 220px;
+  height: 24px;
+  margin-left: -110px;
+  border: 2px solid #9fb4d8;
+  border-radius: 50%;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: splashring 4s ease-out infinite;
+}
+#splash .r2 {
+  animation-delay: 2s;
+}
+#splash .t,
+#splash .s {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 0 20px;
+}
 #splash .t {
+  top: calc(var(--line) + 104px);
   font-size: 26px;
   letter-spacing: 0.4em;
+  text-indent: 0.4em;
   color: #e8f0f8;
 }
 #splash .s {
+  top: calc(var(--line) + 154px);
   opacity: 0.6;
   font-size: 11px;
+  text-indent: 0.22em;
+}
+@media (max-height: 480px) {
+  #splash {
+    --line: 48%;
+  }
+  #splash .t {
+    top: calc(var(--line) + 68px);
+  }
+  #splash .s {
+    top: calc(var(--line) + 112px);
+  }
+}
+/* (a large screen without scaling of its own: Wallpaper Engine's on a 4K monitor) */
+@media (min-width: 2200px) and (min-height: 1100px) {
+  #splash .sea {
+    transform: scale(1.7);
+  }
+  #splash .t {
+    top: calc(var(--line) + 170px);
+    font-size: 42px;
+  }
+  #splash .s {
+    top: calc(var(--line) + 246px);
+    font-size: 17px;
+  }
+}
+@keyframes splashrun {
+  to {
+    transform: translateX(-400px);
+  }
+}
+@keyframes splashbob {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: translateY(-10px);
+  }
+}
+@keyframes splashsway {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+@keyframes splashdip {
+  0%,
+  28%,
+  34%,
+  56%,
+  100% {
+    transform: none;
+  }
+  31% {
+    transform: translateY(9px);
+  }
+  38%,
+  42% {
+    transform: translateY(44px);
+  }
+  48% {
+    transform: translateY(-9px);
+  }
+}
+@keyframes splashring {
+  from {
+    transform: scale(0.2);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
 }
 @keyframes splashout {
   to {

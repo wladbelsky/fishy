@@ -662,7 +662,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 
 | File | Contents |
 |---|---|
-| `index.html` | script load order, canvas, splash, the settings button, the WE audio listener at the end of body |
+| `index.html` | script load order, canvas, splash (a float on the swell: only `transform` / `opacity` of HTML boxes move, the page's thread is busy), the settings button, the WE audio listener at the end of body |
 | `js/three.min.js` | vendored three.js r187 — never edit |
 | `js/world.js` | **pure**: `WORLD` — the sea as a function of a seed: noise (`hash`, `stream`, `noise`, `fbm`), the zones (`temp`, `zone`, `ZONES`), the ground (`base`, `ground(x, z, out)`, `depth`, `rise`, `clear`), the cells (`cell`, `make`, `finish`, `near`; islands, skerries, banks, buoys with `MARKS`, bergs, lights: `lightOn`), the floes (`floes`), names (`NAMES`, `name`) |
 | `js/fish.js` | **pure**: `FISH` — the kinds (`KINDS`), what lives where (`living`), shoals by place and time (`cell`, `near`), a haul's make-up (`haul`) |
@@ -723,7 +723,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=167`.
+  WE's CEF caches aggressively. Current: `v=168`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`) a plain Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.
