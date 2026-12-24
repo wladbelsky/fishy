@@ -430,7 +430,8 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   fins set on its edge; ray and squid are their own. **A flatfish has both its eyes on one side, as in life**
   (`lidded`: close together, each a ball in lids on a mound of skin that stands up from the head, looking its own way;
   the user, 2026-12-22, by a real one: as flat goggles far apart they looked a mistake). It is dull (`U.wet`) and its
-  portrait tilted as it lies on the bottom, so that the eyes are seen to stand up. `fish` attribute = (from the snout,
+  portrait tilted as it lies on the bottom, so that the eyes are seen to stand up. A parrotfish's beak is two plates of
+  tooth under lips of skin (`plates`; the user, 2026-12-24, by a photo: as two cones on a round head it looked wrong). `fish` attribute = (from the snout,
   up the flank, part, a number for the part). **The pattern is in the shader** (`PATS`, one material, a species is its
   uniforms: `dress`). It lights itself and gives sRGB: it is drawn only into the studio's targets.
 - **The studio** (`STUDIO`, js/atlas.js): a scene of its own drawn into a target by the one renderer, read back
@@ -723,7 +724,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
 ## Rules / conventions
 - **After changing any JS/CSS file, bump the cache-buster** `?v=N` on every `<script>`/`<link>` in `index.html` and
   `models.html` —
-  WE's CEF caches aggressively. Current: `v=168`.
+  WE's CEF caches aggressively. Current: `v=169`.
 - **Never add a runtime file load** (`TextureLoader` on a path, `fetch`, `XMLHttpRequest`, an image, a font, a module).
   Opened from the disk (`file://`) a plain Chrome makes every file its own origin: requests are refused, and WebGL
   and WebGPU refuse cross-origin images even when they load — the old wallpaper once showed only its procedural sky.

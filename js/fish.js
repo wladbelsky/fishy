@@ -102,7 +102,7 @@ const FISH = (() => {
       K('skipjack', 'Skipjack tuna', 'Katsuwonus pelamis', 'warm', 'tuna', [0.4, 1], [40, 600], 'c', [4, 30], [0x28405f, 0xdde2e4, 0x2a3440], 'bellylines', { h: 0.265, w: 0.82, finlets: 1 }, 1),
       K('mahi', 'Mahi-mahi', 'Coryphaena hippurus', 'warm', 'tuna', [0.45, 1], [30, 600], 'c', [8, 32], [0x2f9a63, 0xe3cf4a, 0x2a6fb8], 'specks', { h: 0.215, w: 0.35, hx: 0.12, blunt: 0.36, sail: 0.095, ped: 0.04 }, 1),
       K('snapper', 'Northern red snapper', 'Lutjanus campechanus', 'warm', 'perch', [0.45, 1], [18, 250], 'c', [3, 20], [0xc43a35, 0xefb0a4, 0x8d1f20], 'plain', { h: 0.37, fork: 0.35, steep: 1 }),
-      K('parrotfish', 'Queen parrotfish', 'Scarus vetula', 'warm', 'perch', [0.55, 1], [18, 80], 'c', [1.2, 5], [0x2a9c9a, 0x58c08f, 0xe8785f], 'scales', { h: 0.35, blunt: 0.42, low: 1, beak: 0.02, square: 1 }),
+      K('parrotfish', 'Queen parrotfish', 'Scarus vetula', 'warm', 'perch', [0.55, 1], [18, 80], 'c', [1.2, 5], [0x2a9c9a, 0x58c08f, 0xe8785f], 'scales', { h: 0.35, blunt: 0.6, steep: 0.55, eye: 0.024, low: 1, plates: 0.02, square: 1 }),
       K('flyingfish', 'Tropical two-wing flyingfish', 'Exocoetus volitans', 'warm', 'herring', [0.45, 1], [40, 600], 'u', [0.15, 0.4], [0x2c4f80, 0xe2e8ec, 0x1d3458], 'silver', { h: 0.165, wings: 0.5, lower: 1, back: 1 }, 1),
       K('yellowfin', 'Yellowfin tuna', 'Thunnus albacares', 'warm', 'tuna', [0.4, 1], [40, 600], 'u', [32, 160], [0x233a5c, 0xd9dfe2, 0xf0c82c], 'plain', { h: 0.265, w: 0.78, finlets: 2, scythe: 1 }, 1),
       K('barracuda', 'Great barracuda', 'Sphyraena barracuda', 'warm', 'eel', [0.45, 1], [18, 200], 'u', [7, 45], [0x5f7478, 0xdde3e0, 0x2c3b40], 'sidebars', { h: 0.12, w: 0.75, fork: 0.8, two: 1, hx: 0.34, blunt: 0.92, eye: 0.016 }),

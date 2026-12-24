@@ -291,7 +291,7 @@ const FISHGEN = {
 
   /* ---- a body by its profile ---- */
   frame(G) {
-    const u0 = (G.bill || 0) + (G.beak || 0),
+    const u0 = (G.bill || 0) + (G.beak || G.plates || 0),
       end = G.nofan || G.whip ? 1 : 1 - G.tail * 0.86,
       H = G.h / 2,
       taper = G.whip ? 1.5 : G.long ? 0.55 : 1.15,
@@ -307,7 +307,7 @@ const FISHGEN = {
       },
       mid = s => {
         const f = 1 - hh(s) / H;
-        let y = s < G.hx ? -(G.steep ? 0.5 : 0.12) * H * f : 0;
+        let y = s < G.hx ? -(G.steep ? 0.5 * G.steep : 0.12) * H * f : 0;
         if (G.hump) y += H * 0.22 * Math.exp(-(((s - 0.38) / 0.16) ** 2));
         return y;
       };
@@ -328,7 +328,8 @@ const FISHGEN = {
           cs = Math.cos(a);
         row.push({
           p: [B.x(s), y0 + h * sn, w * Math.sign(cs) * Math.pow(Math.abs(cs), 0.9)],
-          f: [0.5 - B.x(s), sn, PART.body, s],
+          // (a parrotfish's mouth is a thing of its own, `plates`: none is drawn on the skin)
+          f: [Math.max(0.5 - B.x(s), G.plates ? 0.07 : 0), sn, PART.body, s],
         });
       }
       g.push(row);
@@ -630,9 +631,10 @@ const FISHGEN = {
             [tip - 0.03, B.mid(0.03) + d * 0.006, 0],
             [tip + G.beak * (d > 0 ? 0.9 : 1), B.mid(0) + d * 0.003, 0],
           ],
-          t => lerp(G.beak < 0.05 ? 0.03 : 0.0095, 0.002, t),
-          G.beak < 0.05 ? PART.light : PART.body
+          t => lerp(0.0095, 0.002, t),
+          PART.body
         );
+    if (G.plates) this.plates(G, B);
     if (G.frill)
       // the gills' edges, six frills of them
       for (let i = 0; i < 5; i++) {
@@ -648,6 +650,65 @@ const FISHGEN = {
             16
           );
       }
+  },
+
+  /* a parrotfish's mouth: its teeth, grown together into two plates, show as a pale edge from under thick lips of skin,
+     a little open between them; all of it runs out at the corners. S: how far back on the head the lips begin; in
+     lengths of the fish: how far the upper jaw stands out over the lower, the gap at the front; in radians up from the
+     edge: where the lip begins, how far under it the tooth goes; how much of the lip's size the tooth is; how straight
+     the lip runs up to the head (0 a ball's bulge, 1 a slope: the forehead goes on in it) */
+  PLATE: { S: 0.034, OVER: 0.005, GAP: 0.0045, LIP: 0.3, UNDER: 0.6, TOOTH: 0.94, SLOPE: 0.85 },
+  plates(G, B) {
+    const Q = this.PLATE,
+      xc = B.x(Q.S),
+      ym = B.mid(0),
+      wz = B.hh(Q.S) * G.w * B.wide(Q.S),
+      n = 28,
+      // a place on a jaw (`d` 1 the upper, −1 the lower): `a` round the mouth (0 the front, ±π/2 its corners), `h` up
+      // from its edge to the head
+      at = (d, a, h, k) => {
+        const l = (0.5 - xc - (d < 0 ? Q.OVER : 0)) * k,
+          c = Math.max(0, Math.cos(a)),
+          top = d * (B.mid(Q.S) - ym) + B.hh(Q.S),
+          up = lerp(Math.sin(h), h / (Math.PI / 2), Q.SLOPE);
+        return [
+          xc + l * c * Math.cos(h),
+          ym + d * (Q.GAP * c + (top - Q.GAP) * Math.sqrt(c) * up),
+          wz * Math.sin(a) * lerp(1, 0.72, up * c) * k,
+        ];
+      },
+      // (skin: as high on the flank as the head is there; not so near the snout that the shader draws a mouth on it)
+      skin = p => [0.07, clamp((p[1] - B.mid(Q.S)) / B.hh(Q.S), -1, 1), PART.body, 0],
+      jaw = (d, hs, f) => {
+        const g = [];
+        for (let i = 0; i <= n; i++)
+          g.push(
+            hs.map(([h, k]) => {
+              const p = at(d, (i / n - 0.5) * Math.PI, h, k);
+              return { p, f: f(p) };
+            })
+          );
+        this.sheet(g, p => [p[0] - xc + 0.001, p[1] - ym, p[2]]);
+      };
+    for (const d of [1, -1]) {
+      jaw(
+        d,
+        [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => [t * Q.UNDER, Q.TOOTH]),
+        () => [0, 0, PART.light, 0]
+      );
+      // (its edge turned in to the tooth)
+      jaw(d, [[Q.LIP, Q.TOOTH], ...[0.04, 0.15, 0.35, 0.6, 0.8, 1].map(t => [lerp(Q.LIP, Math.PI / 2, t), 1])], skin);
+    }
+    // the dark of the mouth, a little way in
+    const g = [];
+    for (let i = 0; i <= n; i++)
+      g.push(
+        [1, -1].map(d => {
+          const p = at(d, (i / n - 0.5) * Math.PI, 0, Q.TOOTH);
+          return { p: [lerp(xc, p[0], 0.86), p[1] + d * 0.002, p[2] * 0.96], f: [0, 0, PART.dark, 0] };
+        })
+      );
+    this.sheet(g, () => [1, 0, 0]);
   },
 
   /* ---- a ray: a disc, a tail, its eyes on top ---- */
