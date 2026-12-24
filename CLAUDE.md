@@ -80,10 +80,10 @@ Update the status here when a stage is finished.
    "Weather, and the music in it".
 9. ~~The director~~ — dropped (the user, 2026-12-19: "there is enough as it is"): a camera that jumps about by itself
    distracts on a wallpaper, and the view already turns to a harbour's village and to her side in the yard.
-10. **Finish** — done but for what needs the user's other machines: measured on the RTX 5080 (see "Quality …"), a day's
+10. **Finish** — done: measured on the RTX 5080 (see "Quality …"), a day's
    voyage in fast time (memory level at 38 MB; what it found is under "Performance & memory invariants" and "The skipper's
-   voyages"), the welcome, the cover, README, `project.json`, the search page `?diag=1` taken out. **Left**: the basic PC
-   (UHD 770) measured (the user, 2026-12-21: after the release, an update if it needs one). Done since: a look in
+   voyages"), the welcome, the cover, README, `project.json`, the search page `?diag=1` taken out. Done since: the basic
+   PC (UHD 770) measured (2026-12-24: it needs nothing made lighter); a look in
    Wallpaper Engine itself, measured (2026-12-21, under "Quality …"); the telephone measured; the Workshop is the user's.
 11. **Sound, in a browser only** — done (2026-12-20): every sound and track picked by the user by ear. With it: she sails on
    while nobody looks. See "Sound" and "Performance & memory invariants".
@@ -805,7 +805,7 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   glowing sea, both views): high 360–465 fps with no limit; at 60 no hitch, no frame over 24 ms, 1.5–2 ms of the
   processor a frame, the card 7–9 % busy at half its clock. Low costs the card a quarter less. No weather costs
   noticeably more than a fair day. The limiter on a 164 Hz screen: even, 55 fps; on 144 Hz it is not even (13.9 / 20.8
-  ms: 60 does not go into it). The basic PC is not measured yet.
+  ms: 60 does not go into it).
 - Measured on the user's telephone (2026-12-21, Adreno 750, Chrome 159, WebGPU, `?perf=60`): low by itself, 720×1404
   (pixel ratio 2), the sea at dusk under way. At its 30: 30.1 fps, p95 33.3 ms, no hitch, 0.8 ms of simulation and 7 ms
   of drawing a frame. With no limit (`&fps=0`): 62 fps — the screen's own — p95 16.7 ms. Nothing to make lighter there.
@@ -813,6 +813,12 @@ the user, 2026-12-19; GPL-3.0 until then, and what was published before stays un
   port): `auto` chose high and `AUTOQ` kept it (the card 4.3 ms a frame, the page 1.8, late 0.3 %); 60 fps, p95 18.3 ms,
   max 18.9, no hitch; 0.24 ms of simulation and 1.6 of drawing a frame; 58 draw calls, 181 thousand triangles, 68
   programs. The same as in Edge: Wallpaper Engine adds nothing of its own.
+- Measured on the basic PC (2026-12-24, i5-13600, UHD 770, Edge, WebGPU, 1920×1080 at 100 Hz; each scene once; not in
+  Wallpaper Engine, nor over a long run): `auto` chose low, the picture's resolution stayed whole. At its 30: 30.0 fps by
+  day, in a storm and in a harbour at night, some 0.45 ms of simulation and 2 of drawing a frame; p95 40 ms, most likely
+  the screen's (33.3 ms is no whole number of its 10 ms frames: they come by 30 and 40). With no limit 46–58 fps, the
+  card 12–13 ms a frame of the 33 there are, 16 in the isometric view, the dearest of them; the bloom is 1.8 of it. On
+  high 39 fps, 18.7 ms: low is the right choice.
 - Targets: the user's basic PC (Intel UHD 770) — low at 30 fps; the RTX 5080 PC — high at a steady 60.
 
 ## Performance & memory invariants (the wallpaper never restarts — leaks accumulate for days)
